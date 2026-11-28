@@ -1,5 +1,7 @@
 # Cross World Travel
 
+Open the [live app](https://crossworldtravel.vercel.app) or browse the [Cross World Travel repository](https://github.com/codingxperience/cross-world-travel).
+
 The traveller app runs on Android, iOS and the web from one React and TypeScript client. Capacitor packages the interface into Android Studio and Xcode projects. A Django API, staff desk and email worker share a PostgreSQL database. The traveller app uses the original home screen, destination catalogue and globe navigation. The interactive prototype is also available at `?showcase` in the Vite dev server.
 
 ## Run on Windows
