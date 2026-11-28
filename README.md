@@ -85,8 +85,9 @@ The container marks itself as running on Vercel. In production, `TRAVEL_PUBLIC_O
 | `TRAVEL_INVITE_ONLY` | Defaults to `1` in the Vercel image. Email and password testers use an invite code. |
 | `GOOGLE_OAUTH_CLIENT_ID` | Optional Google Web application client ID. Enables Google sign-in when both Google values are set. |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Secret for the same Google OAuth client. Set only in the backend environment. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Verified email provider's authenticated SMTP service over STARTTLS. |
-| `MAIL_FROM` | Verified sender address; defaults to `cwt@crossworldtravelagency.com`. |
+| `SMTP_PASSWORD` | Required for email delivery. Add the Hostinger mailbox password as a Production secret. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | Optional overrides. The Vercel image uses Hostinger SMTP over STARTTLS on port 587 and signs in as `cwt@crossworldtravelagency.com`. |
+| `MAIL_FROM` | Optional override. The Vercel image sends from `cwt@crossworldtravelagency.com`. |
 | `SUPPORT_INBOX_EMAIL` | Destination for traveller message notifications; defaults to `cwt@crossworldtravelagency.com`. |
 
 Keep `DATABASE_URL`, SMTP credentials, `DJANGO_SECRET_KEY`, and `CRON_SECRET` in Vercel's encrypted environment settings. Never expose them through `VITE_*` variables. Do not add the Supabase service-role key to this app; Django uses PostgreSQL directly and enforces the existing per-user access rules.
