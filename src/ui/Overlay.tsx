@@ -80,7 +80,7 @@ export function Sheet({ open, onClose, title, label, children, footer, className
             ref={panel}
             tabIndex={-1}
             className={cn(
-              'absolute inset-x-0 bottom-0 flex max-h-[90%] flex-col rounded-t-[32px] border-t border-white/10 bg-ink-850 shadow-[0_-30px_60px_-24px_rgba(0,0,0,0.7)] outline-none',
+              'travel-sheet absolute inset-x-0 bottom-0 flex max-h-[90%] flex-col rounded-t-[32px] border-t border-white/10 bg-ink-850 shadow-[0_-30px_60px_-24px_rgba(0,0,0,0.7)] outline-none',
               className,
             )}
             initial={{ y: '100%' }}

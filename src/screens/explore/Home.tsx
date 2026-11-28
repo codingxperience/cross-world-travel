@@ -102,7 +102,7 @@ function OfferBanner({ live }: { live: boolean }) {
     <button
       type="button"
       onClick={() => push({ name: 'egypt' })}
-      className="relative block min-h-[204px] w-full overflow-hidden rounded-[28px] bg-brand-blue text-start shadow-[0_30px_50px_-30px_rgba(22,69,137,0.9)]"
+      className="travel-egypt-banner relative block min-h-[204px] w-full overflow-hidden rounded-[28px] bg-brand-blue text-start shadow-[0_30px_50px_-30px_rgba(22,69,137,0.9)]"
     >
       <Img id={PHOTOS.sphinxPyramid} alt="" width={260} height={204} className="absolute inset-y-0 end-0 h-full w-[64%]" />
       <div
@@ -112,7 +112,7 @@ function OfferBanner({ live }: { live: boolean }) {
       <span aria-hidden className="heading absolute -bottom-5 end-3 text-[92px] leading-none text-white/[0.09]">
         {live ? 'EG' : '30%'}
       </span>
-      <div className="relative flex min-h-[204px] max-w-[70%] flex-col justify-between gap-4 p-5">
+      <div className="travel-egypt-banner-copy relative flex min-h-[204px] max-w-[70%] flex-col justify-between gap-4 p-5">
         <Badge tone="solid" className="self-start">
           {live ? t('service.egypt') : t('home.offer.kicker')}
         </Badge>
@@ -208,10 +208,10 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
   const [hour] = useState(() => new Date().getHours())
 
   return (
-    <Screen bottomInset={TAB_BAR_SPACE} label={t('nav.explore')}>
+    <Screen className="travel-home" bottomInset={TAB_BAR_SPACE} label={t('nav.explore')}>
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(120%_70%_at_20%_0%,rgba(22,69,137,0.65),rgba(8,18,38,0)_70%)]" />
 
-      <header className="relative flex items-center justify-between px-5 pt-[calc(var(--sat)+10px)]">
+      <header className="travel-home-header relative flex items-center justify-between px-5 pt-[calc(var(--sat)+10px)]">
         <div className="flex items-center gap-3">
           {live ? <span className="grid size-11 place-items-center rounded-full bg-brand-blue/65 ring-2 ring-white/10"><UserRound className="size-5 text-white" /></span> : <Avatar id={USER.avatar} alt={USER.name} className="size-11 ring-2 ring-white/10" />}
           <div>
@@ -225,7 +225,7 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
         </IconButton>
       </header>
 
-      <div className="relative px-5 pt-7">
+      <div className="travel-home-search relative px-5 pt-7">
         <p className="overline text-orange-300">{t('brand.tagline')}</p>
         <Heading as="h1" size="xl" className="mt-2.5">
           {t('home.title')}
@@ -243,7 +243,7 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
         </button>
       </div>
 
-      <section aria-label={t('home.services')} className="@container relative mt-5 grid grid-cols-3 gap-2.5 px-5">
+      <section aria-label={t('home.services')} className="travel-home-services @container relative mt-5 grid grid-cols-3 gap-2.5 px-5">
         {SERVICES.map((service) => {
           const Icon = service.icon
           return (
@@ -268,23 +268,23 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
         })}
       </section>
 
-      <section className="mt-9" aria-labelledby="recommended-title">
+      <section className="travel-home-destinations mt-9" aria-labelledby="recommended-title">
         <SectionHeader title={<span id="recommended-title">{t('home.recommended')}</span>} />
         <RecommendedRail />
       </section>
 
-      <section className="mt-8 px-5">
+      <section className="travel-home-egypt mt-8 px-5">
         <OfferBanner live={live} />
       </section>
 
-      <section className="mt-9">
+      <section className="travel-home-routes mt-9">
         <SectionHeader title={live ? L({ en: 'Explore routes', ar: 'استكشف المسارات' }) : t('home.routes')} action={t('common.seeAll')} onAction={() => push({ name: 'flightSearch' })} />
         <PopularRoutes live={live} />
       </section>
 
-      <section className="mt-9">
+      <section className="travel-home-benefits mt-9">
         <SectionHeader title={t('home.why')} />
-        <div className="mt-4 grid grid-cols-2 gap-3 px-5">
+        <div className="travel-home-benefit-grid mt-4 grid grid-cols-2 gap-3 px-5">
           {benefits.map(({ icon: Icon, title, body }) => (
             <Card key={title} className="p-4">
               <span className="grid size-10 place-items-center rounded-[13px] bg-brand-orange/12 text-orange-300">
@@ -297,7 +297,7 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
         </div>
       </section>
 
-      <footer className="mt-12 flex flex-col items-center px-8 text-center">
+      <footer className="travel-home-footer mt-12 flex flex-col items-center px-8 text-center">
         <LogoLockup className="w-[112px] opacity-90" />
         <p className="mt-5 text-[13px] font-semibold text-fg-muted">
           <span lang="en">Your Journey, Our Priority</span>

@@ -21,7 +21,7 @@ export function BottomNav({ visible }: { visible: boolean }) {
         {visible && (
           <motion.div
             key={navStyle}
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-40 h-0 [&_nav]:pointer-events-auto"
+            className="travel-bottom-nav pointer-events-none absolute inset-x-0 bottom-0 z-40 h-0 [&_nav]:pointer-events-auto"
             initial={{ y: 130, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 130, opacity: 0 }}

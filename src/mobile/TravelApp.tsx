@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { Capacitor } from "@capacitor/core";
 import { MotionConfig } from "motion/react";
 import { ChevronLeft, TicketsPlane } from "lucide-react";
 import { LogoMark } from "@/brand/Logo";
@@ -42,6 +43,7 @@ const tabs: Record<Tab, string> = {
   support: "support",
   profile: "profile",
 };
+const native = Capacitor.isNativePlatform();
 restoreGoogleReturn();
 const initialToken = new URLSearchParams(location.hash.slice(1)).get("setup") || "";
 if (initialToken) history.replaceState(null, "", "#account");
@@ -473,11 +475,12 @@ function Traveller() {
   return (
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>
-        <div className="h-dvh w-full overflow-hidden bg-ink-950">
+        <div className={native ? "travel-viewport" : "travel-viewport travel-web"}>
           <div
             lang={lang}
             dir={ar ? "rtl" : "ltr"}
-            className="travel-device mx-auto max-w-[30rem] sm:border-x sm:border-white/10"
+            className="travel-device"
+            data-screen={launch ? "splash" : kind}
           >
             <OverlayRoot>
               <main key={view} className="absolute inset-0">
