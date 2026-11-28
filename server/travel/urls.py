@@ -41,6 +41,8 @@ endpoints = [
     ("trips/<uuid:trip_id>", trips.detail),
     ("trips/<uuid:trip_id>/accept", trips.accept),
     ("trips/<uuid:trip_id>/messages", trips.message),
+    ("trips/<uuid:trip_id>/messages/media", trips.send_message_media),
+    ("trips/<uuid:trip_id>/messages/<int:message_id>/media", trips.get_message_media),
     ("trips/<uuid:trip_id>/history", trips.history),
     ("trips/<uuid:trip_id>/attachment", trips.attach),
 ]

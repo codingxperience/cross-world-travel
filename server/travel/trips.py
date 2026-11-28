@@ -5,17 +5,21 @@ from datetime import date, timedelta
 from io import BytesIO
 from uuid import UUID
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .api import Invalid, endpoint, fields, text
+from .media import clean_voice, message_media_response
 from .models import (
     ApprovalCountry,
     Attachment,
     Confirmation,
+    EmailDelivery,
     FlightTicket,
     Message,
+    MessageMedia,
     Trip,
 )
 from .search import flight_search
@@ -171,6 +175,13 @@ def save_trip(request, data, ticket=None):
     return summary(trip)
 
 
+def message_rows(rows):
+    messages = list(rows.values("id", "body", "staff", "created", "media__kind"))
+    for message in messages:
+        message["media"] = message.pop("media__kind")
+    return messages
+
+
 @endpoint("GET", private=True)
 def detail(request, data, trip_id):
     trip = owned(request, trip_id)
@@ -193,15 +204,7 @@ def detail(request, data, trip_id):
         }
         if quote
         else None,
-        "messages": list(
-            reversed(
-                list(
-                    trip.messages.order_by("-created", "-id").values(
-                        "id", "body", "staff", "created"
-                    )[:100]
-                )
-            )
-        ),
+        "messages": list(reversed(message_rows(trip.messages.order_by("-created", "-id")[:100]))),
     }
 
 
@@ -227,8 +230,81 @@ def message(request, data, trip_id):
     trip = owned(request, trip_id)
     if not allowance("messages", str(request.actor.pk), 30, 600):
         raise Invalid("Message limit reached. Try again later.", 429)
-    Message.objects.create(trip=trip, body=text(data["body"], 1, 1000))
+    with transaction.atomic():
+        item = Message.objects.create(trip=trip, body=text(data["body"], 1, 1000))
+        notify_staff(item)
     return {}
+
+
+def notify_staff(message):
+    EmailDelivery.objects.create(
+        email=settings.SUPPORT_INBOX_EMAIL,
+        purpose="support",
+        message=message,
+        due=timezone.now(),
+    )
+
+
+@endpoint("POST", private=True, upload=True)
+def send_message_media(request, data, trip_id):
+    owned(request, trip_id)
+    if not allowance("chat-media", str(request.actor.pk), 12, 600):
+        raise Invalid("Upload limit reached. Try again later.", 429)
+    limit = 2 * 1024 * 1024
+    try:
+        content_length = int(request.META.get("CONTENT_LENGTH") or 0)
+    except (TypeError, ValueError):
+        raise Invalid("Invalid upload. Choose the file again.") from None
+    if content_length < 0:
+        raise Invalid("Invalid upload. Choose the file again.")
+    if content_length > limit + 8192:
+        raise Invalid("Choose a file under 2 MB.", 413)
+    if request.content_type != "multipart/form-data":
+        raise Invalid("Choose a photo or record a voice note.", 415)
+    if set(request.FILES) != {"media"} or set(request.POST) != {"clientId", "kind"}:
+        raise Invalid("Choose a photo or record a voice note.")
+    if any(len(items) != 1 for _, items in (*request.FILES.lists(), *request.POST.lists())):
+        raise Invalid("Choose a photo or record a voice note.")
+    source = request.FILES["media"]
+    if source.size > limit:
+        raise Invalid("Choose a file under 2 MB.", 413)
+    kind = request.POST["kind"]
+    try:
+        key = UUID(request.POST["clientId"])
+    except ValueError:
+        raise Invalid("The upload could not be prepared. Choose the file again.") from None
+    if kind == "photo":
+        content = clean_image(source)
+    elif kind == "voice":
+        content = clean_voice(source)
+    else:
+        raise Invalid("Choose a photo or record a voice note.")
+    checksum = hashlib.sha256(content).hexdigest()
+    with transaction.atomic():
+        trip = owned(request, trip_id, True)
+        previous = MessageMedia.objects.filter(message__trip=trip, client_id=key).values(
+            "message_id", "kind", "digest"
+        ).first()
+        if previous:
+            if previous["kind"] != kind or previous["digest"] != checksum:
+                raise Invalid("This upload was already used for a different file.", 409)
+            return {"id": previous["message_id"]}
+        message = Message.objects.create(trip=trip, body="")
+        MessageMedia.objects.create(
+            message=message, kind=kind, client_id=key, digest=checksum, content=content
+        )
+        notify_staff(message)
+        return {"id": message.pk}
+
+
+@endpoint("GET", private=True)
+def get_message_media(request, data, trip_id, message_id):
+    media = MessageMedia.objects.filter(
+        pk=message_id, message__trip_id=trip_id, message__trip__owner=request.actor
+    ).first()
+    if not media:
+        raise Invalid("This attachment is unavailable.", 404)
+    return message_media_response(media.kind, media.content)
 
 
 @endpoint("POST", private=True, upload=True)
@@ -266,11 +342,7 @@ def history(request, data, trip_id):
         raise Invalid("Invalid message cursor.")
     if not 0 < before < 2**63:
         raise Invalid("Invalid message cursor.")
-    rows = list(
-        trip.messages.filter(id__lt=before)
-        .order_by("-id")
-        .values("id", "body", "staff", "created")[:101]
-    )
+    rows = message_rows(trip.messages.filter(id__lt=before).order_by("-id")[:101])
     return {"messages": list(reversed(rows[:100])), "more": len(rows) > 100}
 
 

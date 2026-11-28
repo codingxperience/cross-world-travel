@@ -4,6 +4,10 @@
   "regions": ["fra1"],
   "crons": [
     {
+      "path": "/internal/cron/mail",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/internal/cron/prune",
       "schedule": "0 3 * * *"
     }

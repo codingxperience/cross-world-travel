@@ -39,7 +39,13 @@ export type Detail = Trip & {
     accepted: boolean;
     expired: boolean;
   };
-  messages: { id: number; body: string; staff: boolean; created: string }[];
+  messages: {
+    id: number;
+    body: string;
+    staff: boolean;
+    created: string;
+    media: "photo" | "voice" | null;
+  }[];
 };
 export class ApiError extends Error {
   constructor(
@@ -66,21 +72,29 @@ function responseMessage(status: number, message?: string) {
   const translations: Record<string, string> = {
     "Enter a valid email address.": "أدخل عنوان بريد إلكتروني صالحاً.",
     "Enter your full name.": "أدخل اسمك الكامل.",
-    "Enter a valid mobile number with its country calling code.": "أدخل رقم جوال صالحاً مع رمز الاتصال الدولي.",
-    "Accept the Terms of Service and Privacy Policy to continue.": "وافق على شروط الخدمة وسياسة الخصوصية للمتابعة.",
-    "Enter the 32-character invite code from the travel desk.": "أدخل رمز الدعوة المكوّن من ٣٢ حرفاً من مكتب السفر.",
+    "Enter a valid mobile number with its country calling code.":
+      "أدخل رقم جوال صالحاً مع رمز الاتصال الدولي.",
+    "Accept the Terms of Service and Privacy Policy to continue.":
+      "وافق على شروط الخدمة وسياسة الخصوصية للمتابعة.",
+    "Enter the 32-character invite code from the travel desk.":
+      "أدخل رمز الدعوة المكوّن من ٣٢ حرفاً من مكتب السفر.",
     "That invite could not be used. Check the email and code or ask the travel desk for a new invite.":
       "تعذّر استخدام الدعوة. تحقّق من البريد الإلكتروني والرمز أو اطلب دعوة جديدة من مكتب السفر.",
     "Use the email link to create your account.": "استخدم رابط البريد الإلكتروني لإنشاء حسابك.",
     "Password must be at most 256 characters.": "يجب ألّا تتجاوز كلمة المرور ٢٥٦ حرفاً.",
     "Use at least 12 characters for your password.": "استخدم ١٢ حرفاً على الأقل في كلمة المرور.",
     "Choose a less common password.": "اختر كلمة مرور أقل شيوعاً.",
-    "Add letters to your password so it is not all numbers.": "أضف حروفاً إلى كلمة المرور لتجنب استخدام الأرقام فقط.",
-    "Choose a password that is different from your email address.": "اختر كلمة مرور مختلفة عن عنوان بريدك الإلكتروني.",
+    "Add letters to your password so it is not all numbers.":
+      "أضف حروفاً إلى كلمة المرور لتجنب استخدام الأرقام فقط.",
+    "Choose a password that is different from your email address.":
+      "اختر كلمة مرور مختلفة عن عنوان بريدك الإلكتروني.",
     "Check your email and password.": "تحقق من بريدك الإلكتروني وكلمة المرور.",
     "Check your current password.": "تحقق من كلمة المرور الحالية.",
     "Account email is unavailable during testing.":
       "خدمات البريد الإلكتروني للحساب غير متاحة أثناء الاختبار.",
+    "Email registration is currently unavailable.": "التسجيل بالبريد الإلكتروني غير متاح حالياً.",
+    "Account email is temporarily unavailable. Contact the travel desk.":
+      "خدمة البريد الإلكتروني للحساب غير متاحة مؤقتاً. تواصل مع مكتب السفر.",
     "This link has expired or has already been used.":
       "انتهت صلاحية الرابط أو سبق استخدامه. اطلب رابطاً جديداً.",
     "The quote has expired.": "انتهت صلاحية عرض السعر.",
@@ -89,6 +103,13 @@ function responseMessage(status: number, message?: string) {
     "Choose a date in the next two years.": "اختر تاريخاً خلال السنتين المقبلتين.",
     "Choose a valid JPEG or PNG.": "اختر صورة JPEG أو PNG صالحة.",
     "Choose an image under 2 MB.": "اختر صورة أصغر من ٢ ميغابايت.",
+    "Choose a file under 2 MB.": "اختر ملفاً أصغر من ٢ ميغابايت.",
+    "Choose a photo or record a voice note.": "اختر صورة أو سجّل رسالة صوتية.",
+    "Record a voice note between a quarter of a second and 45 seconds.":
+      "سجّل رسالة صوتية تتراوح مدتها بين ربع ثانية و٤٥ ثانية.",
+    "This voice note could not be read. Record it again.":
+      "تعذّر قراءة الرسالة الصوتية. سجّلها مرة أخرى.",
+    "Invalid upload. Choose the file again.": "تعذّر تجهيز الملف. اختره مرة أخرى.",
   };
   if (message && translations[message]) return translations[message];
   if (status === 429) return "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.";
@@ -130,6 +151,28 @@ export async function api<T>(route: string, data?: unknown): Promise<T> {
     throw new ApiError(responseMessage(response.status, result.error), response.status);
   }
   return result as T;
+}
+
+export async function apiBlob(route: string): Promise<Blob> {
+  if (native && !origin) throw new Error("The agency server address is missing from this build.");
+  const headers: Record<string, string> = {};
+  if (native && bearer) headers.Authorization = "Bearer " + bearer;
+  let response: Response;
+  try {
+    response = await fetch(base + route, {
+      headers,
+      credentials: native ? "omit" : "same-origin",
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw new ApiError(responseMessage(0), 0);
+  }
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new ApiError(responseMessage(response.status, result.error), response.status);
+  }
+  return response.blob();
 }
 export function remember(session: Session) {
   csrf = session.csrf || "";

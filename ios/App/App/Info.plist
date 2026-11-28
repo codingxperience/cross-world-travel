@@ -6,6 +6,8 @@
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>NSCameraUsageDescription</key>
     <string>Take a travel image if you choose the camera in the attachment picker.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Record a voice note when you choose to message the travel desk.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Choose the travel image requested by your agency.</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>ar</string></array>

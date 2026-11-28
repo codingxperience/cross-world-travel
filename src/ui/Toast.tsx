@@ -1,24 +1,24 @@
-import { AnimatePresence, motion } from 'motion/react'
-import { useEffect } from 'react'
-import { Check } from 'lucide-react'
-import { useAppState, useDispatch } from '@/state/store'
-import { EASE_OUT } from './motion'
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect } from "react";
+import { Check } from "lucide-react";
+import { useAppState, useDispatch } from "@/state/store";
+import { EASE_OUT } from "./motion";
 
 export function ToastHost() {
-  const { toast } = useAppState()
-  const dispatch = useDispatch()
+  const { toast, tab, stack } = useAppState();
+  const dispatch = useDispatch();
 
   useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => dispatch({ type: 'TOAST_CLEAR', id: toast.id }), 2600)
-    return () => window.clearTimeout(timer)
-  }, [toast, dispatch])
+    if (!toast) return;
+    const timer = window.setTimeout(() => dispatch({ type: "TOAST_CLEAR", id: toast.id }), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast, dispatch]);
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none absolute inset-x-0 top-[calc(var(--sat)+6px)] z-[90] flex justify-center px-6"
+      className={`pointer-events-none absolute inset-x-0 z-[90] flex justify-center px-6 ${tab === "support" && stack.length === 0 ? "top-[calc(var(--sat)+76px)]" : "top-[calc(var(--sat)+6px)]"}`}
     >
       <AnimatePresence>
         {toast && (
@@ -38,5 +38,5 @@ export function ToastHost() {
         )}
       </AnimatePresence>
     </div>
-  )
+  );
 }

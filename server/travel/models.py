@@ -119,6 +119,16 @@ class Message(models.Model):
         ordering = ["created", "id"]
 
 
+class MessageMedia(models.Model):
+    message = models.OneToOneField(
+        Message, on_delete=models.CASCADE, primary_key=True, related_name="media"
+    )
+    kind = models.CharField(max_length=5, choices=[("photo", "Photo"), ("voice", "Voice note")])
+    client_id = models.UUIDField(db_index=True)
+    digest = models.CharField(max_length=64)
+    content = models.BinaryField()
+
+
 class Attachment(models.Model):
     trip = models.OneToOneField(
         Trip, on_delete=models.CASCADE, related_name="attachment"
@@ -130,6 +140,13 @@ class Attachment(models.Model):
 class EmailDelivery(models.Model):
     email = models.EmailField(db_index=True)
     purpose = models.CharField(max_length=12)
+    message = models.OneToOneField(
+        Message,
+        on_delete=models.CASCADE,
+        related_name="email_delivery",
+        null=True,
+        blank=True,
+    )
     due = models.DateTimeField(db_index=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     lease = models.UUIDField(null=True)

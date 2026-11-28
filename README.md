@@ -48,23 +48,28 @@ The agency can enroll and set up the backend in parallel. The first client-devic
 
 The Dockerfile builds the frontend and serves the compiled assets, API and staff console together. Run one web process and one background worker using the same application image and database. In a container, the working directory is /app/server. Run python manage.py migrate --noinput and python manage.py setup_desk once per deployment. The default web command is python serve.py. The worker command is python manage.py work_mail. The worker retries transient email failures and prunes expired links, sessions and throttle counters. Monitor worker liveness, queue age, email delivery failures, disk use and database backups. Perform a restore rehearsal before accepting customer documents.
 
+Staff start at `/staff/`; the Travel workspace provides the in-app traveller conversation inbox, requests, quotes, confirmations and published flights. Each accepted traveller message is saved with an email notification job for the CWT inbox; failed notification attempts remain queued for retry. Email links staff to the protected conversation. The database console remains the source of truth for all messages. Email sent to or from an agency Gmail mailbox stays in Gmail and is not imported into the travel console. Signed-in travellers can attach JPEG/PNG photos up to 2 MB or record a voice note up to 45 seconds in an existing request conversation. Media is normalized or converted to bounded formats, stored in the private PostgreSQL table, available only to that traveller and authorized staff, and excluded from browser and CDN caches. Android asks for microphone permission at runtime; iOS declares its microphone purpose in the app manifest.
+
 | Setting | Purpose |
 | --- | --- |
 | DJANGO_SECRET_KEY | At least 50 random characters supplied by the hosting secret manager. All instances must use the same key. |
 | PUBLIC_ORIGIN | Canonical HTTPS origin for account email and public pages. |
 | PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD | Private PostgreSQL connection. Production requires verified database TLS. Install the provider CA for libpq, for example through a mounted PGSSLROOTCERT file. |
-| SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM | Authenticated agency email over STARTTLS. Verify the sender domain with the email provider. |
+| SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD | Authenticated agency email over STARTTLS, normally on port 587. |
+| MAIL_FROM, SUPPORT_INBOX_EMAIL | Verified sender and staff notification recipient. Both default to `cwt@crossworldtravelagency.com`. |
 | TRUSTED_PROXY_IP | Exact IP of the TLS ingress. Block direct public access to Waitress. Configure that single proxy to overwrite X-Forwarded-For and X-Forwarded-Proto. The app uses the resulting trusted client address for rate limits. |
 | BIND_HOST, PORT, WEB_THREADS | Web listener and worker-thread count. Defaults are 0.0.0.0, 8000 and four threads. Size the number of processes/connections to match the database capacity. |
 | HSTS_INCLUDE_SUBDOMAINS, HSTS_PRELOAD | Optional flags for an owner who controls HTTPS across the entire domain. Default is off. HSTS for the application host is enabled in production. |
 
-The static site and API share an origin in a browser. The device has a separate CORS allowlist, rejects cookie-authenticated requests and sends a bearer header. Upload traffic must also be bounded at the ingress. Images are limited to one per request and are re-encoded to JPEG without the original name or metadata. Staff downloads require a separate permission. The database is the source of truth for ownership, quotes, sessions, throttle counters and queued work. Additional web processes can use the same database. No throughput target has been certified.
+The static site and API share an origin in a browser. The device has a separate CORS allowlist, rejects cookie-authenticated requests and sends a bearer header. Upload traffic must also be bounded at the ingress. Images are limited to one per request and are re-encoded to JPEG without the original name or metadata. Message photos and voice notes are stored separately from message text with database row-level security enabled and public Supabase roles revoked. Staff downloads require an authenticated permission check; traveller downloads also verify conversation ownership. The database is the source of truth for ownership, quotes, sessions, throttle counters and queued work. Additional web processes can use the same database. No throughput target has been certified.
 
 Public paths for your deployed origin are /privacy, /terms and /delete-account. Before publication, confirm the agency contact, legal operator, actual infrastructure providers, backup retention, supplier terms, rights to imagery and the disclosures in both stores. The current app supports agency-assisted bookings. Supplier search, live seat availability, payment capture, refunds and ticket issuance need corresponding commercial integrations if included in the final scope.
 
 ## Vercel client review deployment
 
-`Dockerfile.vercel` builds the React client and Django API into one HTTPS service. Django runs in Vercel's Frankfurt region (`fra1`) to stay close to the Supabase EU Central database; Vercel serves static assets through its global CDN. `vercel.json` schedules daily expiry cleanup for the invite-only client test. The generated Vercel URL can be opened on a phone browser and shared with the client. It does not install an Android or iOS package; Play internal testing and TestFlight still use the Capacitor builds described above. A custom domain is optional for the review link.
+`Dockerfile.vercel` builds the React client and Django API into one HTTPS service. Django runs in Vercel's Frankfurt region (`fra1`) to stay close to the Supabase EU Central database; Vercel serves static assets through its global CDN. `vercel.json` schedules mail delivery every five minutes and daily expiry cleanup. The mail cron runs on Production deployments and uses `CRON_SECRET` bearer authorization. The generated Vercel URL can be opened on a phone browser and shared with the client. It does not install an Android or iOS package; Play internal testing and TestFlight still use the Capacitor builds described above. A custom domain is optional for the review link.
+
+The five-minute mail schedule requires Vercel Pro or Enterprise; Vercel Hobby rejects schedules that run more than once per day. Apply pending database migrations, including `0008_emaildelivery_message`, before deploying this version to production traffic. If SMTP is missing, the protected mail cron returns HTTP 503 and leaves queued emails for a later run. Confirm a successful cron run and receive both a support notification and a password-reset email before sharing this version for review.
 
 Connect the public GitHub repository to a Vercel project, select the `container` framework, and use `main` as its production branch. Configure these server-side environment variables for Production:
 
@@ -80,7 +85,9 @@ The container marks itself as running on Vercel. In production, `TRAVEL_PUBLIC_O
 | `TRAVEL_INVITE_ONLY` | Defaults to `1` in the Vercel image. Email and password testers use an invite code. |
 | `GOOGLE_OAUTH_CLIENT_ID` | Optional Google Web application client ID. Enables Google sign-in when both Google values are set. |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Secret for the same Google OAuth client. Set only in the backend environment. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Verified transactional email sender over STARTTLS when public account emails are enabled. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Verified email provider's authenticated SMTP service over STARTTLS. |
+| `MAIL_FROM` | Verified sender address; defaults to `cwt@crossworldtravelagency.com`. |
+| `SUPPORT_INBOX_EMAIL` | Destination for traveller message notifications; defaults to `cwt@crossworldtravelagency.com`. |
 
 Keep `DATABASE_URL`, SMTP credentials, `DJANGO_SECRET_KEY`, and `CRON_SECRET` in Vercel's encrypted environment settings. Never expose them through `VITE_*` variables. Do not add the Supabase service-role key to this app; Django uses PostgreSQL directly and enforces the existing per-user access rules.
 
@@ -94,7 +101,7 @@ To enable Google sign-up and sign-in during the beta, create an OAuth client of 
 
 Google can create a traveller account with the user's verified email and name while `TRAVEL_INVITE_ONLY=1`. Email and password testers can still use their existing accounts. Installed clients must include the Google callback handler. Rebuild them after changing the bundle identifier or public origin.
 
-To open email-based signup, configure the verified email sender, add the `/internal/cron/mail` job with schedule `* * * * *` to `vercel.json`, and set `TRAVEL_INVITE_ONLY` to `0` before redeploying. Verify account setup and password reset email delivery before sharing the public launch link.
+To open email-based signup, set `TRAVEL_INVITE_ONLY` to `0`. Password resets remain available when email registration is closed. Set the SMTP values above and verify SPF, DKIM and DMARC with the domain's email provider. Send a test message from a traveller account and confirm the CWT mailbox receives the notice and opens the correct staff record. Then request a reset for the test traveller and confirm their own inbox receives the link from CWT. Use the link to set a new password, sign in with it, and check that the same link cannot be reused.
 
 ## Search and Egypt approval
 

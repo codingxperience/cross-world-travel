@@ -136,7 +136,6 @@ function Traveller() {
             setEmail(s.email);
             setFullName(s.fullName ?? null);
             setPasswordless(s.passwordless === true);
-            if (s.inviteOnly) setToken("");
           }
         }
       })
@@ -314,13 +313,13 @@ function Traveller() {
       restricted &&
       loaded &&
       !connection &&
-      (!email || ["account", "signup", "delete"].includes(page))
+      (token || !email || ["account", "signup", "delete"].includes(page))
     ) {
       return (
         <Account
-          key={view + (inviteOnly ? "" : token)}
-          email={!inviteOnly && token ? null : email}
-          token={inviteOnly ? "" : token}
+          key={view + token}
+          email={token ? null : email}
+          token={token}
           inviteOnly={inviteOnly}
           googleSignIn={googleSignIn}
           googleFailed={params.get("google") === "failed"}

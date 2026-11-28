@@ -4,6 +4,7 @@ from datetime import timedelta
 from io import BytesIO, StringIO
 from unittest.mock import patch
 from uuid import uuid4
+import wave
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -20,6 +21,7 @@ from .models import (
     EmailDelivery,
     EmailLink,
     Message,
+    MessageMedia,
     Quote,
     Trip,
     TravellerProfile,
@@ -130,6 +132,15 @@ class DeploymentBoundaryTests(SimpleTestCase):
         response = self.client.get("/staff/login/", secure=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["Referrer-Policy"], "same-origin")
+
+    def test_support_shell_allows_blob_previews_and_microphone_only_on_app(self):
+        app = self.client.get("/")
+        self.assertEqual(app["Permissions-Policy"].split("microphone=")[1].split(",")[0], "(self)")
+        self.assertIn("img-src 'self' data: blob:", app["Content-Security-Policy"])
+        self.assertIn("media-src 'self' blob:", app["Content-Security-Policy"])
+
+        staff = self.client.get("/staff/login/")
+        self.assertEqual(staff["Permissions-Policy"].split("microphone=")[1].split(",")[0], "()")
 
     def test_production_mail_requires_authenticated_sender_credentials(self):
         with self.assertRaisesRegex(ValueError, "SMTP_HOST.*SMTP_USER.*SMTP_PASSWORD.*MAIL_FROM"):
@@ -263,42 +274,62 @@ class TravelTests(TestCase):
         self.assertEqual(c.get("/api/trips").status_code, 401)
 
     @override_settings(INVITE_ONLY=True)
-    def test_invite_only_allows_password_login_and_blocks_email_links(self):
-        existing_token = secrets.token_urlsafe(24)
-        EmailLink.objects.create(
-            digest=digest(existing_token),
-            email=self.user.email,
-            purpose="reset",
-            expires=timezone.now() + timedelta(minutes=30),
-        )
+    def test_invite_only_blocks_registration_but_allows_password_reset(self):
+        reset_password = None
         for prefix in ("/api", "/mobile"):
             with self.subTest(prefix=prefix):
                 client = Client()
                 self.assertTrue(client.get(f"{prefix}/session").json()["inviteOnly"])
-                for purpose in ("register", "reset"):
-                    response = self.post(
-                        f"{prefix}/email",
-                        {"purpose": purpose, "email": self.user.email},
-                        client,
-                    )
-                    self.assertEqual(response.status_code, 503)
+                register = self.post(
+                    f"{prefix}/email",
+                    {"purpose": "register", "email": self.user.email},
+                    client,
+                )
+                self.assertEqual(register.status_code, 503)
+                token = secrets.token_urlsafe(24)
+                EmailLink.objects.create(
+                    digest=digest(token),
+                    email=self.user.email,
+                    purpose="reset",
+                    expires=timezone.now() + timedelta(minutes=30),
+                )
+                reset = self.post(
+                    f"{prefix}/email",
+                    {"purpose": "reset", "email": self.user.email},
+                    client,
+                )
+                self.assertEqual(reset.status_code, 200)
+                reset_password = secrets.token_urlsafe(24)
                 self.assertEqual(
                     self.post(
                         f"{prefix}/password",
-                        {"token": existing_token, "password": secrets.token_urlsafe(24)},
-                        client,
-                    ).status_code,
-                    503,
-                )
-                self.assertEqual(
-                    self.post(
-                        f"{prefix}/login",
-                        {"email": self.user.email, "password": self.secret},
+                        {"token": token, "password": reset_password},
                         client,
                     ).status_code,
                     200,
                 )
-        self.assertFalse(EmailDelivery.objects.exists())
+                self.assertEqual(
+                    self.post(
+                        f"{prefix}/login",
+                        {"email": self.user.email, "password": reset_password},
+                        client,
+                    ).status_code,
+                    200,
+                )
+        self.assertEqual(EmailDelivery.objects.filter(purpose="reset").count(), 2)
+
+    @override_settings(INVITE_ONLY=True)
+    def test_password_reset_email_still_delivers_when_registration_is_closed(self):
+        response = self.post(
+            "/api/email", {"purpose": "reset", "email": self.user.email}
+        )
+        self.assertEqual(response.status_code, 200)
+
+        call_command("deliver_mail")
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertIn("#setup=", mail.outbox[0].body)
 
     @override_settings(INVITE_ONLY=True)
     def test_invite_can_create_and_sign_in_once_on_web_and_device(self):
@@ -491,6 +522,10 @@ class TravelTests(TestCase):
             self.post(route + "/messages", {"body": "Window seat please"}).status_code,
             200,
         )
+        self.assertEqual(
+            EmailDelivery.objects.filter(purpose="support").values_list("email", flat=True).get(),
+            "cwt@crossworldtravelagency.com",
+        )
         self.assertFalse(self.client.get(route).json()["messages"][0]["staff"])
         self.assertEqual(
             self.post(route + "/messages", {"body": "test", "staff": True}).status_code,
@@ -596,6 +631,118 @@ class TravelTests(TestCase):
             ).status_code,
             404,
         )
+
+    def test_staff_workspace_has_a_branded_operations_home(self):
+        staff = get_user_model().objects.create_superuser(
+            "ops@example.test", "ops@example.test", password=self.secret
+        )
+        browser = Client()
+        browser.force_login(staff)
+
+        home = browser.get("/staff/")
+        travel = browser.get("/staff/travel/")
+
+        self.assertContains(home, 'class="travel-operations"')
+        self.assertContains(home, "Travel, handled with care.")
+        self.assertContains(travel, 'class="travel-workspace"')
+        self.assertContains(travel, "Messages")
+        self.assertContains(travel, "Published flights")
+
+    def test_voice_message_accepts_short_recordings_and_is_private(self):
+        trip = self.trip()
+        client_id = str(uuid4())
+        source = BytesIO()
+        with wave.open(source, "wb") as audio:
+            audio.setnchannels(1)
+            audio.setsampwidth(2)
+            audio.setframerate(16000)
+            audio.writeframes(bytes(16000 // 4 * 2))
+        upload = SimpleUploadedFile("note.wav", source.getvalue(), "audio/wav")
+        response = self.client.post(
+            f"/api/trips/{trip.pk}/messages/media",
+            {"clientId": client_id, "kind": "voice", "media": upload},
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        message_id = response.json()["id"]
+        self.assertEqual(MessageMedia.objects.get(pk=message_id).kind, "voice")
+        download = self.client.get(
+            f"/api/trips/{trip.pk}/messages/{message_id}/media"
+        )
+        self.assertEqual(download["Content-Type"], "audio/wav")
+        self.assertIn(b"RIFF", download.content[:4])
+        detail = self.client.get(f"/api/trips/{trip.pk}").json()
+        self.assertEqual(detail["messages"][-1]["media"], "voice")
+
+        self.client.force_login(self.other)
+        self.assertEqual(
+            self.client.get(
+                f"/api/trips/{trip.pk}/messages/{message_id}/media"
+            ).status_code,
+            404,
+        )
+
+    def test_message_photo_upload_is_normalized_and_idempotent(self):
+        trip = self.trip()
+        image = BytesIO()
+        Image.new("RGB", (20, 30), "orange").save(image, "PNG")
+        key = str(uuid4())
+
+        def upload():
+            return self.client.post(
+                f"/api/trips/{trip.pk}/messages/media",
+                {
+                    "clientId": key,
+                    "kind": "photo",
+                    "media": SimpleUploadedFile(
+                        "receipt.png", image.getvalue(), "image/png"
+                    ),
+                },
+            )
+
+        first = upload()
+        retry = upload()
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(retry.json(), first.json())
+        self.assertEqual(Message.objects.filter(trip=trip).count(), 1)
+        self.assertEqual(EmailDelivery.objects.filter(purpose="support").count(), 1)
+        self.assertEqual(
+            EmailDelivery.objects.get(purpose="support").message_id,
+            first.json()["id"],
+        )
+        download = self.client.get(
+            f"/api/trips/{trip.pk}/messages/{first.json()['id']}/media"
+        )
+        self.assertEqual(download["Content-Type"], "image/jpeg")
+        normalized = Image.open(BytesIO(download.content))
+        self.assertEqual(normalized.format, "JPEG")
+        self.assertEqual(normalized.size, (20, 30))
+
+        staff = get_user_model().objects.create_superuser(
+            "support@example.test", "support@example.test", password=self.secret
+        )
+        console = Client()
+        console.force_login(staff)
+        message_id = first.json()["id"]
+        preview = console.get(f"/staff/travel/message/{message_id}/change/")
+        self.assertContains(preview, "Open photo")
+        self.assertEqual(
+            console.get(f"/staff/travel/message/{message_id}/media/")["Content-Type"],
+            "image/jpeg",
+        )
+        self.assertEqual(
+            self.client.get(f"/staff/travel/message/{message_id}/media/").status_code,
+            302,
+        )
+
+    def test_message_media_rejects_malformed_content_length(self):
+        trip = self.trip()
+        response = self.client.post(
+            f"/api/trips/{trip.pk}/messages/media",
+            {"clientId": str(uuid4()), "kind": "voice"},
+            CONTENT_LENGTH="malformed",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
 
     def test_input_types_and_guest_email_response(self):
         self.assertEqual(

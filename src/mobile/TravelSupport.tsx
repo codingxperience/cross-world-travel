@@ -136,6 +136,9 @@ function Conversation({
     from: message.staff ? "agent" : "user",
     at: new Date(message.created).getTime(),
     text: message.body,
+    media: message.media
+      ? { kind: message.media, route: `${route}/messages/${message.id}/media` }
+      : undefined,
   }));
 
   async function earlier() {
@@ -184,7 +187,16 @@ function Conversation({
               refresh();
             }
           : undefined,
-        attach: data?.attachmentRequested ? open : undefined,
+        sendMedia: data
+          ? async (kind, file) => {
+              const payload = new FormData();
+              payload.set("clientId", crypto.randomUUID());
+              payload.set("kind", kind);
+              payload.set("media", file, kind === "photo" ? "travel-photo" : "voice-note.wav");
+              await api(route + "/messages/media", payload);
+              refresh();
+            }
+          : undefined,
         controls: (
           <>
             {controls}

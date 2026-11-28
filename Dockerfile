@@ -15,6 +15,7 @@ COPY server/requirements.txt ./
 RUN pip install --no-cache-dir --requirement requirements.txt && useradd --create-home --uid 10001 travel
 COPY server/manage.py server/serve.py ./
 COPY server/travel travel
+COPY server/templates templates
 COPY --from=client /build/dist /app/dist
 RUN TRAVEL_ENV=local python manage.py collectstatic --noinput && rm .local-key
 USER travel

@@ -2,8 +2,9 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.management.utils import get_random_secret_key
+from django.core.validators import validate_email
 
 from .database import database_config_from_url, selected_database_url
 from .deployment import deployment_security_settings, validate_smtp_settings
@@ -18,6 +19,15 @@ GOOGLE_SIGN_IN = bool(GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET)
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
 if VERCEL and len(CRON_SECRET) < 32:
     raise ImproperlyConfigured("Set CRON_SECRET to at least 32 random characters.")
+SUPPORT_INBOX_EMAIL = os.environ.get(
+    "SUPPORT_INBOX_EMAIL", "cwt@crossworldtravelagency.com"
+).strip()
+try:
+    validate_email(SUPPORT_INBOX_EMAIL)
+except ValidationError as error:
+    raise ImproperlyConfigured(
+        "Set SUPPORT_INBOX_EMAIL to a valid mailbox address."
+    ) from error
 DEBUG = False
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if LOCAL and not SECRET_KEY:
@@ -207,7 +217,9 @@ EMAIL_HOST_USER = os.environ.get("SMTP_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 EMAIL_USE_TLS = True
 EMAIL_TIMEOUT = 8
-DEFAULT_FROM_EMAIL = os.environ.get("MAIL_FROM", "travel@localhost" if LOCAL else "")
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "MAIL_FROM", "travel@localhost" if LOCAL else SUPPORT_INBOX_EMAIL
+).strip()
 if not LOCAL and not INVITE_ONLY:
     try:
         validate_smtp_settings(

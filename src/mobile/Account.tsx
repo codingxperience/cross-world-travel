@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { KeyRound, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { GoogleIcon } from "@/ui/Icons";
 import { startGoogle } from "./google";
-import { CONTACT } from "@/data/demo";
 import { AuthLayout, OrDivider, PasswordToggle, SocialButtons } from "@/screens/welcome/Auth";
 import { useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
@@ -328,19 +327,13 @@ export function Account({
         )}
         {!email && mode === "login" && (
           <div className="flex justify-end">
-            {inviteOnly ? (
-              <a href={CONTACT.emailHref} className="text-[13px] font-semibold text-orange-300">
-                {copy("auth.forgot")}
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={() => change("reset")}
-                className="text-[13px] font-semibold text-orange-300"
-              >
-                {copy("auth.forgot")}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => change("reset")}
+              className="text-[13px] font-semibold text-orange-300"
+            >
+              {copy("auth.forgot")}
+            </button>
           </div>
         )}
         {registering && (

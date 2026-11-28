@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | Cross World Travel desk{% endblock %}
+
+{% block branding %}
+  <div id="site-name" class="travel-admin-brand">
+    <img src="/favicon.png" alt="" width="38" height="38">
+    <a href="{% url 'admin:index' %}">
+      <span>Cross World</span>
+      <span class="travel-admin-brand__suffix">Travel desk</span>
+    </a>
+  </div>
+{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'travel/admin.css' %}">
+{% endblock %}

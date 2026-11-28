@@ -5,12 +5,14 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
+from .media import message_media_response
 from .models import (
     ApprovalCountry,
     Attachment,
     Confirmation,
     FlightTicket,
     Message,
+    MessageMedia,
     PublishedFlight,
     Quote,
     Trip,
@@ -54,9 +56,48 @@ class QuoteAdmin(ImmutableAdmin):
 
 @admin.register(Message)
 class MessageAdmin(ImmutableAdmin):
-    list_display = ["trip", "staff", "created"]
-    fields = ["trip", "body"]
+    list_display = ["trip", "preview", "staff", "created"]
+    list_filter = ["staff", "created"]
+    search_fields = ["body", "trip__destination", "trip__owner__email"]
+    list_per_page = 30
     autocomplete_fields = ["trip"]
+    readonly_fields = ["media_preview"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("media").defer("media__content")
+
+    def get_fields(self, request, obj=None):
+        return ["trip", "body", "media_preview"] if obj else ["trip", "body"]
+
+    @admin.display(description="Message")
+    def preview(self, obj):
+        return obj.media.get_kind_display() if hasattr(obj, "media") else obj.body[:90]
+
+    @admin.display(description="Attachment")
+    def media_preview(self, obj):
+        if not hasattr(obj, "media"):
+            return "—"
+        url = reverse("admin:travel_message_media", args=[obj.pk])
+        if obj.media.kind == "voice":
+            return format_html('<audio controls preload="none" src="{}"></audio>', url)
+        return format_html('<a href="{}" target="_blank" rel="noreferrer">Open photo</a>', url)
+
+    def get_urls(self):
+        return [
+            path(
+                "<int:message_id>/media/",
+                self.admin_site.admin_view(self.serve_media),
+                name="travel_message_media",
+            )
+        ] + super().get_urls()
+
+    def serve_media(self, request, message_id):
+        if not self.has_view_permission(request):
+            raise Http404
+        media = MessageMedia.objects.filter(pk=message_id).first()
+        if not media:
+            raise Http404
+        return message_media_response(media.kind, media.content)
 
     def save_model(self, request, obj, form, change):
         obj.staff = True

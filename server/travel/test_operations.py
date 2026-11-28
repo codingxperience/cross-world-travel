@@ -1,6 +1,8 @@
+import json
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -20,7 +22,7 @@ from django.test import (
 )
 from django.utils import timezone
 
-from .models import DeviceSession, EmailDelivery, EmailLink, Quote, Trip, Window
+from .models import DeviceSession, EmailDelivery, EmailLink, Message, Quote, Trip, Window
 from .security import allowance
 
 
@@ -114,6 +116,96 @@ class OperationsTests(TestCase):
         self.assertEqual(EmailDelivery.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 1)
 
+    @override_settings(INVITE_ONLY=True)
+    def test_support_notification_is_sent_to_cwt_with_a_private_console_link(self):
+        user = get_user_model().objects.create_user(
+            "traveller@example.test", email="traveller@example.test"
+        )
+        trip = Trip.objects.create(
+            owner=user,
+            client_id=uuid4(),
+            service="holiday",
+            destination="Cairo",
+            departure=timezone.localdate(),
+            travellers=2,
+        )
+        message = Message.objects.create(trip=trip, body="Please call me tomorrow.")
+        EmailDelivery.objects.create(
+            email="cwt@crossworldtravelagency.com",
+            purpose="support",
+            message=message,
+            due=timezone.now(),
+        )
+
+        call_command("deliver_mail")
+
+        self.assertEqual(len(mail.outbox), 1)
+        notification = mail.outbox[0]
+        self.assertEqual(notification.to, ["cwt@crossworldtravelagency.com"])
+        self.assertIn("Please call me tomorrow.", notification.body)
+        self.assertIn(
+            f"/staff/travel/message/{message.pk}/change/", notification.body
+        )
+        self.assertEqual(EmailDelivery.objects.count(), 0)
+
+    def test_failed_support_notification_remains_queued_for_later_retry(self):
+        user = get_user_model().objects.create_user(
+            "traveller@example.test", email="traveller@example.test"
+        )
+        trip = Trip.objects.create(
+            owner=user,
+            client_id=uuid4(),
+            service="holiday",
+            destination="Cairo",
+            departure=timezone.localdate(),
+            travellers=2,
+        )
+        message = Message.objects.create(trip=trip, body="Please call me tomorrow.")
+        job = EmailDelivery.objects.create(
+            email="cwt@crossworldtravelagency.com",
+            purpose="support",
+            message=message,
+            due=timezone.now(),
+            attempts=3,
+        )
+        with patch(
+            "travel.management.commands.deliver_mail.send_mail", side_effect=OSError
+        ):
+            call_command("deliver_mail")
+
+        job.refresh_from_db()
+        self.assertEqual(job.attempts, 4)
+        self.assertIsNone(job.lease)
+        self.assertGreater(job.due, timezone.now() + timedelta(hours=5))
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="",
+        EMAIL_HOST_USER="",
+        EMAIL_HOST_PASSWORD="",
+        DEFAULT_FROM_EMAIL="",
+    )
+    def test_mail_worker_leaves_jobs_queued_until_smtp_is_configured(self):
+        row = EmailDelivery.objects.create(
+            email="traveller@example.test", purpose="reset", due=timezone.now()
+        )
+
+        call_command("deliver_mail")
+
+        row.refresh_from_db()
+        self.assertEqual(row.attempts, 0)
+        self.assertIsNone(row.lease)
+        self.assertTrue(EmailDelivery.objects.filter(pk=row.pk).exists())
+
+
+class MailCronConfigTests(TestCase):
+    def test_vercel_schedules_account_and_support_mail_dispatch(self):
+        config_path = Path(__file__).resolve().parents[2] / "vercel.json"
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        schedules = {job["path"]: job["schedule"] for job in config["crons"]}
+
+        self.assertEqual(schedules["/internal/cron/mail"], "*/5 * * * *")
+
 
 class MailCronTests(TestCase):
     @override_settings(CRON_SECRET="c" * 48)
@@ -131,6 +223,54 @@ class MailCronTests(TestCase):
 
         job.refresh_from_db()
         self.assertEqual(job.attempts, 0)
+
+    @override_settings(
+        CRON_SECRET="c" * 48,
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="",
+        EMAIL_HOST_USER="",
+        EMAIL_HOST_PASSWORD="",
+        DEFAULT_FROM_EMAIL="",
+    )
+    def test_authorized_mail_cron_reports_missing_smtp_instead_of_success(self):
+        response = self.client.get(
+            "/internal/cron/mail",
+            HTTP_AUTHORIZATION=f"Bearer {'c' * 48}",
+        )
+
+        self.assertEqual(response.status_code, 503)
+
+    @override_settings(
+        CRON_SECRET="c" * 48,
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="smtp.example.test",
+        EMAIL_HOST_USER="desk@example.test",
+        EMAIL_HOST_PASSWORD="test-password",
+        DEFAULT_FROM_EMAIL="desk@example.test",
+    )
+    def test_authorized_mail_cron_reports_provider_failure_and_keeps_retry(self):
+        email = "traveller@example.test"
+        get_user_model().objects.create_user(
+            username=email, email=email, password="test-password"
+        )
+        job = EmailDelivery.objects.create(
+            email=email, purpose="reset", due=timezone.now()
+        )
+
+        with patch(
+            "travel.management.commands.deliver_mail.send_mail",
+            side_effect=OSError("temporary provider failure"),
+        ):
+            response = self.client.get(
+                "/internal/cron/mail",
+                HTTP_AUTHORIZATION=f"Bearer {'c' * 48}",
+            )
+
+        job.refresh_from_db()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(job.attempts, 1)
+        self.assertIsNone(job.lease)
+        self.assertGreater(job.due, timezone.now())
 
     @override_settings(CRON_SECRET="c" * 48)
     def test_authorized_cron_processes_at_most_five_mail_jobs(self):

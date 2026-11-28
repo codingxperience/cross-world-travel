@@ -15,11 +15,12 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from .emailing import smtp_is_configured
 from .models import (
     Confirmation,
     DeviceSession,
@@ -127,7 +128,8 @@ def endpoint(method, private=False, upload=False):
                         raise Invalid("Invalid request.")
                     if not isinstance(data, dict):
                         raise Invalid("Invalid request.")
-                return JsonResponse(fn(request, data, **kwargs))
+                result = fn(request, data, **kwargs)
+                return result if isinstance(result, HttpResponse) else JsonResponse(result)
             except Invalid as exc:
                 return JsonResponse({"error": exc.message}, status=exc.status)
             except ValidationError as exc:
@@ -274,13 +276,15 @@ def sign_out(request, data):
 
 @endpoint("POST")
 def send_link(request, data):
-    if settings.INVITE_ONLY:
-        raise Invalid("Account email is unavailable during testing.", 503)
     fields(data, ["email", "purpose"])
     email = email_address(data["email"])
     purpose = data["purpose"]
     if purpose not in ("register", "reset"):
         raise Invalid("Unknown email request.")
+    if settings.INVITE_ONLY and purpose == "register":
+        raise Invalid("Email registration is currently unavailable.", 503)
+    if not smtp_is_configured():
+        raise Invalid("Account email is temporarily unavailable. Contact the travel desk.", 503)
     if not allowance("email-ip", remote(request), 15, 900):
         slow_error()
     # Both purposes give the same response; mailbox ownership is required to choose a password.
@@ -292,8 +296,6 @@ def send_link(request, data):
 
 @endpoint("POST")
 def set_password(request, data):
-    if settings.INVITE_ONLY:
-        raise Invalid("Account email is unavailable during testing.", 503)
     fields(data, ["token", "password"])
     if not allowance("redeem", remote(request), 15, 600):
         slow_error()
@@ -309,6 +311,8 @@ def set_password(request, data):
         )
         if not link:
             raise Invalid("This link has expired or has already been used.")
+        if settings.INVITE_ONLY and link.purpose == "register":
+            raise Invalid("Email registration is currently unavailable.", 503)
         user = User.objects.select_for_update().filter(username=link.email).first()
         if (link.purpose == "register" and user) or (
             link.purpose == "reset" and (not user or not user.is_active)
