@@ -8,6 +8,14 @@ class Unavailable(Exception):
     pass
 
 
+def rejection_reason(body):
+    message = str(body.get("message", "")).lower() if isinstance(body, dict) else ""
+    for field in ("authorization", "api key", "credential", "currency", "amount", "email", "redirect", "merchant", "domain", "reference", "configuration"):
+        if field in message:
+            return field
+    return "unclassified provider error"
+
+
 def call(path, *, payload=None, params=None):
     try:
         response = requests.request(
@@ -20,9 +28,12 @@ def call(path, *, payload=None, params=None):
             timeout=(3, 6),
             allow_redirects=False,
         )
+    except requests.RequestException as error:
+        raise Unavailable(type(error).__name__) from error
+    try:
         body = response.json()
-    except (requests.RequestException, ValueError) as error:
-        raise Unavailable from error
+    except ValueError as error:
+        raise Unavailable(f"HTTP {response.status_code}, unexpected provider response") from error
     if isinstance(body, dict):
         if 200 <= response.status_code < 300 and body.get("status") == "success" and isinstance(body.get("data"), dict):
             return body["data"]
@@ -31,7 +42,7 @@ def call(path, *, payload=None, params=None):
             "no transaction was found for this reference",
         }:
             return None
-    raise Unavailable
+    raise Unavailable(f"HTTP {response.status_code}, {rejection_reason(body)}")
 
 
 def checkout(payment, email, return_url):
@@ -50,10 +61,14 @@ def checkout(payment, email, return_url):
     })
     link = result.get("link") if result else None
     if not isinstance(link, str) or len(link) > 500:
-        raise Unavailable
-    target = urlsplit(link)
+        raise Unavailable("missing hosted checkout link")
+    try:
+        target = urlsplit(link)
+    except ValueError as error:
+        raise Unavailable("invalid hosted checkout URL") from error
     if target.scheme != "https" or target.netloc != "checkout.flutterwave.com" or not target.path.startswith("/v3/hosted/pay/"):
-        raise Unavailable
+        kind = "Flutterwave legacy sandbox URL" if target.hostname == "ravesandboxapi.flutterwave.com" else "unexpected checkout URL"
+        raise Unavailable(kind)
     return link
 
 

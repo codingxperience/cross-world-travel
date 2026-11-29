@@ -108,8 +108,8 @@ def begin(request, data, trip_id):
             request.actor.email,
             settings.PUBLIC_ORIGIN + reverse("flutterwave-return", args=[trip.pk]),
         )
-    except (flutterwave.Unavailable, ValueError):
-        logger.warning("Flutterwave checkout unavailable for %s", payment.reference)
+    except flutterwave.Unavailable as error:
+        logger.warning("Flutterwave checkout unavailable for %s (%s)", payment.reference, error)
         QuotePayment.objects.filter(pk=payment.pk, status=Status.PREPARING).update(status=Status.REVIEW)
         payment.refresh_from_db()
         return {"payment": summary(payment)}
