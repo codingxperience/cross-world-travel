@@ -18,6 +18,8 @@ class Command(BaseCommand):
             "add_message",
             "view_attachment",
             "view_flightticket",
+            "view_egyptapprovalprice",
+            "add_egyptapprovalprice",
             "view_approvalcountry",
             "add_approvalcountry",
             "delete_approvalcountry",

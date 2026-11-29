@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from django.conf import settings
+from django.core.exceptions import RequestDataTooBig, TooManyFieldsSent, TooManyFilesSent
 from django.db import transaction
 from django.utils import timezone
 
@@ -14,13 +15,15 @@ from .models import (
     ApprovalCountry,
     Attachment,
     Confirmation,
+    EgyptApprovalApplication,
+    EgyptApprovalPrice,
     EmailDelivery,
     FlightTicket,
     Message,
     MessageMedia,
     Trip,
 )
-from .payments import quote_payment, summary as payment_summary
+from .payments import add_online_payment, online_payment_mode, quote_payment, summary as payment_summary
 from .request_status import Stage, history as status_history, reference as request_reference
 from .search import flight_search
 from .security import allowance
@@ -78,7 +81,7 @@ def create_trip(request, data):
     return save_trip(request, data)
 
 
-def save_trip(request, data, ticket=None):
+def save_trip(request, data, ticket=None, application=None):
     required = {"clientId", "service", "destination", "departure", "travellers"}
     optional = {"phone", "preferredCurrency", "rooms", "flightSearch"}
     if not required <= set(data) <= required | optional:
@@ -159,6 +162,18 @@ def save_trip(request, data, ticket=None):
                         "This passport country is unavailable for Egypt security approval."
                     )
                 FlightTicket.objects.create(trip=trip, **ticket)
+            if created and application:
+                profile, price_id = application
+                price = EgyptApprovalPrice.objects.first()
+                if (price.pk if price else None) != price_id:
+                    raise Invalid("The service fee changed. Review the current price before submitting.", 409)
+                EgyptApprovalApplication.objects.create(trip=trip, **profile)
+                if price:
+                    quote = trip.quotes.create(
+                        amount=price.amount, currency="USD", valid_until=timezone.localdate() + timedelta(days=1),
+                        details="Egypt security approval service fee.",
+                    )
+                    add_online_payment(quote)
         if (
             ticket
             and not FlightTicket.objects.filter(
@@ -172,7 +187,11 @@ def save_trip(request, data, ticket=None):
             raise Invalid(
                 "This request was already submitted with different details.", 409
             )
-    return summary(trip)
+        if application and not EgyptApprovalApplication.objects.filter(
+            trip=trip, digest=application[0]["digest"]
+        ).exists():
+            raise Invalid("This request was already submitted with different details.", 409)
+    return {**summary(trip), **({"reference": request_reference(trip)} if ticket else {})}
 
 
 def message_rows(rows, *, native=False):
@@ -192,10 +211,17 @@ def detail(request, data, trip_id):
     trip = owned(request, trip_id)
     quote = trip.quotes.order_by("-created", "-pk").first()
     payment = None if request.native else quote_payment(quote)
+    applicant = (
+        EgyptApprovalApplication.objects.filter(trip=trip)
+        .values("applicant", "passport_number").first()
+        if trip.service == "approval" else None
+    )
     return {
         **summary(trip),
         "reference": request_reference(trip),
         "statusHistory": status_history(trip),
+        **({"applicant": applicant["applicant"], "passportLast4": applicant["passport_number"][-4:]}
+           if applicant else {}),
         "confirmation": Confirmation.objects.filter(trip=trip)
         .values("supplier", "reference", "itinerary", "created")
         .first(),
@@ -361,31 +387,35 @@ def history(request, data, trip_id):
 def create_approval(request, data):
     if not allowance("approval-upload", str(request.actor.pk), 10, 600):
         raise Invalid("Upload limit reached. Try again later.", 429)
-    if (
-        set(request.POST) != {"details", "nationality"}
-        or set(request.FILES) != {"ticket"}
-        or len(request.FILES.getlist("ticket")) != 1
-    ):
+    try:
+        fields_data = request.POST
+        files = request.FILES
+    except (RequestDataTooBig, TooManyFieldsSent, TooManyFilesSent):
+        raise Invalid("Send only the requested documents, up to 3 MB in total.", 413) from None
+    full_application = "applicant" in fields_data
+    required_fields = {"details", "nationality", "applicant"} if full_application else {"details", "nationality"}
+    required_files = {"ticket", "passport", "photo"} if full_application else {"ticket"}
+    if set(fields_data) != required_fields or any(len(fields_data.getlist(key)) != 1 for key in required_fields):
         raise Invalid("A flight ticket and passport country are required.")
-    file = request.FILES["ticket"]
-    if file.size > 2 * 1024 * 1024:
+    if set(files) != required_files or any(len(files.getlist(key)) != 1 for key in required_files):
+        raise Invalid("Attach your passport scan, personal photo and flight ticket." if full_application else "A flight ticket and passport country are required.")
+    file = files["ticket"]
+    if any(item.size > 2 * 1024 * 1024 for item in files.values()):
         raise Invalid("Choose an image under 2 MB.", 413)
-    country = request.POST["nationality"]
+    if sum(item.size for item in files.values()) > 3 * 1024 * 1024:
+        raise Invalid("Send only the requested documents, up to 3 MB in total.", 413)
+    country = fields_data["nationality"]
     if not ApprovalCountry.objects.filter(pk=country).exists():
         raise Invalid(
             "This passport country is unavailable for Egypt security approval."
         )
     try:
-        record = json.loads(request.POST["details"])
+        record = json.loads(fields_data["details"])
     except (ValueError, TypeError):
         raise Invalid("Invalid approval request.")
     if not isinstance(record, dict) or record.get("service") != "approval":
         raise Invalid("Choose Egypt security approval.")
-    if (
-        len(request.POST.getlist("details")) != 1
-        or len(request.POST.getlist("nationality")) != 1
-    ):
-        raise Invalid("Choose one nationality and one ticket.")
+    application = approval_applicant(fields_data["applicant"], files) if full_application else None
     image = clean_image(file)
     return save_trip(
         request,
@@ -395,4 +425,50 @@ def create_approval(request, data):
             "image": image,
             "digest": hashlib.sha256(image).hexdigest(),
         },
+        application,
     )
+
+
+def approval_applicant(raw, files):
+    try:
+        profile = json.loads(raw)
+        keys = {"fullName", "passport", "birthDate", "purpose", "priceId"}
+        if not isinstance(profile, dict) or set(profile) != keys:
+            raise ValueError
+        birth_date = date.fromisoformat(profile["birthDate"])
+    except (ValueError, TypeError):
+        raise Invalid("Enter valid applicant details.") from None
+    applicant = text(profile["fullName"], 2, 120)
+    number = profile["passport"]
+    purpose = profile["purpose"]
+    price_id = profile["priceId"]
+    if not isinstance(number, str) or not re.fullmatch(r"[A-Z0-9]{3,20}", number):
+        raise Invalid("Enter the passport number as shown on your passport.")
+    if not date(1900, 1, 1) <= birth_date <= timezone.localdate():
+        raise Invalid("Enter a valid date of birth.")
+    if purpose not in ("tourism", "family", "business"):
+        raise Invalid("Choose a purpose of travel.")
+    if price_id is not None and (type(price_id) is not int or price_id <= 0):
+        raise Invalid("Review the current service fee and try again.")
+
+    passport = clean_image(files["passport"])
+    photo = clean_image(files["photo"])
+    fingerprint = hashlib.sha256(json.dumps(
+        [applicant, number, birth_date.isoformat(), purpose, hashlib.sha256(passport).hexdigest(),
+         hashlib.sha256(photo).hexdigest()]
+    ).encode()).hexdigest()
+    return ({
+        "applicant": applicant, "passport_number": number, "birth_date": birth_date,
+        "purpose": purpose, "passport_scan": passport, "personal_photo": photo, "digest": fingerprint,
+    }, price_id)
+
+
+@endpoint("GET")
+def approval_price(request, data):
+    price = EgyptApprovalPrice.objects.first()
+    return {
+        "price": {
+            "id": price.pk, "amount": str(price.amount), "currency": "USD",
+            "checkout": None if request.native else online_payment_mode("USD"),
+        } if price else None,
+    }

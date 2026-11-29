@@ -5,7 +5,7 @@ from django.urls import include, path
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 
-from . import api, approval_rollout, cron, google_sign_in, payments, profile, search, trips
+from . import api, cron, google_sign_in, payments, profile, search, trips
 from .deployment import redirect_legacy_page
 
 
@@ -27,6 +27,7 @@ def shell(request):
 endpoints = [
     ("flight-search", search.flights),
     ("approval-countries", search.approval_countries),
+    ("approval-price", trips.approval_price),
     ("approval", trips.create_approval),
     ("session", api.session),
     ("login", api.sign_in),
@@ -64,7 +65,6 @@ urlpatterns = [
     path("payments/flutterwave/webhook", payments.webhook),
     path("internal/cron/mail", cron.mail),
     path("internal/cron/prune", cron.prune),
-    path("internal/cron/egypt-approval-schema", approval_rollout.apply_schema),
     path("staff/", admin.site.urls),
     path("api/", include(web)),
     path("mobile/", include(device)),

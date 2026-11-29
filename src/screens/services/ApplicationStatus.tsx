@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { CalendarDays, IdCard, MessageCircle, Phone, UserRound } from 'lucide-react'
 import { CONTACT, USER } from '@/data/demo'
+import type { Application, ApplicationStatus, FlagCode } from '@/data/types'
 import { useAppState, useDispatch, useI18n, useNav } from '@/state/store'
 import { Button } from '@/ui/Button'
 import { Flag } from '@/ui/Flag'
@@ -9,7 +10,7 @@ import { Screen, ScreenHeader } from '@/ui/Screen'
 import { applicationInfo, StatusProgress, statusTone, StatusTimeline } from './status'
 
 export function ApplicationStatusScreen({ id }: { id: string }) {
-  const { t, L, date, relative } = useI18n()
+  const { L } = useI18n()
   const { applications } = useAppState()
   const dispatch = useDispatch()
   const { setTab } = useNav()
@@ -21,42 +22,68 @@ export function ApplicationStatusScreen({ id }: { id: string }) {
 
   if (!application) return null
   const info = applicationInfo(application)
+  return (
+    <ApplicationStatusLayout
+      application={application}
+      title={L(info.title)}
+      flag={info.flag}
+      passportLast4={USER.passportLast4}
+      onConversation={() => setTab('support')}
+    />
+  )
+}
 
+export function ApplicationStatusLayout({
+  application, title, flag, passportLast4, onConversation, record, children,
+}: {
+  application: Pick<Application, 'ref' | 'status' | 'applicant' | 'travelDate' | 'submittedAt' | 'updatedAt'>
+  title: string
+  flag: FlagCode
+  passportLast4?: string
+  onConversation: () => void
+  record?: { stamps: Partial<Record<ApplicationStatus, number>>; statusLabel: string; declined: boolean }
+  children?: ReactNode
+}) {
+  const { t, L, date, relative } = useI18n()
+  const { status } = application
   return (
     <Screen label={t('app.statusTitle')} header={<ScreenHeader title={t('app.statusTitle')} subtitle={application.ref} />} className="space-y-4 px-5 pb-10 pt-2">
       <Card className="overflow-hidden">
         <div className="flex items-center gap-3.5 bg-[linear-gradient(135deg,rgba(22,69,137,0.55),rgba(22,69,137,0.1))] p-4">
-          <Flag code={info.flag} className="size-11" />
+          <Flag code={flag} className="size-11" />
           <div className="min-w-0 flex-1">
-            <p className="text-[16px] font-semibold">{L(info.title)}</p>
+            <p className="text-[16px] font-semibold">{title}</p>
             <p className="text-[12.5px] text-fg-muted" dir="ltr">
               {application.ref}
             </p>
           </div>
-          <Badge tone={statusTone(application.status)} dot>
-            {t(`status.${application.status}`)}
+          <Badge tone={record?.declined ? 'warning' : statusTone(status)} dot>
+            {record?.statusLabel ?? t(`status.${status}`)}
           </Badge>
         </div>
         <div className="p-4">
-          <StatusProgress status={application.status} />
+          <StatusProgress status={status} stamps={record?.stamps} label={record?.statusLabel} declined={record?.declined} />
           <p className="mt-1 text-[12px] text-fg-subtle">{t('trips.updated', { time: relative(new Date(application.updatedAt)) })}</p>
         </div>
       </Card>
 
       <Card className="p-5">
-        <StatusTimeline application={application} />
+        {record ? <StatusTimeline status={status} stamps={record.stamps} declined={record.declined} /> : <StatusTimeline application={application} />}
       </Card>
 
       <Card className="divide-y divide-white/[0.06]">
-        <ListRow icon={<UserRound />} title={application.applicant} subtitle={t('app.applicant')} />
-        <ListRow icon={<IdCard />} title={t('pay.passport', { last4: USER.passportLast4 })} subtitle={t('doc.passport')} />
+        {application.applicant && <ListRow icon={<UserRound />} title={application.applicant} subtitle={t('app.applicant')} />}
+        {passportLast4 && <ListRow icon={<IdCard />} title={t('pay.passport', { last4: passportLast4 })} subtitle={t('doc.passport')} />}
         <ListRow icon={<CalendarDays />} title={date(application.travelDate, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} subtitle={t('app.travelDate')} />
       </Card>
 
-      <p className="px-1 text-center text-[13px] text-fg-muted">{t('app.notify')}</p>
+      {children}
+      <p className="px-1 text-center text-[13px] text-fg-muted">{record
+        ? L({ en: 'The travel desk will post updates here and in your Support conversation.', ar: 'سينشر مكتب السفر التحديثات هنا وفي محادثة الدعم.' })
+        : t('app.notify')}</p>
 
       <div className="grid grid-cols-[1fr_auto] gap-3">
-        <Button variant="secondary" icon={<MessageCircle className="size-5 text-orange-300" />} onClick={() => setTab('support')}>
+        <Button variant="secondary" icon={<MessageCircle className="size-5 text-orange-300" />} onClick={onConversation}>
           {t('app.chatOfficer')}
         </Button>
         <a

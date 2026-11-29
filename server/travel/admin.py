@@ -11,6 +11,8 @@ from .models import (
     ApprovalCountry,
     Attachment,
     Confirmation,
+    EgyptApprovalApplication,
+    EgyptApprovalPrice,
     FlightTicket,
     Message,
     MessageMedia,
@@ -20,7 +22,7 @@ from .models import (
     Trip,
     TripStatusUpdate,
 )
-from .payments import enabled as payments_enabled, installed as payments_installed, quote_payment, test_mode
+from .payments import add_online_payment, enabled as payments_enabled, installed as payments_installed, quote_payment, test_mode
 from .request_status import APPLICATION_SERVICES, reference, reference_prefix, stage_choices
 
 admin.site.site_header = "Cross World · Travel desk"
@@ -77,8 +79,25 @@ class QuoteAdmin(ImmutableAdmin):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        if not change and payments_enabled() and obj.currency in settings.FLUTTERWAVE_CURRENCIES:
-            QuotePayment.objects.create(quote=obj, amount=obj.amount, currency=obj.currency, test=test_mode())
+        if not change:
+            add_online_payment(obj)
+
+
+@admin.register(EgyptApprovalPrice)
+class EgyptApprovalPriceAdmin(ImmutableAdmin):
+    list_display = ["current_fee", "published"]
+    fields = ["amount"]
+    list_display_links = None
+
+    @admin.display(description="Service fee (USD)")
+    def current_fee(self, obj):
+        return obj.amount
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if "amount" in form.base_fields:
+            form.base_fields["amount"].help_text = "Publish the current fee in USD. The newest price applies to new applications."
+        return form
 
 
 @admin.register(QuotePayment)
@@ -209,6 +228,7 @@ class TripAdmin(admin.ModelAdmin):
         "phone",
         "preferred_currency",
         "flight_search",
+        "approval_applicant",
         "ticket_link",
         "attachment_requested",
         "attachment_link",
@@ -250,8 +270,19 @@ class TripAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if obj and obj.service == "approval" and request.user.has_perm("travel.view_flightticket"):
+            return fields
+        return [field for field in fields if field not in {"approval_applicant", "ticket_link"}]
+
     def get_urls(self):
         return [
+            path(
+                "<uuid:trip_id>/approval-document/<str:kind>/",
+                self.admin_site.admin_view(self.approval_document),
+                name="travel_approval_document",
+            ),
             path(
                 "<uuid:trip_id>/ticket/",
                 self.admin_site.admin_view(self.ticket),
@@ -263,6 +294,33 @@ class TripAdmin(admin.ModelAdmin):
                 name="travel_photo",
             ),
         ] + super().get_urls()
+
+    @admin.display(description="Egypt approval applicant")
+    def approval_applicant(self, trip):
+        applicant = EgyptApprovalApplication.objects.defer("passport_scan", "personal_photo").filter(trip=trip).first()
+        if not applicant:
+            return "—"
+        return format_html(
+            '{} · {} · {} · {}<br><a href="{}">Passport scan</a> · <a href="{}">Personal photo</a>',
+            applicant.applicant, applicant.passport_number, applicant.birth_date,
+            applicant.get_purpose_display(),
+            reverse("admin:travel_approval_document", args=[trip.pk, "passport"]),
+            reverse("admin:travel_approval_document", args=[trip.pk, "photo"]),
+        )
+
+    def approval_document(self, request, trip_id, kind):
+        if not self.has_view_permission(request) or not request.user.has_perm("travel.view_flightticket"):
+            raise Http404
+        field = {"passport": "passport_scan", "photo": "personal_photo"}.get(kind)
+        if not field:
+            raise Http404
+        image = EgyptApprovalApplication.objects.filter(trip_id=trip_id).values_list(field, flat=True).first()
+        if not image:
+            raise Http404
+        response = HttpResponse(bytes(image), content_type="image/jpeg")
+        response["Content-Disposition"] = f'attachment; filename="egypt-approval-{kind}.jpg"'
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     def ticket_link(self, obj):
         ticket = FlightTicket.objects.filter(trip=obj).only("nationality").first()

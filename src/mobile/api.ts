@@ -28,6 +28,8 @@ export type Trip = {
 };
 export type Detail = Trip & {
   reference: string;
+  applicant?: string;
+  passportLast4?: string;
   statusHistory: { id: number; stage: DeskStage; at: string; note: string }[];
   confirmation: null | { supplier: string; reference: string; itinerary: string; created: string };
   attachmentRequested: boolean;
@@ -54,6 +56,7 @@ export type Detail = Trip & {
   }[];
 };
 export type DeskStage = "reviewing" | "waiting" | "documents" | "review" | "approved" | "declined";
+export type EgyptApprovalPrice = { id: number; amount: string; currency: "USD"; checkout: "live" | "test" | null };
 export type QuotePayment = {
   reference: string;
   status: "ready" | "preparing" | "open" | "pending" | "review" | "paid";

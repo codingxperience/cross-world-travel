@@ -5,21 +5,23 @@ import { Button } from "@/ui/Button";
 import { Segmented } from "@/ui/Controls";
 import { Heading } from "@/ui/Heading";
 import { Img } from "@/ui/Img";
-import { Badge } from "@/ui/Misc";
+import { Badge, Card } from "@/ui/Misc";
 import { Screen } from "@/ui/Screen";
+import { ApplicationStatusLayout } from "@/screens/services/ApplicationStatus";
 import { InternationalPhone } from "@/ui/InternationalPhone";
 import type { Journey } from "@/screens/flights/JourneyResults";
-import { useCallback, useContext, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, type Detail, type Trip, type Service } from "./api";
 import { Locale, services, shortDate, today, useText } from "./ui";
 import { QuotePanel } from "./QuotePanel";
-import { progressFor, RequestStatusTimeline } from "./RequestStatus";
+import { approvalStatus, progressFor, RequestStatusTimeline } from "./RequestStatus";
 
-export function useLoad<T>(route: string, retain = false) {
+export function useLoad<T>(route: string | null, retain = false) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState(""),
     [version, setVersion] = useState(0);
   useEffect(() => {
+    if (!route) return;
     let active = true;
     setError("");
     if (!retain) setData(null);
@@ -57,7 +59,6 @@ export function RequestForm({
   date,
   groupSize,
   rooms,
-  nationality,
   flightSearch,
   onOpen,
 }: {
@@ -66,7 +67,6 @@ export function RequestForm({
   date?: string;
   groupSize?: number;
   rooms: number;
-  nationality: string;
   flightSearch?: Journey;
   onOpen: (id: string) => void;
 }) {
@@ -96,22 +96,7 @@ export function RequestForm({
         ...(selected === "hotel" ? { rooms: roomCount } : {}),
         ...(selected === "flight" && flightSearch ? { flightSearch } : {}),
       };
-      let item: Trip;
-      if (selected === "approval") {
-        const ticket = form.get("ticket");
-        if (!(ticket instanceof File) || !ticket.size || ticket.size > 2097152)
-          throw Error(
-            t(
-              "Choose a flight ticket image under 2 MB.",
-              "اختر صورة تذكرة طيران أصغر من ٢ ميغابايت.",
-            ),
-          );
-        const upload = new FormData();
-        upload.set("details", JSON.stringify(details));
-        upload.set("nationality", nationality);
-        upload.set("ticket", ticket);
-        item = await api<Trip>("approval", upload);
-      } else item = await api<Trip>("trips/create", details);
+      const item = await api<Trip>("trips/create", details);
       onOpen(item.id);
     } catch (e) {
       setError((e as Error).message);
@@ -134,12 +119,12 @@ export function RequestForm({
           {t("Service", "الخدمة")}
           <select
             name="service"
-            disabled={service === "approval" || !!flightSearch}
+            disabled={!!flightSearch}
             value={selected}
             onChange={(e) => setSelected(e.target.value as Service)}
           >
             {Object.entries(services)
-              .filter(([id]) => id !== "approval" || service === "approval")
+              .filter(([id]) => id !== "approval")
               .map(([id, pair]) => (
                 <option key={id} value={id}>
                   {t(...pair)}
@@ -196,18 +181,6 @@ export function RequestForm({
                 <option key={i}>{i + 1}</option>
               ))}
             </select>
-          </label>
-        )}
-        {selected === "approval" && (
-          <label>
-            {t("Flight ticket (required)", "تذكرة الطيران (إلزامية)")}
-            <input name="ticket" type="file" accept="image/jpeg,image/png" required />
-            <small>
-              {t(
-                "JPEG or PNG photo or screenshot, up to 2 MB.",
-                "صورة أو لقطة شاشة JPEG أو PNG حتى ٢ ميغابايت.",
-              )}
-            </small>
           </label>
         )}
         {flightSearch && (
@@ -369,12 +342,14 @@ export function RequestDetail({
   showStatus,
   back,
   openConversation,
+  wrap,
 }: {
   id: string;
   paymentReturn?: string;
   showStatus?: boolean;
   back: () => void;
   openConversation: () => void;
+  wrap: (children: ReactNode) => ReactNode;
 }) {
   const t = useText(),
     ar = useContext(Locale),
@@ -395,9 +370,61 @@ export function RequestDetail({
       setBusy(false);
     }
   }
-  if (!data) return <LoadState error={error} retry={refresh} />;
+  if (!data) return wrap(<LoadState error={error} retry={refresh} />);
   const q = data.quote;
-  return (
+  const quotePanel = q && (
+    <QuotePanel
+      key={q.id}
+      quote={q}
+      route={route}
+      arabic={ar}
+      busy={busy}
+      onAccept={() => void act("accept", { quoteId: q.id })}
+      refresh={refresh}
+      paymentReturn={paymentReturn}
+      confirmed={Boolean(data.confirmation)}
+    />
+  );
+  const attachmentForm = data.attachmentRequested && (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        void act("attachment", form);
+      }}
+    >
+      <label>
+        {t("Photo requested by the desk", "صورة مطلوبة من المكتب")}
+        <input type="file" name="image" accept="image/jpeg,image/png" required />
+        <small>{t("JPEG or PNG, up to 2 MB.", "JPEG أو PNG، بحد أقصى ٢ ميغابايت.")}</small>
+      </label>
+      <button className="secondary" disabled={busy}>
+        {data.attached ? t("Replace photo", "استبدال الصورة") : t("Send photo", "إرسال الصورة")}
+      </button>
+    </form>
+  );
+  const alert = (notice || error) && <p className="mt-3 text-sm text-danger" role="alert">{notice || error}</p>;
+  if (data.service === "approval") {
+    const status = approvalStatus(data);
+    return (
+      <ApplicationStatusLayout
+        application={{
+          ref: data.reference, applicant: data.applicant ?? "", status: status.status,
+          travelDate: data.departure, submittedAt: status.stamps.submitted, updatedAt: status.updatedAt,
+        }}
+        flag="eg"
+        title={t(...services.approval)}
+        passportLast4={data.passportLast4}
+        record={{ stamps: status.stamps, statusLabel: t(...status.label), declined: status.declined }}
+        onConversation={openConversation}
+      >
+        {status.note && <Card className="p-4 text-sm"><p dir="auto">{status.note}</p></Card>}
+        {(quotePanel || attachmentForm) && <div className="desk !mx-0 !w-full !p-0">{quotePanel}{attachmentForm}</div>}
+        {alert}
+      </ApplicationStatusLayout>
+    );
+  }
+  return wrap(
     <>
       <button className="text-button" onClick={back}>
         {t("‹ My requests", "طلباتي ›")}
@@ -452,40 +479,9 @@ export function RequestDetail({
             <p dir="auto">{data.confirmation.itinerary}</p>
           </section>
         )}
-        {q && (
-          <QuotePanel
-            key={q.id}
-            quote={q}
-            route={route}
-            arabic={ar}
-            busy={busy}
-            onAccept={() => void act("accept", { quoteId: q.id })}
-            refresh={refresh}
-            paymentReturn={paymentReturn}
-            confirmed={Boolean(data.confirmation)}
-          />
-        )}
+        {quotePanel}
         {!showStatus && <RequestStatusTimeline trip={data} />}
-        {data.attachmentRequested && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = new FormData(e.currentTarget);
-              void act("attachment", form);
-            }}
-          >
-            <label>
-              {t("Photo requested by the desk", "صورة مطلوبة من المكتب")}
-              <input type="file" name="image" accept="image/jpeg,image/png" required />
-              <small>{t("JPEG or PNG, up to 2 MB.", "JPEG أو PNG، بحد أقصى ٢ ميغابايت.")}</small>
-            </label>
-            <button className="secondary" disabled={busy}>
-              {data.attached
-                ? t("Replace photo", "استبدال الصورة")
-                : t("Send photo", "إرسال الصورة")}
-            </button>
-          </form>
-        )}
+        {attachmentForm}
       </section>
       <section className="panel">
         <h2>{t("Conversation", "المحادثة")}</h2>
@@ -496,11 +492,7 @@ export function RequestDetail({
           {t("Refresh travel file", "تحديث ملف السفر")}
         </button>
       </section>
-      {notice && (
-        <p className="error" role="alert">
-          {notice}
-        </p>
-      )}
+      {alert}
     </>
   );
 }

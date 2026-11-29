@@ -56,6 +56,19 @@ def quote_payment(quote):
     return QuotePayment.objects.filter(quote=quote).first()
 
 
+def add_online_payment(quote):
+    if online_payment_mode(quote.currency):
+        QuotePayment.objects.create(
+            quote=quote, amount=quote.amount, currency=quote.currency, test=test_mode()
+        )
+
+
+def online_payment_mode(currency):
+    if not enabled() or currency not in settings.FLUTTERWAVE_CURRENCIES:
+        return None
+    return "test" if test_mode() else "live"
+
+
 @endpoint("POST", private=True)
 def begin(request, data, trip_id):
     fields(data, ["quoteId"])

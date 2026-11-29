@@ -1,5 +1,7 @@
 import { Check, CircleAlert, TicketsPlane } from "lucide-react";
+import type { ApplicationStatus } from "@/data/types";
 import { cn } from "@/lib/cn";
+import { StatusProgress } from "@/screens/services/status";
 import { StatusCard } from "@/screens/support/StatusCard";
 import { Flag } from "@/ui/Flag";
 import type { DeskStage, Detail } from "./api";
@@ -82,14 +84,38 @@ function Segments({ progress }: { progress: Progress }) {
   );
 }
 
+export function approvalStatus(trip: Detail, update?: StatusUpdate) {
+  const progress = progressFor(trip, update);
+  const [submitted, documents, review, approved] = progress.steps;
+  const status: ApplicationStatus = approved.at ? "approved" : review.at ? "review" : documents.at ? "documents" : "submitted";
+  const stamps = {
+    submitted: Date.parse(trip.created),
+    documents: documents.at ? Date.parse(documents.at) : undefined,
+    review: review.at ? Date.parse(review.at) : undefined,
+    approved: approved.at ? Date.parse(approved.at) : undefined,
+  };
+  return {
+    status,
+    stamps,
+    label: progress.label === received ? [ "Submitted", "تم الإرسال" ] as Label : progress.label,
+    updatedAt: Date.parse(update?.at ?? trip.statusHistory?.at(-1)?.at ?? submitted.at ?? trip.created),
+    note: progress.note,
+    declined: Boolean(progress.declined),
+  };
+}
+
 export function RequestStatusCard({ trip, onOpen, update }: { trip: Detail; onOpen: () => void; update?: StatusUpdate }) {
   const t = useText();
+  const approval = trip.service === "approval" ? approvalStatus(trip, update) : null;
   return (
     <StatusCard
+      className={approval ? "" : "w-[260px]"}
       icon={trip.service === "approval" ? <Flag code="eg" className="size-7" /> : <TicketsPlane aria-hidden className="size-5 shrink-0 text-orange-200" />}
-      title={trip.service === "approval" ? t(...services.approval) : trip.destination}
+      title={approval ? t(...services.approval) : trip.destination}
       reference={trip.reference}
-      progress={<Segments progress={progressFor(trip, update)} />}
+      progress={approval
+        ? <StatusProgress status={approval.status} stamps={approval.stamps} label={t(...approval.label)} declined={approval.declined} />
+        : <Segments progress={progressFor(trip, update)} />}
       action={t("View status", "عرض الحالة")}
       onOpen={onOpen}
     />

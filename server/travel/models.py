@@ -1,7 +1,8 @@
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
-from django.core.validators import MaxValueValidator, RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
 
@@ -239,6 +240,30 @@ class FlightTicket(models.Model):
     nationality = models.CharField(max_length=2)
     image = models.BinaryField()
     digest = models.CharField(max_length=64)
+
+
+class EgyptApprovalApplication(models.Model):
+    trip = models.OneToOneField(Trip, on_delete=models.CASCADE, primary_key=True)
+    applicant = models.CharField(max_length=120)
+    passport_number = models.CharField(max_length=20)
+    birth_date = models.DateField()
+    purpose = models.CharField(max_length=12, choices=[
+        ("tourism", "Tourism"), ("family", "Family visit"), ("business", "Business"),
+    ])
+    passport_scan = models.BinaryField()
+    personal_photo = models.BinaryField()
+    digest = models.CharField(max_length=64)
+
+
+class EgyptApprovalPrice(models.Model):
+    amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    published = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+        verbose_name = "Egypt approval price (USD)"
+        verbose_name_plural = "Egypt approval prices (USD)"
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="egypt_price_positive")]
 
 
 class PublishedFlight(models.Model):

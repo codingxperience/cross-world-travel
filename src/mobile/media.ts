@@ -42,7 +42,7 @@ export async function selectAndroidPhoto(profile: boolean) {
   return result?.base64 ? nativeFile(result.base64, "photo.jpg", "image/jpeg") : null;
 }
 
-export async function prepareBrowserPhoto(file: File, profile: boolean) {
+export async function prepareBrowserPhoto(file: File, profile: boolean, maxBytes = MAX_FILE_BYTES) {
   if (file.size > 32 * 1024 * 1024) throw new MediaIssue("PHOTO_SIZE");
   const url = URL.createObjectURL(file);
   try {
@@ -73,9 +73,9 @@ export async function prepareBrowserPhoto(file: File, profile: boolean) {
       8_000, "PHOTO_TIMEOUT",
     );
     let content = await jpeg(0.84);
-    if (content && content.size > MAX_FILE_BYTES) content = await jpeg(0.68);
+    if (content && content.size > maxBytes) content = await jpeg(0.68);
     if (!content) throw new MediaIssue("PHOTO_UNREADABLE");
-    if (content.size > MAX_FILE_BYTES) throw new MediaIssue("MEDIA_SIZE");
+    if (content.size > maxBytes) throw new MediaIssue("MEDIA_SIZE");
     return new File([content], "photo.jpg", { type: "image/jpeg" });
   } finally {
     URL.revokeObjectURL(url);

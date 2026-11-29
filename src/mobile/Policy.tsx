@@ -26,8 +26,14 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
           <h2>{t("Your travel file", "ملف السفر")}</h2>
           <p>
             {t(
-              "Cross World Travel uses your email and a password hash to manage your account. When you create a tester account, we save your name, mobile number and when you accepted the terms. The travel desk receives the service, destination, date, party size, messages, quote decisions, supplier confirmations and any photo you choose to send. The desk also receives your optional request contact phone, preferred currency, selected rooms or flight legs and filters. Egypt approval applications include passport nationality and a flight ticket image.",
-              "تستخدم كروس وورلد ترافل بريدك وبصمة مشفرة لكلمة المرور لإدارة حسابك. عند إنشاء حساب اختباري نحفظ اسمك ورقم جوالك ووقت موافقتك على الشروط. يتلقى المكتب نوع الخدمة والوجهة والتاريخ وعدد المسافرين والرسائل وقرارات العروض وتأكيدات الحجز والصورة التي ترسلها. يتلقى المكتب أيضاً هاتف التواصل الاختياري للطلب والعملة المفضلة وعدد الغرف أو مسار الرحلات وتفضيلاتها. يشمل طلب الموافقة الأمنية لمصر جنسية جواز السفر وصورة التذكرة.",
+              "Cross World Travel uses your email and a password hash to manage your account. When you create a tester account, we save your name, mobile number and when you accepted the terms. The travel desk receives the service, destination, date, party size, messages, quote decisions, supplier confirmations and any photo you choose to send. The desk also receives your optional request contact phone, preferred currency, selected rooms or flight legs and filters.",
+              "تستخدم كروس وورلد ترافل بريدك وبصمة مشفرة لكلمة المرور لإدارة حسابك. عند إنشاء حساب اختباري نحفظ اسمك ورقم جوالك ووقت موافقتك على الشروط. يتلقى المكتب نوع الخدمة والوجهة والتاريخ وعدد المسافرين والرسائل وقرارات العروض وتأكيدات الحجز والصورة التي ترسلها. يتلقى المكتب أيضاً هاتف التواصل الاختياري للطلب والعملة المفضلة وعدد الغرف أو مسار الرحلات وتفضيلاتها.",
+            )}
+          </p>
+          <p>
+            {t(
+              "For Egypt security approval, the authorised travel desk receives your name, passport nationality and number, date of birth, travel purpose, passport scan, personal photo and flight ticket. The desk uses these details to review and process your application.",
+              "للموافقة الأمنية لمصر، يتلقى مكتب السفر المخوّل اسمك وجنسية جواز سفرك ورقمه وتاريخ ميلادك والغرض من السفر وصورة جواز السفر وصورتك الشخصية وتذكرة الطيران. تُستخدم هذه البيانات لمراجعة طلبك ومعالجته.",
             )}
           </p>
           <p>

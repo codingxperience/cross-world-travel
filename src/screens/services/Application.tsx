@@ -1,5 +1,3 @@
-import {useApprovalCountries} from './approvalCountries'
-import {EgyptScreen} from './Egypt'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, Check, FileText, IdCard, ImageIcon, LockKeyhole, CloudUpload, UserRound } from 'lucide-react'
@@ -9,6 +7,9 @@ import { EGYPT_APPROVAL, getVisaCountry, NATIONALITIES } from '@/data/visas'
 import { cn } from '@/lib/cn'
 import { fromToday } from '@/lib/dates'
 import type { TKey } from '@/lib/i18n'
+import { api, ApiError, type Detail, type EgyptApprovalPrice, type Trip } from '@/mobile/api'
+import { mediaFeedback, prepareBrowserPhoto } from '@/mobile/media'
+import { useLoad } from '@/mobile/Requests'
 import { useAppState, useDispatch, useI18n, useNav } from '@/state/store'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Controls'
@@ -31,6 +32,14 @@ const DOCS: { key: DocKey; label: TKey; icon: typeof FileText; file: string; opt
 ]
 
 const PURPOSES: TKey[] = ['purpose.tourism', 'purpose.family', 'purpose.business']
+const PURPOSE_VALUES = ['tourism', 'family', 'business'] as const
+const MAX_DOCUMENT_BYTES = 1_048_576
+
+type LiveApplication = {
+  fullName: string | null
+  countries: string[]
+  openStatus: (id: string) => void
+}
 
 function reference(prefix: string) {
   return `${prefix}-${Math.floor(10_000 + Math.random() * 90_000)}`
@@ -45,38 +54,115 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
   )
 }
 
-function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; countryId: string }) {
-  const { t, tp, L, money, date } = useI18n()
+export function ApplicationScreen({ service, countryId, live }: { service: 'egypt' | 'visa'; countryId: string; live?: LiveApplication }) {
+  const { t, tp, L, money, date, lang } = useI18n()
   const { pop, reset } = useNav()
   const { cards, defaultCardId } = useAppState()
   const dispatch = useDispatch()
   const isEgypt = service === 'egypt'
-  const docs = isEgypt ? [...DOCS.filter(doc=>doc.key!=='residence'),{key:'ticket' as const,label:'egypt.doc3' as const,icon:FileText,file:'flight-ticket.jpg',optional:false}] : DOCS
+  const docs = isEgypt ? [...DOCS.filter(doc => doc.key !== 'residence'), { key: 'ticket' as const, label: 'egypt.doc3' as const, icon: FileText, file: 'flight-ticket.jpg' }] : DOCS
   const visaCountry = getVisaCountry(countryId)
   const country = isEgypt ? EGYPT_APPROVAL : visaCountry
   const fullFee = isEgypt ? EGYPT_APPROVAL.fullFee : (visaCountry?.fee ?? 0)
   const fee = isEgypt ? EGYPT_APPROVAL.fee : fullFee
 
   const [step, setStep] = useState(0)
-  const [fullName, setFullName] = useState(USER.name)
-  const [nationality, setNationality] = useState<string>(isEgypt ? countryId.toLowerCase() : 'gb')
-  const [passport, setPassport] = useState('P04521873')
-  const [dob, setDob] = useState('12/04/1990')
-  const [travelDate, setTravelDate] = useState(isEgypt ? CAIRO_QUERY.depart : fromToday(30))
+  const [fullName, setFullName] = useState(live ? live.fullName ?? '' : USER.name)
+  const [nationality, setNationality] = useState<string>(isEgypt && live ? countryId.toLowerCase() : 'gb')
+  const [passport, setPassport] = useState(live ? '' : 'P04521873')
+  const [dob, setDob] = useState(live ? '' : '12/04/1990')
+  const [travelDate, setTravelDate] = useState(live ? fromToday(0) : isEgypt ? CAIRO_QUERY.depart : fromToday(30))
   const [purpose, setPurpose] = useState<TKey>('purpose.tourism')
   const [uploads, setUploads] = useState<Partial<Record<DocKey, Upload>>>({})
   const [datesOpen, setDatesOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [created, setCreated] = useState<Application | null>(null)
+  const [documents, setDocuments] = useState<Partial<Record<DocKey, { file: File; name: string }>>>({})
+  const [preparing, setPreparing] = useState<DocKey | null>(null)
+  const [notice, setNotice] = useState('')
+  const [clientId] = useState(() => live ? crypto.randomUUID() : '')
+  const { data: priceData, error: priceError, refresh: refreshPrice } =
+    useLoad<{ price: EgyptApprovalPrice | null }>(live && step === 2 ? 'approval-price' : null)
   const timers = useRef<number[]>([])
 
   useEffect(() => () => timers.current.forEach((timer) => window.clearInterval(timer)), [])
 
   const card = cards.find((c) => c.id === defaultCardId) ?? cards[0]
   const serviceTitle = isEgypt ? t('egypt.title') : `${L(country?.name ?? { en: '', ar: '' })} · ${L(visaCountry?.type ?? { en: '', ar: '' })}`
-  const uploadedCount = docs.filter((doc) => uploads[doc.key]?.done).length
-  const detailsValid = fullName.trim().length > 1 && passport.trim().length >= 6 && /^\d{2}\/\d{2}\/\d{4}$/.test(dob)
-  const docsValid = !!uploads.passport?.done && !!uploads.photo?.done && (!isEgypt || !!uploads.ticket?.done)
+  const uploadedCount = docs.filter((doc) => live ? documents[doc.key] : uploads[doc.key]?.done).length
+  const validIdentity = live
+    ? /^[A-Z0-9]{3,20}$/.test(passport) && dob >= '1900-01-01' && dob <= fromToday(0)
+    : passport.trim().length >= 6 && /^\d{2}\/\d{2}\/\d{4}$/.test(dob)
+  const detailsValid = fullName.trim().length > 1 && validIdentity
+  const docsValid = live ? uploadedCount === 3 && !preparing : !!uploads.passport?.done && !!uploads.photo?.done && (!isEgypt || !!uploads.ticket?.done)
+  const countryNames = new Intl.DisplayNames([lang], { type: 'region' })
+  const price = priceData?.price
+  const displayedFee = price
+    ? new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', currencyDisplay: 'code' }).format(Number(price.amount))
+    : null
+
+  async function chooseDocument(key: DocKey, file: File) {
+    setPreparing(key)
+    setNotice('')
+    try {
+      const image = await prepareBrowserPhoto(file, false, MAX_DOCUMENT_BYTES)
+      setDocuments((current) => ({ ...current, [key]: { file: image, name: file.name } }))
+    } catch (error) {
+      setNotice(L(mediaFeedback(error, 'photo')))
+    } finally {
+      setPreparing(null)
+    }
+  }
+
+  async function submitLive() {
+    if (!priceData || submitting || !docsValid) return
+    setSubmitting(true)
+    setNotice('')
+    const upload = new FormData()
+    upload.set('details', JSON.stringify({
+      clientId, service: 'approval', destination: L(EGYPT_APPROVAL.name),
+      departure: travelDate, travellers: 1, preferredCurrency: 'USD',
+    }))
+    upload.set('nationality', nationality.toUpperCase())
+    upload.set('applicant', JSON.stringify({
+      fullName: fullName.trim(), passport, birthDate: dob,
+      purpose: PURPOSE_VALUES[PURPOSES.indexOf(purpose)], priceId: priceData.price?.id ?? null,
+    }))
+    for (const { key } of docs) {
+      const item = documents[key]
+      if (item) upload.set(key, item.file, key + '.jpg')
+    }
+    try {
+      const result = await api<Trip & { reference: string }>('approval', upload)
+      const submittedAt = Date.parse(result.created)
+      setCreated({ id: result.id, ref: result.reference, applicant: fullName, service, countryId,
+        status: 'submitted', fee: Number(priceData.price?.amount ?? 0), submittedAt, updatedAt: submittedAt, travelDate, isNew: true })
+      setStep(3)
+      if (price?.checkout) {
+        const route = 'trips/' + result.id
+        try {
+          const { quote } = await api<Detail>(route)
+          if (quote?.amount === price.amount && quote.currency === price.currency && quote.payment?.available
+            && quote.payment.test === (price.checkout === 'test')) {
+            await api(route + '/accept', { quoteId: quote.id })
+            const payment = await api<{ checkoutUrl?: string }>(route + '/payment/start', { quoteId: quote.id })
+            if (payment.checkoutUrl) {
+              window.location.assign(payment.checkoutUrl)
+              return
+            }
+          }
+        } catch {
+          // The submitted application and payment status are available in My trips.
+        }
+        setNotice(L({ en: 'Your application was saved. Open it in My trips to check payment.', ar: 'حُفظ طلبك. افتحه في رحلاتي للتحقق من الدفع.' }))
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) refreshPrice()
+      setNotice(error instanceof Error ? error.message : L({ en: 'Could not submit your application.', ar: 'تعذّر إرسال الطلب.' }))
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   const upload = (key: DocKey) => {
     let progress = 0
@@ -114,13 +200,18 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
   }
 
   const next = () => {
+    setNotice('')
     if (step === 0 && detailsValid) setStep(1)
     else if (step === 1 && docsValid) setStep(2)
-    else if (step === 2) submit()
+    else if (step === 2) {
+      if (live) void submitLive()
+      else submit()
+    }
   }
 
   const stepTitles: TKey[] = ['app.details', 'app.documents', 'app.review']
-  const canContinue = step === 0 ? detailsValid : step === 1 ? docsValid : true
+  const canContinue = step === 0 ? detailsValid : step === 1 ? docsValid : !live || Boolean(priceData && !priceError)
+  const plainReview = L({ en: 'Review application', ar: 'مراجعة الطلب' })
 
   const footer =
     step < 3 ? (
@@ -134,15 +225,23 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
           icon={step === 2 ? <LockKeyhole className="size-[18px]" /> : undefined}
           iconEnd={step < 2 ? <ArrowRight className={cn('size-5', FLIP_RTL)} /> : undefined}
         >
-          {step === 2 ? t('app.submit', { amount: money(fee) }) : t('common.continue')}
+          {step === 2
+            ? live
+              ? price?.checkout && displayedFee ? t('app.submit', { amount: displayedFee }) : L({ en: 'Submit application', ar: 'إرسال الطلب' })
+              : t('app.submit', { amount: money(fee) })
+            : t('common.continue')}
         </Button>
       </StickyFooter>
     ) : (
       <StickyFooter className="space-y-2">
-        <Button block onClick={() => created && reset('trips', [{ name: 'applicationStatus', id: created.id }])}>
+        <Button block disabled={submitting} onClick={() => {
+          if (!created) return
+          if (live) live.openStatus(created.id)
+          else reset('trips', [{ name: 'applicationStatus', id: created.id }])
+        }}>
           {t('app.track')}
         </Button>
-        <Button block variant="ghost" size="md" onClick={() => reset('explore')}>
+        <Button block variant="ghost" size="md" disabled={submitting} onClick={() => reset('explore')}>
           {t('app.backHome')}
         </Button>
       </StickyFooter>
@@ -174,7 +273,7 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
           <div className="mt-5 flex items-center gap-3">
             {country && <Flag code={country.flag} className="size-9" />}
             <Heading as="h2" size="lg">
-              {t(stepTitles[step])}
+              {step === 2 && live && !price?.checkout ? plainReview : t(stepTitles[step])}
             </Heading>
           </div>
         </>
@@ -184,19 +283,21 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
         <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE_OUT }}>
           {step === 0 && (
             <div className="mt-6 space-y-4">
-              <TextField label={t('app.fullName')} icon={<UserRound />} value={fullName} onChange={(event) => setFullName(event.target.value)} autoComplete="name" />
+              <TextField label={t('app.fullName')} icon={<UserRound />} value={fullName} maxLength={120} onChange={(event) => setFullName(event.target.value)} autoComplete="name" />
               <div>
                 <p className="mb-2 text-[13px] font-medium text-fg-muted">{t('app.nationality')}</p>
                 <div className="flex flex-wrap gap-2">
-                  {(isEgypt ? [{id:nationality,name:{en:new Intl.DisplayNames(['en'],{type:'region'}).of(nationality.toUpperCase())!,ar:new Intl.DisplayNames(['ar'],{type:'region'}).of(nationality.toUpperCase())!},flag:nationality}] : NATIONALITIES).map((option) => (
-                    <Chip key={option.id} selected={nationality === option.id} onClick={() => setNationality(option.id)}>
-                      {L(option.name)}
+                  {(live
+                    ? live.countries.map((code) => ({ id: code.toLowerCase(), label: countryNames.of(code) ?? code }))
+                    : NATIONALITIES.map((option) => ({ id: option.id, label: L(option.name) }))).map(({ id, label }) => (
+                    <Chip key={id} selected={nationality === id} onClick={() => setNationality(id)}>
+                      {label}
                     </Chip>
                   ))}
                 </div>
               </div>
-              <TextField label={t('app.passportNo')} icon={<IdCard />} value={passport} onChange={(event) => setPassport(event.target.value.toUpperCase())} ltr />
-              <TextField label={t('app.dob')} value={dob} onChange={(event) => setDob(event.target.value)} placeholder="DD/MM/YYYY" inputMode="numeric" ltr />
+              <TextField label={t('app.passportNo')} icon={<IdCard />} value={passport} maxLength={20} onChange={(event) => setPassport(event.target.value.toUpperCase())} ltr />
+              <TextField label={t('app.dob')} value={dob} onChange={(event) => setDob(event.target.value)} {...(live ? { type: 'date', min: '1900-01-01', max: fromToday(0), autoComplete: 'bday' } : { placeholder: 'DD/MM/YYYY', inputMode: 'numeric' })} ltr />
               <PickerField
                 className="w-full"
                 label={t('app.travelDate')}
@@ -222,16 +323,31 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
               {docs.map((doc) => {
                 const state = uploads[doc.key]
                 const Icon = doc.icon
-                if (doc.key === 'ticket') return <label key={doc.key} className="block rounded-[22px] border border-white/15 p-4">
-                  <span className="mb-2 block font-semibold">{t(doc.label)}</span>
-                  <input type="file" accept="image/png,image/jpeg" onChange={event=>{
-                    const file=event.currentTarget.files?.[0]
-                    const valid=!!file && file.size>0 && file.size<=2*1024*1024 && ['image/jpeg','image/png'].includes(file.type)
-                    event.currentTarget.setCustomValidity(valid?'':L({en:'Choose a JPEG or PNG under 2 MB.',ar:'اختر صورة JPEG أو PNG أصغر من ٢ ميغابايت.'}))
-                    if(file && !valid)event.currentTarget.reportValidity()
-                    setUploads(current=>({...current,ticket:{done:valid,progress:valid?100:0}}))
-                  }} />
-                </label>
+                if (live) {
+                  const document = documents[doc.key]
+                  return (
+                    <label key={doc.key} className={cn(
+                      'relative flex w-full cursor-pointer items-center gap-3.5 rounded-[22px] border p-4 text-start transition-colors focus-within:ring-2 focus-within:ring-orange-300',
+                      document ? 'border-success/35 bg-success/[0.06]' : 'border-dashed border-white/15 bg-white/[0.03] hover:bg-white/[0.05]',
+                    )}>
+                      <span className={cn('grid size-11 shrink-0 place-items-center rounded-[14px]', document ? 'bg-success/15 text-success' : 'bg-white/[0.06] text-fg-muted')}>
+                        {document ? <Check className="size-5" strokeWidth={2.5} /> : <Icon className="size-5" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold">{t(doc.label)}</span>
+                        <span className="mt-0.5 block truncate text-[12.5px] text-fg-muted" dir="auto">
+                          {preparing === doc.key ? L({ en: 'Preparing image…', ar: 'جارٍ تجهيز الصورة…' }) : document?.name ?? L({ en: 'Tap to upload · JPEG or PNG', ar: 'اضغط للرفع · JPEG أو PNG' })}
+                        </span>
+                      </span>
+                      {document ? <span className="text-[12.5px] font-semibold text-orange-300">{t('app.upload.replace')}</span> : <CloudUpload className="size-5 shrink-0 text-fg-subtle" />}
+                      <input aria-label={t(doc.label)} type="file" accept="image/jpeg,image/png" className="sr-only" disabled={Boolean(preparing)} onChange={(event) => {
+                        const file = event.currentTarget.files?.[0]
+                        event.currentTarget.value = ''
+                        if (file) void chooseDocument(doc.key, file)
+                      }} />
+                    </label>
+                  )
+                }
                 return (
                   <button
                     key={doc.key}
@@ -281,13 +397,32 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
                 <Row label={t('app.service')} value={isEgypt ? t('egypt.title') : L(visaCountry?.type ?? { en: '', ar: '' })} />
                 <Row label={t('app.destination')} value={L(country?.name ?? { en: '', ar: '' })} />
                 <Row label={t('app.applicant')} value={fullName} />
-                <Row label={t('app.nationality')} value={new Intl.DisplayNames([document.documentElement.lang || 'en'],{type:'region'}).of(nationality.toUpperCase())} />
+                <Row label={t('app.nationality')} value={countryNames.of(nationality.toUpperCase())} />
                 <Row label={t('app.passportNo')} value={<span dir="ltr">{passport}</span>} />
                 <Row label={t('app.travelDate')} value={date(travelDate, { day: 'numeric', month: 'long', year: 'numeric' })} />
                 <Row label={t('app.purpose')} value={t(purpose)} />
                 <Row label={t('app.documents')} value={tp('app.documentsCount', uploadedCount)} />
               </Card>
-              <Card className="p-4">
+              {live ? (
+                <Card className="p-4" aria-live="polite">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[15px] font-semibold">{t('app.fee')}</span>
+                    {displayedFee && <bdi className="text-[20px] font-semibold tabular-nums">{displayedFee}</bdi>}
+                  </div>
+                  <p className="mt-2 text-[13px] text-fg-muted">
+                    {priceError || (displayedFee
+                      ? price?.checkout === 'test'
+                        ? L({ en: 'Test checkout. No money is collected.', ar: 'دفع تجريبي. لن يُحصّل أي مبلغ.' })
+                        : price?.checkout
+                          ? L({ en: 'Pay this service fee securely on Flutterwave.', ar: 'ادفع رسوم الخدمة بأمان عبر Flutterwave.' })
+                          : L({ en: 'The travel desk will send payment instructions.', ar: 'سيرسل مكتب السفر تعليمات الدفع.' })
+                      : priceData
+                        ? L({ en: 'The travel desk will send a quote for your application.', ar: 'سيرسل مكتب السفر عرض سعر لطلبك.' })
+                        : L({ en: 'Checking the current service fee…', ar: 'جارٍ تحميل رسوم الخدمة الحالية…' }))}
+                  </p>
+                  {priceError && <Button size="sm" variant="ghost" onClick={refreshPrice}>{L({ en: 'Try again', ar: 'إعادة المحاولة' })}</Button>}
+                </Card>
+              ) : <Card className="p-4">
                 <div className="flex justify-between text-[13.5px]">
                   <span className="text-fg-muted">{t('app.fee')}</span>
                   <span className="font-medium tabular-nums">{money(fullFee)}</span>
@@ -303,8 +438,8 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
                   <span className="text-[20px] font-semibold tabular-nums">{money(fee)}</span>
                 </div>
                 <p className="mt-3 text-[12px] leading-relaxed text-fg-subtle">{t('app.govFees')}</p>
-              </Card>
-              {card && (
+              </Card>}
+              {!live && card && (
                 <p className="flex items-center justify-center gap-2 text-[12.5px] text-fg-muted">
                   <LockKeyhole className="size-3.5" />
                   {t('pay.card', { brand: card.brand, last4: card.last4 })}
@@ -326,7 +461,7 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
               <Heading as="h2" size="xl" className="mt-6">
                 {t('app.submitted')}
               </Heading>
-              <p className="mx-auto mt-3 max-w-[300px] text-[14.5px] leading-relaxed text-fg-muted">{t('app.submittedBody')}</p>
+              <p className="mx-auto mt-3 max-w-[300px] text-[14.5px] leading-relaxed text-fg-muted">{live ? L({ en: 'Track your application and check for updates from the travel desk here in the app.', ar: 'تابع طلبك واطّلع على تحديثات مكتب السفر هنا في التطبيق.' }) : t('app.submittedBody')}</p>
               <Card className="mt-7 p-4 text-start">
                 <div className="mb-5 flex items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
                   <div className="flex items-center gap-3">
@@ -346,16 +481,9 @@ function ApplicationForm({ service, countryId }: { service: 'egypt' | 'visa'; co
           )}
         </motion.div>
       </AnimatePresence>
+      {notice && <p className="mt-4 text-sm text-danger" role="alert">{notice}</p>}
 
       <DatesSheet open={datesOpen} onClose={() => setDatesOpen(false)} mode="single" start={travelDate} onApply={(value) => setTravelDate(value)} />
     </Screen>
   )
-}
-
-function EgyptApplication({code}:{code:string}){
-  const {countries}=useApprovalCountries()
-  return countries?.includes(code) ? <ApplicationForm service="egypt" countryId={code}/> : <EgyptScreen/>
-}
-export function ApplicationScreen(props:{service:'egypt'|'visa';countryId:string}){
-  return props.service==='egypt'?<EgyptApplication code={props.countryId}/>:<ApplicationForm {...props}/>
 }

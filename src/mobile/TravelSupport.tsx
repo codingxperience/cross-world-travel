@@ -48,8 +48,10 @@ function RequestSupport({
   const { data, error, refresh } = useLoad<{ trips: Trip[]; more: boolean }>("trips", true);
   const activeId = requestId || data?.trips[0]?.id;
   const allRequests = data?.trips ?? [];
+  const onlyApproval = !data?.more && allRequests.length === 1
+    && allRequests[0].id === activeId && allRequests[0].service === "approval";
   const controls =
-    activeId && data ? (
+    activeId && data && !onlyApproval ? (
       <div className="my-4 flex items-center gap-2">
         <select
           aria-label={t("Travel request", "طلب السفر")}
@@ -186,7 +188,7 @@ function Conversation({
       live={{
         messages,
         statusKey: stage,
-        statusSummary: data && !currentCardInThread ? <RequestStatusCard trip={data} onOpen={open} /> : undefined,
+      statusSummary: data && !currentCardInThread ? <RequestStatusCard trip={data} onOpen={open} /> : undefined,
         empty: !data && error ? error : undefined,
         action:
           error && !data ? { label: t("Try again", "إعادة المحاولة"), run: refresh } : undefined,
@@ -208,10 +210,12 @@ function Conversation({
           : undefined,
         controls: (
           <>
-            <div className="flex items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
-              {controls}
-              {data && <IconButton size="sm" label={t("Refresh conversation", "تحديث المحادثة")} onClick={refresh}><RefreshCw /></IconButton>}
-            </div>
+            {(controls || (data && data.service !== "approval")) && (
+              <div className="flex items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
+                {controls}
+                {data && <IconButton size="sm" label={t("Refresh conversation", "تحديث المحادثة")} onClick={refresh}><RefreshCw /></IconButton>}
+              </div>
+            )}
             {(more ?? latest.length === 100) && (
               <Button
                 size="sm"

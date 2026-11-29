@@ -9,6 +9,14 @@ import { useI18n } from '@/state/store'
 
 export const STATUS_STEPS: ApplicationStatus[] = ['submitted', 'documents', 'review', 'approved']
 
+type StatusStamps = Partial<Record<ApplicationStatus, number>>
+type StatusRecord = {
+  status: ApplicationStatus
+  stamps?: StatusStamps
+  label?: string
+  declined?: boolean
+}
+
 export function applicationInfo(application: Application): { title: Localized; flag: FlagCode; country: Localized } {
   if (application.service === 'egypt') {
     return { title: { en: 'Egypt security approval', ar: 'الموافقة الأمنية لمصر' }, flag: EGYPT_APPROVAL.flag, country: EGYPT_APPROVAL.name }
@@ -26,7 +34,7 @@ export function statusTone(status: ApplicationStatus) {
 }
 
 /** Compact four-step progress used on cards. */
-export function StatusProgress({ status }: { status: ApplicationStatus }) {
+export function StatusProgress({ status, stamps, label, declined }: StatusRecord) {
   const { t } = useI18n()
   const current = STATUS_STEPS.indexOf(status)
   return (
@@ -34,9 +42,12 @@ export function StatusProgress({ status }: { status: ApplicationStatus }) {
       <div className="flex gap-1.5" aria-hidden>
         {STATUS_STEPS.map((step, index) => (
           <span key={step} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-            {index <= current && (
+            {(stamps ? Boolean(stamps[step]) : index <= current) && (
               <motion.span
-                className={cn('absolute inset-0 origin-left rounded-full rtl:origin-right', index < current || status === 'approved' ? 'bg-success' : 'bg-warning')}
+                className={cn(
+                  'absolute inset-0 origin-left rounded-full rtl:origin-right',
+                  declined && step === 'approved' ? 'bg-danger' : index < current || status === 'approved' ? 'bg-success' : 'bg-warning',
+                )}
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
                 transition={{ duration: 0.6, delay: index * 0.12 }}
@@ -46,28 +57,31 @@ export function StatusProgress({ status }: { status: ApplicationStatus }) {
         ))}
       </div>
       <p className="mt-2 text-[12px] text-fg-muted">
-        {t(`status.${status}` as TKey)}
+        {label ?? t(`status.${status}` as TKey)}
       </p>
     </div>
   )
 }
 
 /** Vertical timeline with a timestamp for each completed step. */
-export function StatusTimeline({ application }: { application: Application }) {
-  const { t, date, clock } = useI18n()
-  const current = STATUS_STEPS.indexOf(application.status)
-  const stamps: Record<ApplicationStatus, number | undefined> = {
-    submitted: application.submittedAt,
-    documents: current >= 1 ? application.submittedAt + 26 * 3_600_000 : undefined,
-    review: current >= 2 ? application.updatedAt : undefined,
-    approved: current >= 3 ? application.updatedAt : undefined,
-  }
+export function StatusTimeline(props: { application: Pick<Application, 'status' | 'submittedAt' | 'updatedAt'> } | (StatusRecord & { stamps: StatusStamps })) {
+  const { t, L, date, clock } = useI18n()
+  const status = 'application' in props ? props.application.status : props.status
+  const current = STATUS_STEPS.indexOf(status)
+  const declined = 'declined' in props && props.declined
+  const stamps = 'application' in props ? {
+    submitted: props.application.submittedAt,
+    documents: current >= 1 ? props.application.submittedAt + 26 * 3_600_000 : undefined,
+    review: current >= 2 ? props.application.updatedAt : undefined,
+    approved: current >= 3 ? props.application.updatedAt : undefined,
+  } : props.stamps
   return (
     <ol className="relative">
       {STATUS_STEPS.map((step, index) => {
-        const done = index < current || application.status === 'approved'
-        const active = index === current && application.status !== 'approved'
         const stamp = stamps[step]
+        const rejected = declined && step === 'approved'
+        const done = Boolean(stamp) && (index < current || status === 'approved') && !rejected
+        const active = index === current && status !== 'approved'
         return (
           <li key={step} className="relative flex gap-4 pb-6 last:pb-0">
             {index < STATUS_STEPS.length - 1 && (
@@ -76,14 +90,16 @@ export function StatusTimeline({ application }: { application: Application }) {
             <span
               className={cn(
                 'relative grid size-7 shrink-0 place-items-center rounded-full',
-                done ? 'bg-success text-ink-950' : active ? 'bg-warning/20 text-warning ring-2 ring-warning/60' : 'bg-white/[0.06] text-fg-subtle',
+                rejected ? 'bg-danger/20 text-danger' : done ? 'bg-success text-ink-950' : active ? 'bg-warning/20 text-warning ring-2 ring-warning/60' : 'bg-white/[0.06] text-fg-subtle',
               )}
             >
               {done ? <Check className="size-4" strokeWidth={3} /> : <span className="size-2 rounded-full bg-current" />}
               {active && <span aria-hidden className="absolute inset-0 animate-pulse-ring rounded-full bg-warning/40" />}
             </span>
             <div className="min-w-0 flex-1 pt-0.5">
-              <p className={cn('text-[15px] font-semibold', !done && !active && 'text-fg-subtle')}>{t(`status.${step}` as TKey)}</p>
+              <p className={cn('text-[15px] font-semibold', !done && !active && !rejected && 'text-fg-subtle')}>
+                {rejected ? L({ en: 'Not approved', ar: 'لم تتم الموافقة' }) : t(`status.${step}` as TKey)}
+              </p>
               <p className="mt-0.5 text-[12.5px] text-fg-muted">
                 {stamp
                   ? `${date(toIso(new Date(stamp)), { weekday: 'short', day: 'numeric', month: 'short' })} · ${clock(new Date(stamp))}`

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { MotionConfig } from "motion/react";
 import { ChevronLeft, TicketsPlane } from "lucide-react";
@@ -20,6 +20,8 @@ import { SavedScreen } from "@/screens/profile/Saved";
 import { HotelsScreen } from "@/screens/services/Hotels";
 import { HolidaysScreen } from "@/screens/services/Holidays";
 import { EgyptScreen } from "@/screens/services/Egypt";
+import { ApplicationScreen } from "@/screens/services/Application";
+import { useApprovalCountries } from "@/screens/services/approvalCountries";
 import { VisaScreen } from "@/screens/services/Visa";
 import { UmrahScreen } from "@/screens/services/Umrah";
 import { NavigationContext, StoreProvider, useDispatch, useI18n } from "@/state/store";
@@ -114,13 +116,12 @@ function Traveller() {
     place = "",
     date?: string,
     groupSize?: number,
-    options: { rooms?: number; nationality?: string; flightSearch?: Journey } = {},
+    options: { rooms?: number; flightSearch?: Journey } = {},
   ) {
     const query = new URLSearchParams({ service, place });
     if (date) query.set("date", date);
     if (groupSize) query.set("people", String(groupSize));
     if (options.rooms) query.set("rooms", String(options.rooms));
-    if (options.nationality) query.set("nationality", options.nationality);
     move("new?" + query, options.flightSearch);
   }
   useEffect(() => {
@@ -261,15 +262,8 @@ function Traveller() {
         break;
       }
       case "application":
-        plan(
-          route.service === "egypt" ? "approval" : "visa",
-          route.service === "egypt"
-            ? t("Egypt security approval", "الموافقة الأمنية لمصر")
-            : getVisaCountry(route.countryId)?.name[lang] || route.countryId,
-          undefined,
-          undefined,
-          { nationality: route.service === "egypt" ? route.countryId : undefined },
-        );
+        if (route.service === "egypt") move("approval?" + new URLSearchParams({ nationality: route.countryId }));
+        else plan("visa", getVisaCountry(route.countryId)?.name[lang] || route.countryId);
         break;
       case "hotels":
       case "holidays":
@@ -291,9 +285,21 @@ function Traveller() {
     openServices: (open: boolean) => dispatch({ type: "SET_SERVICES_OPEN", open }),
   };
   const restricted =
-    ["new", "requests", "trip", "account", "signup", "delete"].includes(kind) ||
+    ["new", "approval", "requests", "trip", "account", "signup", "delete"].includes(kind) ||
     (page === "support" && params.has("signin"));
   const destination = kind === "destination" && DESTINATIONS.find((d) => d.id === arg);
+  const deskPage = (children: ReactNode) => (
+    <div className="desk-scroll" key={view}>
+      <div className="desk-bar">
+        <IconButton label={t("Back", "رجوع")} onClick={back}>
+          <ChevronLeft className="rtl:rotate-180" />
+        </IconButton>
+        <LogoMark className="h-7 w-auto" />
+        <button onClick={toggleLang}>{ar ? "English" : "العربية"}</button>
+      </div>
+      <div className="desk">{children}</div>
+    </div>
+  );
   function contents() {
     if (page === "splash") return <SplashScreen onComplete={finishLaunch} />;
     if (page === "onboarding") {
@@ -399,6 +405,21 @@ function Traveller() {
         />
       );
     if (page === "requests" && email) return <RequestList onOpen={open} onNew={() => plan()} />;
+    if (loaded && email && !connection && (page === "approval" || (page === "new" && service === "approval"))) {
+      return <EgyptApplicationRoute country={params.get("nationality") ?? ""} fullName={fullName} openStatus={open} />;
+    }
+    if (loaded && email && !connection && kind === "trip") {
+      return (
+        <RequestDetail
+          id={arg}
+          showStatus={params.get("show") === "status"}
+          paymentReturn={params.get("payment") === "return" ? params.get("transaction") || "" : undefined}
+          back={() => move("requests")}
+          openConversation={() => move("support?" + new URLSearchParams({ request: arg }))}
+          wrap={deskPage}
+        />
+      );
+    }
     if (page === "notifications") {
       const title = t("Notifications", "الإشعارات");
       return (
@@ -417,16 +438,8 @@ function Traveller() {
         </Screen>
       );
     }
-    return (
-      <div className="desk-scroll" key={view}>
-        <div className="desk-bar">
-          <IconButton label={t("Back", "رجوع")} onClick={back}>
-            <ChevronLeft className="rtl:rotate-180" />
-          </IconButton>
-          <LogoMark className="h-7 w-auto" />
-          <button onClick={toggleLang}>{ar ? "English" : "العربية"}</button>
-        </div>
-        <div className="desk">
+    return deskPage(
+      <>
           {page === "privacy" || page === "terms" ? (
             <Policy terms={page === "terms"} remove={() => move("delete")} />
           ) : restricted && !loaded ? (
@@ -450,7 +463,6 @@ function Traveller() {
           ) : page === "new" ? (
             <RequestForm
               service={service}
-              nationality={params.get("nationality") || ""}
               rooms={Number(params.get("rooms")) || 1}
               flightSearch={history.state?.flightSearch}
               place={params.get("place") || ""}
@@ -458,19 +470,10 @@ function Traveller() {
               groupSize={Number(params.get("people")) || undefined}
               onOpen={open}
             />
-          ) : kind === "trip" ? (
-            <RequestDetail
-              id={arg}
-              showStatus={params.get("show") === "status"}
-              paymentReturn={params.get("payment") === "return" ? params.get("transaction") || "" : undefined}
-              back={() => move("requests")}
-              openConversation={() => move("support?" + new URLSearchParams({ request: arg }))}
-            />
           ) : (
             <button onClick={() => move("home")}>{t("Explore", "اكتشف")}</button>
           )}
-        </div>
-      </div>
+      </>
     );
   }
   return (
@@ -500,5 +503,23 @@ function Traveller() {
         </div>
       </NavigationContext.Provider>
     </Locale.Provider>
+  );
+}
+
+function EgyptApplicationRoute({ country, fullName, openStatus }: {
+  country: string;
+  fullName: string | null;
+  openStatus: (id: string) => void;
+}) {
+  const { countries, failed } = useApprovalCountries();
+  const { t, L } = useI18n();
+  if (countries?.includes(country)) {
+    return <ApplicationScreen service="egypt" countryId={country} live={{ fullName, countries, openStatus }} />;
+  }
+  if (countries || failed || !country) return <EgyptScreen />;
+  return (
+    <Screen label={t("egypt.title")} header={<ScreenHeader title={t("egypt.title")} />} className="px-5 pt-5">
+      <p role="status" className="text-sm text-fg-muted">{L({ en: "Checking passport eligibility…", ar: "جارٍ التحقق من أهلية جواز السفر…" })}</p>
+    </Screen>
   );
 }
