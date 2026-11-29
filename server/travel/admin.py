@@ -82,12 +82,19 @@ class QuoteAdmin(ImmutableAdmin):
 
 @admin.register(QuotePayment)
 class PaymentAdmin(ImmutableAdmin):
-    list_display = ["reference", "quote", "amount", "currency", "test", "status", "paid_at"]
+    list_display = ["reference", "travel_request", "amount", "currency", "test", "status", "paid_at"]
     list_filter = ["test", "status", "currency"]
     readonly_fields = ["reference", "quote", "amount", "currency", "test", "status", "provider_id", "created", "started", "paid_at"]
     fields = readonly_fields
     search_fields = ["=id", "quote__trip__owner__email", "quote__trip__destination"]
-    list_select_related = ["quote"]
+    list_select_related = ["quote__trip"]
+
+    @admin.display(description="Travel request")
+    def travel_request(self, payment):
+        return payment.quote.trip if payment.quote_id else "Account deleted"
+
+    def get_search_results(self, request, queryset, search_term):
+        return super().get_search_results(request, queryset, search_term.removeprefix("cwt-"))
 
     def has_view_permission(self, request, obj=None):
         return payments_installed() and request.user.has_perm("travel.view_quote")

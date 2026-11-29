@@ -31,7 +31,11 @@ def installed():
 
 
 def enabled():
-    return bool(installed() and settings.FLUTTERWAVE_SECRET_KEY and settings.FLUTTERWAVE_WEBHOOK_SECRET)
+    return bool(
+        installed()
+        and settings.FLUTTERWAVE_SECRET_KEY.startswith(("FLWSECK_TEST-", "FLWSECK-"))
+        and settings.FLUTTERWAVE_WEBHOOK_SECRET
+    )
 
 
 def test_mode():
