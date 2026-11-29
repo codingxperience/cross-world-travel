@@ -18,7 +18,13 @@ import type { ChatMessage } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { PHOTOS } from "@/lib/images";
 import { apiBlob } from "@/mobile/api";
-import { voiceNoteAsWav } from "@/mobile/voice";
+import {
+  beginVoiceCapture,
+  mediaFeedback,
+  prepareBrowserPhoto,
+  selectAndroidPhoto,
+  usesAndroidMedia,
+} from "@/mobile/media";
 import type { TKey } from "@/lib/i18n";
 import type { NavStyle } from "@/state/routes";
 import { useAppState, useDispatch, useI18n, useNav, useToast } from "@/state/store";
@@ -38,16 +44,22 @@ const QUICK_REPLIES: TKey[] = [
   "chat.quick.umrah",
   "chat.quick.call",
 ];
-const MAX_MEDIA_BYTES = 2 * 1024 * 1024;
-
 type MediaKind = "photo" | "voice";
+type MediaWork = { kind: MediaKind; stage: "preparing" | "uploading" };
 type ActiveRecording = {
-  recorder: MediaRecorder;
-  stream: MediaStream;
-  chunks: BlobPart[];
+  capture: Awaited<ReturnType<typeof beginVoiceCapture>>;
   timer: number;
-  startedAt: number;
-  discard: boolean;
+};
+
+const MEDIA_STATUS = {
+  photo: {
+    preparing: { en: "Preparing photo…", ar: "جارٍ تجهيز الصورة…" },
+    uploading: { en: "Sending photo…", ar: "جارٍ إرسال الصورة…" },
+  },
+  voice: {
+    preparing: { en: "Preparing voice note…", ar: "جارٍ تجهيز الرسالة الصوتية…" },
+    uploading: { en: "Sending voice note…", ar: "جارٍ إرسال الرسالة الصوتية…" },
+  },
 };
 
 function ApprovalCard() {
@@ -230,12 +242,14 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaWork, setMediaWork] = useState<MediaWork | null>(null);
+  const mediaLock = useRef(false);
+  const mounted = useRef(false);
+  const mediaBusy = mediaWork !== null;
   const [recording, setRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const activeRecording = useRef<ActiveRecording | null>(null);
-  const recordingRequest = useRef<AbortController | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const messages = live?.messages ?? chat;
   const typing = !live && agentTyping;
@@ -243,155 +257,71 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
   const visible = tab === "support" && stack.length === 0;
   const clearance = NAV_CLEARANCE[navStyle];
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const active = activeRecording.current;
+      if (!active) return;
+      activeRecording.current = null;
+      window.clearInterval(active.timer);
+      active.capture.cancel();
+    };
+  }, []);
+
+  const sendPrepared = async (kind: MediaKind, prepare: () => Promise<File | null>) => {
+    if (!live?.sendMedia || mediaLock.current || activeRecording.current) return;
+    mediaLock.current = true;
+    setError("");
+    setMediaWork({ kind, stage: "preparing" });
+    try {
+      const file = await prepare();
+      if (!file || !mounted.current) return;
+      setMediaWork({ kind, stage: "uploading" });
+      await live.sendMedia(kind, file);
+    } catch (failure) {
+      if (mounted.current) setError(L(mediaFeedback(failure, kind)));
+    } finally {
+      mediaLock.current = false;
+      if (mounted.current) setMediaWork(null);
+    }
+  };
+
   const stopRecording = (discard = false) => {
     const active = activeRecording.current;
     if (!active) return;
-    active.discard = discard;
-    if (active.recorder.state !== "inactive") active.recorder.stop();
-  };
-
-  useEffect(
-    () => () => {
-      recordingRequest.current?.abort();
-      const active = activeRecording.current;
-      if (!active) return;
-      active.discard = true;
-      window.clearInterval(active.timer);
-      active.stream.getTracks().forEach((track) => track.stop());
-      if (active.recorder.state !== "inactive") active.recorder.stop();
-    },
-    [],
-  );
-
-  const upload = async (kind: MediaKind, file: File) => {
-    if (!live?.sendMedia || mediaBusy) return;
-    if (file.size > MAX_MEDIA_BYTES) {
-      setError(L({ en: "Choose a file under 2 MB.", ar: "اختر ملفاً أصغر من ٢ ميغابايت." }));
-      return;
-    }
-    setMediaBusy(true);
-    setError("");
-    try {
-      await live.sendMedia(kind, file);
-    } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : L({
-              en: "Could not send the attachment. Try again.",
-              ar: "تعذّر إرسال الملف. حاول مرة أخرى.",
-            }),
-      );
-    } finally {
-      setMediaBusy(false);
-    }
+    activeRecording.current = null;
+    window.clearInterval(active.timer);
+    setRecording(false);
+    if (discard) active.capture.cancel();
+    else void sendPrepared("voice", () => active.capture.finish());
   };
 
   const startRecording = async () => {
-    if (!live?.sendMedia || mediaBusy || recordingRequest.current || activeRecording.current) return;
-    if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) {
-      setError(
-        L({
-          en: "Voice recording is not available on this device. You can send a photo or type a message.",
-          ar: "تسجيل الصوت غير متاح على هذا الجهاز. يمكنك إرسال صورة أو كتابة رسالة.",
-        }),
-      );
-      return;
-    }
-    const request = new AbortController();
-    recordingRequest.current = request;
+    if (!live?.sendMedia || mediaLock.current || activeRecording.current) return;
+    mediaLock.current = true;
     setError("");
-    setMediaBusy(true);
-    let stream: MediaStream | undefined;
+    setMediaWork({ kind: "voice", stage: "preparing" });
     try {
-      const captureStream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-      });
-      stream = captureStream;
-      if (request.signal.aborted) {
-        stream.getTracks().forEach((track) => track.stop());
+      const capture = await beginVoiceCapture();
+      if (!mounted.current) {
+        capture.cancel();
         return;
       }
-      const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((type) =>
-        MediaRecorder.isTypeSupported(type),
-      );
-      const recorder = new MediaRecorder(captureStream, mimeType ? { mimeType } : undefined);
-      const active: ActiveRecording = {
-        recorder,
-        stream: captureStream,
-        chunks: [],
-        timer: 0,
-        startedAt: Date.now(),
-        discard: false,
-      };
-      recorder.addEventListener("dataavailable", (event) => {
-        if (event.data.size) active.chunks.push(event.data);
-      });
-      recorder.addEventListener("error", () => {
-        active.discard = true;
-        window.clearInterval(active.timer);
-        captureStream.getTracks().forEach((track) => track.stop());
-        activeRecording.current = null;
-        setRecording(false);
-        setError(
-          L({
-            en: "Recording stopped unexpectedly. Please try again.",
-            ar: "توقف التسجيل بشكل غير متوقع. حاول مرة أخرى.",
-          }),
-        );
-      });
-      recorder.addEventListener("stop", () => {
-        window.clearInterval(active.timer);
-        captureStream.getTracks().forEach((track) => track.stop());
-        activeRecording.current = null;
-        setRecording(false);
-        if (active.discard) return;
-        setMediaBusy(true);
-        setError("");
-        void voiceNoteAsWav(new Blob(active.chunks, { type: recorder.mimeType || "audio/webm" }))
-          .then((file) => upload("voice", file))
-          .catch((failure: unknown) =>
-            setError(
-              failure instanceof Error
-                ? failure.message
-                : L({
-                    en: "Could not prepare the voice note. Record it again.",
-                    ar: "تعذّر تجهيز الرسالة الصوتية. سجّلها مرة أخرى.",
-                  }),
-            ),
-          )
-          .finally(() => setMediaBusy(false));
-      });
-      recorder.start();
-      active.timer = window.setInterval(() => {
-        const elapsed = Math.floor((Date.now() - active.startedAt) / 1000);
+      const startedAt = Date.now();
+      const timer = window.setInterval(() => {
+        const elapsed = Math.min(45, Math.floor((Date.now() - startedAt) / 1000));
         setRecordingSeconds(elapsed);
-        if (elapsed >= 45 && recorder.state !== "inactive") recorder.stop();
+        if (elapsed === 45) stopRecording();
       }, 250);
-      activeRecording.current = active;
+      activeRecording.current = { capture, timer };
       setRecordingSeconds(0);
-      setError("");
       setRecording(true);
     } catch (failure) {
-      stream?.getTracks().forEach((track) => track.stop());
-      if (request.signal.aborted) return;
-      const denied =
-        failure instanceof DOMException &&
-        ["NotAllowedError", "SecurityError"].includes(failure.name);
-      setError(
-        denied
-          ? L({
-              en: "Allow microphone access in your device settings to record a voice note.",
-              ar: "اسمح باستخدام الميكروفون من إعدادات جهازك لتسجيل رسالة صوتية.",
-            })
-          : L({
-              en: "The microphone could not be started. Check its permission and try again.",
-              ar: "تعذّر تشغيل الميكروفون. تحقق من الإذن وحاول مرة أخرى.",
-            }),
-      );
+      if (mounted.current) setError(L(mediaFeedback(failure, "voice")));
     } finally {
-      recordingRequest.current = null;
-      if (!request.signal.aborted) setMediaBusy(false);
+      mediaLock.current = false;
+      if (mounted.current) setMediaWork(null);
     }
   };
 
@@ -531,6 +461,11 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
             {error}
           </p>
         )}
+        {mediaWork && (
+          <p className="mb-2 rounded-xl bg-ink-900 px-3 py-2 text-sm text-fg-muted" role="status">
+            {L(MEDIA_STATUS[mediaWork.kind][mediaWork.stage])}
+          </p>
+        )}
         {live?.action && (
           <Button className="mb-2" block onClick={live.action.run}>
             {live.action.label}
@@ -553,21 +488,17 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
           <input
             ref={fileInput}
             type="file"
-            accept="image/jpeg,image/png"
+            accept="image/*"
             className="sr-only"
             aria-label={t("chat.attach")}
             tabIndex={-1}
             onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
+              const field = event.currentTarget;
+              const file = field.files?.[0];
               if (!file) return;
-              if (!["image/jpeg", "image/png"].includes(file.type)) {
-                setError(
-                  L({ en: "Choose a JPEG or PNG photo.", ar: "اختر صورة بصيغة JPEG أو PNG." }),
-                );
-                return;
-              }
-              void upload("photo", file);
+              void sendPrepared("photo", () => prepareBrowserPhoto(file, false)).finally(() => {
+                field.value = "";
+              });
             }}
           />
           <IconButton
@@ -575,18 +506,11 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
             variant="glass"
             disabled={mediaBusy || recording || !live?.sendMedia}
             onClick={() => {
-              if (live?.sendMedia) fileInput.current?.click();
-              else if (live)
-                toast(
-                  L({
-                    en: "Open a travel request to message the desk.",
-                    ar: "افتح طلب سفر لمراسلة مكتب السفر.",
-                  }),
-                );
-              else toast(t("chat.attachToast"));
+              if (usesAndroidMedia) void sendPrepared("photo", () => selectAndroidPhoto(false));
+              else fileInput.current?.click();
             }}
           >
-            {mediaBusy ? <LoaderCircle className="animate-spin" /> : <Paperclip />}
+            {mediaWork?.kind === "photo" ? <LoaderCircle className="animate-spin" /> : <Paperclip />}
           </IconButton>
           <div className="glass flex h-12 min-w-0 flex-1 items-center rounded-full px-4 focus-within:border-brand-orange/60">
             <input
@@ -677,7 +601,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
                 whileTap={{ scale: 0.9 }}
                 className="glass grid size-12 shrink-0 place-items-center rounded-full text-fg"
               >
-                {mediaBusy ? (
+                {mediaWork?.kind === "voice" ? (
                   <LoaderCircle className="size-5 animate-spin" />
                 ) : (
                   <Mic className="size-5" />
