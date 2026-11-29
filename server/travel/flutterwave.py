@@ -67,7 +67,10 @@ def checkout(payment, email, return_url):
         target = urlsplit(link)
     except ValueError as error:
         raise Unavailable("invalid hosted checkout URL") from error
-    if target.scheme != "https" or target.netloc != "checkout.flutterwave.com" or not (
+    hosts = {"checkout.flutterwave.com"}
+    if payment.test:
+        hosts.add("checkout-v2.dev-flutterwave.com")
+    if target.scheme != "https" or target.netloc not in hosts or not (
         target.path == "/v3/hosted/pay" or target.path.startswith("/v3/hosted/pay/")
     ):
         host = target.hostname or ""

@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
+from . import flutterwave
 from .admin import ConfirmationForm
 from .models import Quote, QuotePayment, Trip
 
@@ -97,6 +98,15 @@ class CheckoutTests(TestCase):
         for _ in range(2):
             self.assertEqual(self.post("start", payload).json()["payment"]["status"], "review")
         call.assert_called_once()
+
+    @patch("travel.flutterwave.call")
+    def test_flutterwave_sandbox_checkout_origin_is_only_accepted_for_test_payments(self, call):
+        link = "https://checkout-v2.dev-flutterwave.com/v3/hosted/pay/sandbox-fixture"
+        call.return_value = {"link": link}
+        self.assertEqual(flutterwave.checkout(self.payment, self.traveller.email, "https://example.test/return"), link)
+        self.payment.test = False
+        with self.assertRaises(flutterwave.Unavailable):
+            flutterwave.checkout(self.payment, self.traveller.email, "https://example.test/return")
 
     @patch("travel.flutterwave.verify")
     def test_pending_charge_blocks_resume_and_can_be_verified_later(self, verify):
