@@ -162,6 +162,22 @@ class Message(models.Model):
         ordering = ["created", "id"]
 
 
+class TripStatusUpdate(models.Model):
+    class Stage(models.TextChoices):
+        REVIEWING = "reviewing", "Travel desk reviewing"
+        WAITING = "waiting", "Waiting for traveller"
+        DOCUMENTS = "documents", "Documents verified"
+        REVIEW = "review", "Under review with the authority"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Not approved"
+
+    message = models.OneToOneField(
+        Message, on_delete=models.CASCADE, primary_key=True, related_name="status_update"
+    )
+    stage = models.CharField(max_length=12, choices=Stage.choices)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+
+
 class MessageMedia(models.Model):
     message = models.OneToOneField(
         Message, on_delete=models.CASCADE, primary_key=True, related_name="media"
