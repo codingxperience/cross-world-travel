@@ -5,6 +5,7 @@ import { useDispatch, useI18n } from "@/state/store";
 export const SPLASH_DURATION_MS = 4000;
 
 const ASSET_ROOT = `${import.meta.env.BASE_URL}brand/splash/`;
+const LAUNCH_POSTER = `${ASSET_ROOT}cross-world-still.webp`;
 
 /**
  * The opening four seconds of the supplied film, with its generic title
@@ -16,6 +17,7 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void } = {}) {
   const { t } = useI18n();
   const reducedMotion = useReducedMotion();
   const [playbackFailed, setPlaybackFailed] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const completed = useRef(false);
   const enteredAt = useRef(performance.now());
@@ -31,6 +33,11 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void } = {}) {
   useEffect(() => {
     let cancelled = false;
     let playbackGuard: number | undefined;
+    let frameGuard: number | undefined;
+    let videoFrame: number | undefined;
+    let animationFrame: number | undefined;
+    let revealScheduled = false;
+    let revealed = false;
     const remaining = Math.max(0, SPLASH_DURATION_MS - (performance.now() - enteredAt.current));
 
     // A static brand card remains usable when motion is reduced, autoplay is
@@ -42,15 +49,32 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void } = {}) {
     if (!video) return () => window.clearTimeout(fallbackDeadline);
 
     const startupGuard = window.setTimeout(() => setPlaybackFailed(true), 1500);
-    const onPlaying = () => {
+    const reveal = () => {
+      if (cancelled || revealed) return;
+      revealed = true;
       window.clearTimeout(startupGuard);
       window.clearTimeout(fallbackDeadline);
+      window.clearTimeout(frameGuard);
+      setVideoReady(true);
       // Normally `ended` completes at exactly 4 seconds. This only covers a
       // stalled decoder that never emits `ended`.
       playbackGuard = window.setTimeout(complete, SPLASH_DURATION_MS + 750);
     };
+    const onPlaying = () => {
+      if (cancelled || revealScheduled) return;
+      revealScheduled = true;
+      if (typeof video.requestVideoFrameCallback === "function") {
+        videoFrame = video.requestVideoFrameCallback(reveal);
+        // Some WebViews delay frame callbacks for fully transparent video.
+        frameGuard = window.setTimeout(() => {
+          if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) reveal();
+        }, 250);
+      } else {
+        animationFrame = window.requestAnimationFrame(reveal);
+      }
+    };
     video.addEventListener("playing", onPlaying, { once: true });
-    video.play().catch(() => {
+    void video.play().then(onPlaying).catch(() => {
       if (!cancelled) setPlaybackFailed(true);
     });
 
@@ -59,6 +83,9 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void } = {}) {
       window.clearTimeout(startupGuard);
       window.clearTimeout(fallbackDeadline);
       window.clearTimeout(playbackGuard);
+      window.clearTimeout(frameGuard);
+      if (videoFrame !== undefined) video.cancelVideoFrameCallback?.(videoFrame);
+      if (animationFrame !== undefined) window.cancelAnimationFrame(animationFrame);
       video.removeEventListener("playing", onPlaying);
       video.pause();
     };
@@ -72,20 +99,20 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void } = {}) {
       className="absolute inset-0 isolate overflow-hidden bg-[#020106]"
     >
       <h1 className="sr-only">{t("brand.full")}</h1>
-      {staticMode ? (
-        <img
-          src={`${ASSET_ROOT}cross-world-still.webp`}
-          alt=""
-          aria-hidden="true"
-          width={720}
-          height={1280}
-          draggable={false}
-          className="absolute inset-0 size-full select-none object-cover"
-        />
-      ) : (
+      <img
+        src={LAUNCH_POSTER}
+        alt=""
+        aria-hidden="true"
+        width={720}
+        height={1280}
+        draggable={false}
+        className="absolute inset-0 size-full select-none object-cover"
+      />
+      {!staticMode && (
         <video
           ref={videoRef}
           src={`${ASSET_ROOT}cross-world-intro.mp4`}
+          poster={LAUNCH_POSTER}
           aria-hidden="true"
           width={720}
           height={1280}
@@ -97,7 +124,7 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void } = {}) {
           disableRemotePlayback
           onEnded={complete}
           onError={() => setPlaybackFailed(true)}
-          className="pointer-events-none absolute inset-0 size-full object-cover"
+          className={`pointer-events-none absolute inset-0 size-full object-cover ${videoReady ? "opacity-100" : "opacity-0"}`}
         />
       )}
       <button

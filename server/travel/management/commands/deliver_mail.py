@@ -12,7 +12,7 @@ from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from travel.emailing import smtp_is_configured
+from travel.emailing import account_email, smtp_is_configured
 from travel.models import EmailDelivery, EmailLink, Message
 from travel.security import digest
 
@@ -95,14 +95,10 @@ def deliver(job):
                 f"Open the staff conversation after signing in:\n{link}\n"
             )
             subject = "New Cross World Travel support message"
+            send_mail(subject, content, settings.DEFAULT_FROM_EMAIL, [job.email])
         else:
-            content = (
-                f"Open this link in your browser within 30 minutes:\n"
-                f"{settings.PUBLIC_ORIGIN}/#setup={token}\n"
-                "If you did not request this, ignore this email."
-            )
-            subject = "Choose your Cross World Travel password"
-        send_mail(subject, content, settings.DEFAULT_FROM_EMAIL, [job.email])
+            subject, plain, html, sender = account_email(job.purpose, token)
+            send_mail(subject, plain, sender, [job.email], html_message=html)
     except (OSError, SMTPException):
         if token:
             EmailLink.objects.filter(digest=digest(token)).delete()

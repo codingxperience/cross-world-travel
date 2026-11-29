@@ -6,6 +6,7 @@ from unittest.mock import patch
 from uuid import uuid4
 import wave
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -205,6 +206,9 @@ class TravelTests(TestCase):
         call_command("deliver_mail")
         self.assertFalse(get_user_model().objects.filter(username=email).exists())
         token = re.search(r"#setup=([\w-]+)", mail.outbox[-1].body)[1]
+        registration, _ = mail.outbox[-1].alternatives[0]
+        self.assertIn("Choose a password", registration)
+        self.assertIn(f"/#setup={token}", registration)
         self.assertTrue(EmailLink.objects.filter(digest=digest(token)).exists())
         self.assertEqual(
             self.post(
@@ -328,8 +332,16 @@ class TravelTests(TestCase):
         call_command("deliver_mail")
 
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, [self.user.email])
-        self.assertIn("#setup=", mail.outbox[0].body)
+        reset = mail.outbox[0]
+        self.assertEqual(reset.to, [self.user.email])
+        self.assertTrue(reset.from_email.startswith("Cross World Travel <"))
+        self.assertEqual(reset.subject, "Reset your Cross World Travel password")
+        link = re.search(r"https?://\S+/#setup=[\w-]+", reset.body)[0]
+        html, mime = reset.alternatives[0]
+        self.assertEqual(mime, "text/html")
+        self.assertIn(f'href="{link}"', html)
+        self.assertIn(f'src="{settings.PUBLIC_ORIGIN}/favicon.png"', html)
+        self.assertIn("can only be used once", html)
 
     @override_settings(INVITE_ONLY=True)
     def test_invite_can_create_and_sign_in_once_on_web_and_device(self):

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ subject }}</title>
+  </head>
+  <body style="margin:0;padding:0;background:#080f1d;color:#f7f9ff;font-family:Arial,Helvetica,sans-serif">
+    <span style="display:none;max-height:0;overflow:hidden;mso-hide:all">{{ intro }}</span>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#080f1d" style="background:#080f1d">
+      <tr>
+        <td align="center" style="padding:28px 16px">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#101c31" style="max-width:540px;background:#101c31;border:1px solid #263750;border-radius:20px">
+            <tr>
+              <td style="padding:28px 28px 22px;border-bottom:1px solid #263750">
+                <table role="presentation" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td valign="middle">
+                      <img src="{{ logo_url }}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;border:0;border-radius:12px">
+                    </td>
+                    <td valign="middle" style="padding-left:12px;color:#f7f9ff;font-size:17px;font-weight:bold;line-height:24px">Cross World Travel</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px">
+                <h1 style="margin:0 0 14px;color:#f7f9ff;font-size:28px;font-weight:bold;line-height:34px">{{ title }}</h1>
+                <p style="margin:0 0 24px;color:#cad4e5;font-size:16px;line-height:25px">{{ intro }}</p>
+                <table role="presentation" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td bgcolor="#ff884c" style="background:#ff884c;border-radius:12px">
+                      <a href="{{ url }}" style="display:inline-block;border:1px solid #ff884c;border-radius:12px;padding:14px 22px;color:#08111f;font-size:16px;font-weight:bold;line-height:20px;text-decoration:none">{{ action }}</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:20px 0 0;color:#cad4e5;font-size:14px;line-height:22px">{{ expiry }}</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:19px 28px 22px;border-top:1px solid #263750;color:#afbdd2;font-size:13px;line-height:20px">
+                <p style="margin:0 0 8px">{{ notice }}</p>
+                <p style="margin:0">Need help? <a href="mailto:cwt@crossworldtravelagency.com" style="color:#ffae82;text-decoration:underline">Contact the travel desk</a>.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
