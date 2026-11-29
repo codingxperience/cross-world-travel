@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib import admin
 from django.http import Http404, HttpResponse
 from django.urls import path, reverse
@@ -15,17 +16,35 @@ from .models import (
     MessageMedia,
     PublishedFlight,
     Quote,
+    QuotePayment,
     Trip,
 )
+from .payments import enabled as payments_enabled, installed as payments_installed, quote_payment, test_mode
 
 admin.site.site_header = "Cross World · Travel desk"
 admin.site.site_title = "Travel desk"
 
 
 class QuoteForm(forms.ModelForm):
+    collect_online = forms.BooleanField(
+        required=False,
+        label="Collect this total through Flutterwave",
+        help_text="Include what is covered and the cancellation and refund terms in the quote details.",
+    )
+
     class Meta:
         model = Quote
-        fields = ["trip", "amount", "currency", "valid_until", "details"]
+        fields = ["trip", "amount", "currency", "valid_until", "details", "collect_online"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["collect_online"]
+        if not payments_enabled() or self.instance.pk and not self.instance._state.adding:
+            field.disabled = True
+            field.widget = forms.HiddenInput()
+        elif test_mode():
+            field.label = "Enable Flutterwave test checkout"
+            field.help_text = "Use a test request. No money will be collected or booking confirmed."
 
     def clean(self):
         values = super().clean()
@@ -36,6 +55,8 @@ class QuoteForm(forms.ModelForm):
                 raise forms.ValidationError("This traveller already accepted a quote.")
         if values.get("valid_until") and values["valid_until"] < timezone.localdate():
             raise forms.ValidationError("Choose a current or future expiry date.")
+        if values.get("collect_online") and values.get("currency") not in settings.FLUTTERWAVE_CURRENCIES:
+            self.add_error("currency", "Choose a currency enabled for Flutterwave.")
         return values
 
 
@@ -52,6 +73,30 @@ class QuoteAdmin(ImmutableAdmin):
     form = QuoteForm
     list_display = ["trip", "amount", "currency", "valid_until", "accepted"]
     autocomplete_fields = ["trip"]
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change and form.cleaned_data.get("collect_online"):
+            QuotePayment.objects.create(quote=obj, amount=obj.amount, currency=obj.currency, test=test_mode())
+
+
+@admin.register(QuotePayment)
+class PaymentAdmin(ImmutableAdmin):
+    list_display = ["reference", "quote", "amount", "currency", "test", "status", "paid_at"]
+    list_filter = ["test", "status", "currency"]
+    readonly_fields = ["reference", "quote", "amount", "currency", "test", "status", "provider_id", "created", "started", "paid_at"]
+    fields = readonly_fields
+    search_fields = ["=id", "quote__trip__owner__email", "quote__trip__destination"]
+    list_select_related = ["quote"]
+
+    def has_view_permission(self, request, obj=None):
+        return payments_installed() and request.user.has_perm("travel.view_quote")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_module_permission(self, request):
+        return self.has_view_permission(request)
 
 
 @admin.register(Message)
@@ -197,10 +242,16 @@ class ConfirmationForm(forms.ModelForm):
     def clean_trip(self):
         trip = self.cleaned_data["trip"]
         Trip.objects.select_for_update().get(pk=trip.pk)
-        if not trip.quotes.filter(accepted__isnull=False).exists():
+        quote = trip.quotes.filter(accepted__isnull=False).first()
+        if not quote:
             raise forms.ValidationError(
                 "Record a supplier confirmation after the traveller accepts a quote."
             )
+        payment = quote_payment(quote)
+        if payment and payment.test:
+            raise forms.ValidationError("A test payment cannot confirm a supplier booking.")
+        if payment and payment.status != QuotePayment.Status.PAID:
+            raise forms.ValidationError("Wait for Flutterwave to verify payment before recording the confirmation.")
         return trip
 
 

@@ -12,6 +12,7 @@ import type { Journey } from "@/screens/flights/JourneyResults";
 import { useCallback, useContext, useEffect, useState, type FormEvent } from "react";
 import { api, type Detail, type Trip, type Service } from "./api";
 import { Locale, services, shortDate, today, useText } from "./ui";
+import { QuotePanel } from "./QuotePanel";
 
 export function useLoad<T>(route: string, retain = false) {
   const [data, setData] = useState<T | null>(null),
@@ -363,17 +364,19 @@ export function RequestList({
 
 export function RequestDetail({
   id,
+  paymentReturn,
   back,
   openConversation,
 }: {
   id: string;
+  paymentReturn?: string;
   back: () => void;
   openConversation: () => void;
 }) {
   const t = useText(),
     ar = useContext(Locale),
     route = "trips/" + id,
-    { data, error, refresh } = useLoad<Detail>(route),
+    { data, error, refresh } = useLoad<Detail>(route, true),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   async function act(action: string, payload: unknown) {
@@ -399,33 +402,47 @@ export function RequestDetail({
       <section className="panel">
         <p className="kicker">{t(...services[data.service])}</p>
         <h1 dir="auto">{data.destination}</h1>
-        <p>
-          {shortDate(data.departure, ar)} · {data.travellers} {t("travellers", "مسافرين")}
-        </p>
-        {data.rooms && (
-          <p>
-            {t("Rooms", "الغرف")}: {data.rooms}
-          </p>
-        )}
-        {data.preferredCurrency && (
-          <p>
-            {t("Preferred quote currency", "عملة العرض المفضلة")}: {data.preferredCurrency}
-          </p>
-        )}
-        {data.flightSearch?.legs?.map((leg, i) => (
-          <p key={i}>
-            <bdi>
-              {leg.from} → {leg.to} · {leg.date}
-            </bdi>
-          </p>
-        ))}
+        <dl className="my-4 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">
+          <div>
+            <dt className="text-xs text-fg-muted">{t("Travel date", "تاريخ السفر")}</dt>
+            <dd className="mt-0.5 text-sm font-semibold">{shortDate(data.departure, ar)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-fg-muted">{t("Travellers", "المسافرون")}</dt>
+            <dd className="mt-0.5 text-sm font-semibold">{data.travellers}</dd>
+          </div>
+          {data.rooms && (
+            <div>
+              <dt className="text-xs text-fg-muted">{t("Rooms", "الغرف")}</dt>
+              <dd className="mt-0.5 text-sm font-semibold">{data.rooms}</dd>
+            </div>
+          )}
+          {data.preferredCurrency && (
+            <div>
+              <dt className="text-xs text-fg-muted">{t("Preferred currency", "العملة المفضلة")}</dt>
+              <dd className="mt-0.5 text-sm font-semibold"><bdi>{data.preferredCurrency}</bdi></dd>
+            </div>
+          )}
+        </dl>
+        {data.flightSearch?.legs?.length ? (
+          <ol className="mb-4 space-y-2">
+            {data.flightSearch.legs.map((leg, i) => (
+              <li key={i} className="flex flex-wrap justify-between gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm">
+                <strong><bdi>{leg.from} → {leg.to}</bdi></strong>
+                <span>{shortDate(leg.date, ar)}</span>
+              </li>
+            ))}
+          </ol>
+        ) : null}
         <div className="status-strip">
           <span aria-hidden="true">●</span>
           {data.confirmation
             ? t("Booking confirmed by the travel desk", "تم تأكيد الحجز من مكتب السفر")
             : q
-              ? q.accepted
-                ? t("Quote accepted", "تم قبول العرض")
+              ? q.payment?.status === "paid" && !q.payment.test
+                ? t("Awaiting booking confirmation", "بانتظار تأكيد الحجز")
+                : q.accepted
+                  ? t("Quote accepted", "تم قبول العرض")
                 : q.expired
                   ? t("Quote expired", "انتهت صلاحية العرض")
                   : t("Your quote is ready", "عرض السعر جاهز")
@@ -441,33 +458,17 @@ export function RequestDetail({
           </section>
         )}
         {q && (
-          <div className="offer">
-            <strong>
-              {new Intl.NumberFormat(ar ? "ar" : "en-GB", {
-                style: "currency",
-                currency: q.currency,
-              }).format(Number(q.amount))}
-            </strong>
-            <p dir="auto">{q.details}</p>
-            <small>
-              {t("Valid through", "صالح حتى")} {shortDate(q.until, ar)}
-            </small>
-            {!q.accepted && !q.expired && (
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => act("accept", { quoteId: q.id })}
-              >
-                {t("Accept this quote", "قبول العرض")}
-              </button>
-            )}
-            <p>
-              {t(
-                "No payment is taken. The desk confirms the booking separately.",
-                "لا يتم تحصيل دفعة. يؤكّد المكتب الحجز بشكل منفصل.",
-              )}
-            </p>
-          </div>
+          <QuotePanel
+            key={q.id}
+            quote={q}
+            route={route}
+            arabic={ar}
+            busy={busy}
+            onAccept={() => void act("accept", { quoteId: q.id })}
+            refresh={refresh}
+            paymentReturn={paymentReturn}
+            confirmed={Boolean(data.confirmation)}
+          />
         )}
         {data.attachmentRequested && (
           <form

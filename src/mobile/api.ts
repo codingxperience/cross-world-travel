@@ -38,6 +38,7 @@ export type Detail = Trip & {
     until: string;
     accepted: boolean;
     expired: boolean;
+    payment?: QuotePayment;
   };
   messages: {
     id: number;
@@ -46,6 +47,13 @@ export type Detail = Trip & {
     created: string;
     media: "photo" | "voice" | null;
   }[];
+};
+export type QuotePayment = {
+  reference: string;
+  status: "ready" | "preparing" | "open" | "pending" | "review" | "paid";
+  paidAt: string | null;
+  test: boolean;
+  available: boolean;
 };
 export class ApiError extends Error {
   constructor(
@@ -112,6 +120,15 @@ function responseMessage(status: number, message?: string) {
     "This voice note could not be read. Record it again.":
       "تعذّر قراءة الرسالة الصوتية. سجّلها مرة أخرى.",
     "Invalid upload. Choose the file again.": "تعذّر تجهيز الملف. اختره مرة أخرى.",
+    "Online payment is unavailable. Contact the travel desk.": "الدفع الإلكتروني غير متاح. تواصل مع مكتب السفر.",
+    "Accept the current quote before paying.": "اقبل العرض الحالي قبل الدفع.",
+    "Online payment is unavailable for this quote.": "الدفع الإلكتروني غير متاح لهذا العرض.",
+    "This quote can no longer be paid online. Contact the travel desk.": "لم يعد الدفع الإلكتروني متاحاً لهذا العرض. تواصل مع مكتب السفر.",
+    "Online payment is unavailable in the quoted currency.": "الدفع الإلكتروني غير متاح بعملة العرض.",
+    "The quote needs review before payment. Contact the travel desk.": "يحتاج العرض إلى المراجعة قبل الدفع. تواصل مع مكتب السفر.",
+    "Payment mode has changed. Contact the travel desk.": "تغيّر وضع الدفع. تواصل مع مكتب السفر.",
+    "Payment unavailable.": "الدفعة غير متاحة.",
+    "Payment status is temporarily unavailable. Check again before paying.": "حالة الدفع غير متاحة مؤقتاً. تحقق مرة أخرى قبل الدفع.",
   };
   if (message && translations[message]) return translations[message];
   if (status === 429) return "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.";

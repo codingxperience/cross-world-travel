@@ -114,6 +114,44 @@ class Quote(models.Model):
         ]
 
 
+class QuotePayment(models.Model):
+    class Status(models.TextChoices):
+        READY = "ready", "Ready for payment"
+        PREPARING = "preparing", "Preparing checkout"
+        OPEN = "open", "Checkout open"
+        PENDING = "pending", "Provider verification pending"
+        PAID = "paid", "Payment received"
+        REVIEW = "review", "Needs review"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    quote = models.OneToOneField(Quote, null=True, on_delete=models.SET_NULL, related_name="payment")
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    test = models.BooleanField(default=False, editable=False)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.READY)
+    checkout_url = models.URLField(max_length=500, blank=True)
+    provider_id = models.PositiveBigIntegerField(null=True, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    started = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="payment_positive"),
+            models.UniqueConstraint(fields=["test", "provider_id"], name="payment_provider_transaction"),
+            models.CheckConstraint(
+                condition=(Q(status="paid", paid_at__isnull=False, provider_id__isnull=False)
+                           | (~Q(status="paid") & Q(paid_at__isnull=True, provider_id__isnull=True))),
+                name="payment_verified_fields",
+            ),
+        ]
+
+    @property
+    def reference(self):
+        return f"cwt-{self.pk.hex}"
+
+
 class Message(models.Model):
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="messages")
     body = models.CharField(max_length=1000)

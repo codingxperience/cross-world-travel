@@ -16,8 +16,8 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
           <h2>{t("Quotes and payments", "العروض والمدفوعات")}</h2>
           <p>
             {t(
-              "A quote shows the total, currency, inclusions and validity entered by the agency. Accepting it records your interest. The app does not charge a card, issue a ticket or sell a subscription. Ask the desk for booking, cancellation and refund terms before paying a supplier.",
-              "يعرض عرض السعر المبلغ والعملة والتفاصيل وفترة الصلاحية. قبول العرض يسجل رغبتك. لا يخصم التطبيق مبالغ من بطاقتك ولا يصدر تذاكر أو اشتراكات. اطلب شروط الحجز والإلغاء والاسترداد قبل الدفع.",
+              "Review the total, currency, inclusions, expiry, cancellation and refund terms before accepting your quote. If online payment is offered, you pay the quoted total on Flutterwave. The travel desk confirms your booking after the supplier confirms availability. Contact the desk about payment, cancellation or a refund.",
+              "راجع المبلغ الإجمالي والعملة والتفاصيل والصلاحية وشروط الإلغاء والاسترداد قبل قبول العرض. عند توفر الدفع الإلكتروني، تدفع المبلغ المحدد عبر Flutterwave. يؤكد مكتب السفر حجزك بعد تأكيد التوفر من المورد. تواصل مع المكتب بخصوص الدفع أو الإلغاء أو الاسترداد.",
             )}
           </p>
         </>
@@ -49,11 +49,18 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
               "يمكن للموظفين المخولين قراءة الطلبات. يعالج مزودو الاستضافة والبريد البيانات لتشغيل الخدمة وإرسال روابط الحساب. يحفظ التطبيق تفضيلات اللغة والتنقل والعملة على جهازك. يستخدم المتصفح ملفات ارتباط أساسية، ويحتفظ تطبيق الهاتف برمز الدخول في الذاكرة. تُحوَّل معرّفات الشبكة والدخول إلى بصمات بمفتاح لتقييد المحاولات. لا يتضمن التطبيق أدوات إعلانات أو تحليلات.",
             )}
           </p>
+          <h2>{t("Online payments", "الدفع الإلكتروني")}</h2>
+          <p>
+            {t(
+              "For online checkout, we send Flutterwave your email, the quote total and currency, and a payment reference. You enter payment details on Flutterwave's checkout page. Cross World stores the amount, currency, payment reference, provider transaction ID and payment status for support and reconciliation.",
+              "عند الدفع الإلكتروني، نرسل إلى Flutterwave بريدك الإلكتروني ومبلغ العرض وعملته ومرجع الدفع. تُدخل معلومات الدفع في صفحة Flutterwave. تحتفظ كروس وورلد بالمبلغ والعملة ومرجع الدفع ومعرّف المعاملة وحالتها لأغراض الدعم والمطابقة المالية.",
+            )}
+          </p>
           <h2>{t("Keeping and deleting data", "الاحتفاظ بالبيانات وحذفها")}</h2>
           <p>
             {t(
-              "Your account and travel file remain until deleted. Account deletion removes them from the active database. Email already delivered and operational backups have separate lifecycles. Account links expire after 30 minutes and sign-in sessions after eight hours.",
-              "يبقى حسابك وملف السفر حتى الحذف. يزيل الحذف البيانات من قاعدة البيانات النشطة. للبريد المرسل والنسخ الاحتياطية دورات احتفاظ منفصلة. تنتهي روابط الحساب بعد ٣٠ دقيقة وجلسات الدخول بعد ثماني ساعات.",
+              "Account deletion removes your account and travel file from the active database. Payment records kept for reconciliation are detached from your account. Previously delivered email and backups have separate retention periods. Account links expire after 30 minutes and sign-in sessions after eight hours.",
+              "يحذف حذف الحساب بيانات حسابك وملف السفر من قاعدة البيانات النشطة. تُفصل سجلات الدفع المحتفظ بها للمطابقة المالية عن حسابك. للبريد المرسل والنسخ الاحتياطية فترات احتفاظ منفصلة. تنتهي روابط الحساب بعد ٣٠ دقيقة وجلسات الدخول بعد ثماني ساعات.",
             )}
           </p>
           <button className="text-button" onClick={remove}>

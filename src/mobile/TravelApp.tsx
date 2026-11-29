@@ -461,6 +461,7 @@ function Traveller() {
           ) : kind === "trip" ? (
             <RequestDetail
               id={arg}
+              paymentReturn={params.get("payment") === "return" ? params.get("transaction") || "" : undefined}
               back={() => move("requests")}
               openConversation={() => move("support?" + new URLSearchParams({ request: arg }))}
             />

@@ -17,6 +17,13 @@ GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
 GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
 GOOGLE_SIGN_IN = bool(GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET)
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
+FLUTTERWAVE_SECRET_KEY = os.environ.get("FLUTTERWAVE_SECRET_KEY", "").strip()
+FLUTTERWAVE_WEBHOOK_SECRET = os.environ.get("FLUTTERWAVE_WEBHOOK_SECRET", "").strip()
+FLUTTERWAVE_ENABLED = os.environ.get("FLUTTERWAVE_ENABLED") == "1"
+FLUTTERWAVE_CURRENCIES = frozenset(
+    code.strip().upper() for code in os.environ.get("FLUTTERWAVE_CURRENCIES", "USD").split(",")
+    if code.strip()
+)
 if VERCEL and len(CRON_SECRET) < 32:
     raise ImproperlyConfigured("Set CRON_SECRET to at least 32 random characters.")
 SUPPORT_INBOX_EMAIL = os.environ.get(

@@ -65,7 +65,7 @@ Staff start at `/staff/`; the Travel workspace provides the in-app traveller con
 
 The static site and API share an origin in a browser. The device has a separate CORS allowlist, rejects cookie-authenticated requests and sends a bearer header. Upload traffic must also be bounded at the ingress. Images are limited to one per request and are re-encoded to JPEG without the original name or metadata. Message photos and voice notes are stored separately from message text with database row-level security enabled and public Supabase roles revoked. Staff downloads require an authenticated permission check; traveller downloads also verify conversation ownership. The database is the source of truth for ownership, quotes, sessions, throttle counters and queued work. Additional web processes can use the same database. No throughput target has been certified.
 
-Public paths for your deployed origin are /privacy, /terms and /delete-account. Before publication, confirm the agency contact, legal operator, actual infrastructure providers, backup retention, supplier terms, rights to imagery and the disclosures in both stores. The current app supports agency-assisted bookings. Supplier search, live seat availability, payment capture, refunds and ticket issuance need corresponding commercial integrations if included in the final scope.
+Public paths for your deployed origin are /privacy, /terms and /delete-account. Before publication, confirm the agency contact, legal operator, actual infrastructure providers, backup retention, supplier terms, rights to imagery and the disclosures in both stores. The app supports agency-assisted bookings and optional hosted quote checkout. The desk handles supplier inventory, confirmations, ticket issuance and refunds.
 
 ## Vercel client review deployment
 
@@ -105,6 +105,13 @@ To enable Google sign-up and sign-in during the beta, create an OAuth client of 
 Google can create a traveller account with the user's verified email and name while `TRAVEL_INVITE_ONLY=1`. Email and password testers can still use their existing accounts. Installed clients must include the Google callback handler. Rebuild them after changing the bundle identifier or public origin.
 
 To open email-based signup, set `TRAVEL_INVITE_ONLY` to `0`. Password resets remain available when email registration is closed. Set the SMTP values above and verify SPF, DKIM and DMARC with the domain's email provider. Send a test message from a traveller account and confirm the CWT mailbox receives the notice and opens the correct staff record. Then request a reset for the test traveller and confirm their own inbox receives the link from CWT. Use the link to set a new password, sign in with it, and check that the same link cannot be reused.
+
+## Flutterwave quote checkout
+
+1. Apply `travel.0010_quote_payment` before setting `FLUTTERWAVE_ENABLED=1`. Use the session-mode database connection for this migration. The app and existing quotes work before activation.
+2. Set `FLUTTERWAVE_SECRET_KEY` and `FLUTTERWAVE_WEBHOOK_SECRET` as Vercel Production Secrets. In Flutterwave, configure `/payments/flutterwave/webhook` on the canonical HTTPS origin with the same webhook secret hash and enable retries. `FLUTTERWAVE_CURRENCIES` defaults to `USD`. Add currencies only after confirming they are enabled for the merchant account.
+3. Staff create a new quote and select Flutterwave on the quote form. Include taxes, inclusions, and the agreed cancellation and refund terms. The traveller accepts the quote and opens hosted checkout from their travel file. Use a separate test request with sandbox keys. Test payments are labeled and cannot confirm a supplier booking.
+4. Check verified results in **Quote payments** in the travel desk console. For an uncertain checkout or a verification mismatch, look up the payment reference in Flutterwave before asking the customer to pay again. If a live payment requires a refund, reconcile it in the Flutterwave dashboard and tell the traveller through the travel file.
 
 ## Search and Egypt approval
 

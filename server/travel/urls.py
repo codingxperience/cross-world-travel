@@ -5,7 +5,7 @@ from django.urls import include, path
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 
-from . import api, cron, google_sign_in, profile, search, trips
+from . import api, cron, google_sign_in, payment_rollout, payments, profile, search, trips
 from .deployment import redirect_legacy_page
 
 
@@ -51,14 +51,20 @@ endpoints = [
 ]
 
 # Device requests reject cookies and authenticate with an explicitly attached bearer token.
-web = [path(route, view) for route, view in endpoints]
+web = [path(route, view) for route, view in endpoints] + [
+    path("trips/<uuid:trip_id>/payment/start", payments.begin),
+    path("trips/<uuid:trip_id>/payment/check", payments.check),
+]
 device = [path(route, csrf_exempt(view)) for route, view in endpoints]
 urlpatterns = [
     path("auth/google/start", google_sign_in.begin),
     path("auth/google/callback", google_sign_in.callback),
     path("auth/google/finish", google_sign_in.finish),
+    path("payments/flutterwave/return/<uuid:trip_id>", payments.return_to_trip, name="flutterwave-return"),
+    path("payments/flutterwave/webhook", payments.webhook),
     path("internal/cron/mail", cron.mail),
     path("internal/cron/prune", cron.prune),
+    path("internal/cron/payment-schema", payment_rollout.apply_schema),
     path("staff/", admin.site.urls),
     path("api/", include(web)),
     path("mobile/", include(device)),

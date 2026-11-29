@@ -20,6 +20,7 @@ from .models import (
     MessageMedia,
     Trip,
 )
+from .payments import quote_payment, summary as payment_summary
 from .search import flight_search
 from .security import allowance
 
@@ -184,6 +185,7 @@ def message_rows(rows):
 def detail(request, data, trip_id):
     trip = owned(request, trip_id)
     quote = trip.quotes.order_by("-created", "-pk").first()
+    payment = None if request.native else quote_payment(quote)
     return {
         **summary(trip),
         "confirmation": Confirmation.objects.filter(trip=trip)
@@ -199,6 +201,7 @@ def detail(request, data, trip_id):
             "until": quote.valid_until.isoformat(),
             "accepted": bool(quote.accepted),
             "expired": quote.valid_until < timezone.localdate(),
+            **({"payment": payment_summary(payment)} if payment else {}),
         }
         if quote
         else None,
