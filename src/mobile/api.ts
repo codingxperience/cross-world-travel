@@ -102,6 +102,8 @@ function responseMessage(status: number, message?: string) {
       "تغيّر عرض السعر. حدّث الملف للاطلاع على العرض الحالي.",
     "Choose a date in the next two years.": "اختر تاريخاً خلال السنتين المقبلتين.",
     "Choose a valid JPEG or PNG.": "اختر صورة JPEG أو PNG صالحة.",
+    "Choose a profile photo.": "اختر صورة لملفك الشخصي.",
+    "Choose one profile photo.": "اختر صورة واحدة لملفك الشخصي.",
     "Choose an image under 2 MB.": "اختر صورة أصغر من ٢ ميغابايت.",
     "Choose a file under 2 MB.": "اختر ملفاً أصغر من ٢ ميغابايت.",
     "Choose a photo or record a voice note.": "اختر صورة أو سجّل رسالة صوتية.",

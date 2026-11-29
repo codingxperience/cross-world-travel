@@ -682,6 +682,40 @@ class TravelTests(TestCase):
             404,
         )
 
+    def test_profile_photo_is_resized_private_and_removable(self):
+        read = "/api/profile/photo"
+        write = f"{read}/update"
+        self.assertEqual(Client().get(read).status_code, 401)
+        self.assertEqual(self.client.get(read).status_code, 204)
+        image = BytesIO()
+        exif = Image.Exif()
+        exif[270] = "Private camera metadata"
+        Image.new("RGB", (960, 720), "navy").save(image, "JPEG", exif=exif)
+        upload = SimpleUploadedFile("camera.jpg", image.getvalue(), "image/jpeg")
+        self.assertEqual(self.client.post(write, {"photo": upload}).status_code, 200)
+
+        saved = self.client.get(read)
+        self.assertIn("no-store", saved["Cache-Control"])
+        self.assertEqual(saved["Content-Type"], "image/jpeg")
+        with Image.open(BytesIO(saved.content)) as normalized:
+            self.assertEqual(normalized.size, (384, 288))
+            self.assertFalse(normalized.getexif())
+
+        other = Client()
+        other.force_login(self.other)
+        self.assertEqual(other.get(read).status_code, 204)
+        self.assertEqual(self.post(f"{read}/remove", {}, client=other).status_code, 200)
+        self.assertEqual(self.client.get(read).content, saved.content)
+        self.assertEqual(self.post(f"{read}/remove", {}).status_code, 200)
+        self.assertEqual(self.client.get(read).status_code, 204)
+
+    def test_profile_photo_rejects_invalid_content_and_anonymous_uploads(self):
+        write = "/api/profile/photo/update"
+        upload = SimpleUploadedFile("photo.png", b"not a photo", "image/png")
+        self.assertEqual(Client().post(write, {"photo": upload}).status_code, 401)
+        upload = SimpleUploadedFile("photo.png", b"not a photo", "image/png")
+        self.assertEqual(self.client.post(write, {"photo": upload}).status_code, 400)
+
     def test_message_photo_upload_is_normalized_and_idempotent(self):
         trip = self.trip()
         image = BytesIO()

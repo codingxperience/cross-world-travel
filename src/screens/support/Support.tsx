@@ -235,6 +235,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const activeRecording = useRef<ActiveRecording | null>(null);
+  const recordingRequest = useRef<AbortController | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const messages = live?.messages ?? chat;
   const typing = !live && agentTyping;
@@ -251,6 +252,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
 
   useEffect(
     () => () => {
+      recordingRequest.current?.abort();
       const active = activeRecording.current;
       if (!active) return;
       active.discard = true;
@@ -286,7 +288,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
   };
 
   const startRecording = async () => {
-    if (!live?.sendMedia || mediaBusy || recording) return;
+    if (!live?.sendMedia || mediaBusy || recordingRequest.current || activeRecording.current) return;
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) {
       setError(
         L({
@@ -296,12 +298,20 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
       );
       return;
     }
+    const request = new AbortController();
+    recordingRequest.current = request;
+    setError("");
+    setMediaBusy(true);
     let stream: MediaStream | undefined;
     try {
       const captureStream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
       });
       stream = captureStream;
+      if (request.signal.aborted) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((type) =>
         MediaRecorder.isTypeSupported(type),
       );
@@ -318,6 +328,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
         if (event.data.size) active.chunks.push(event.data);
       });
       recorder.addEventListener("error", () => {
+        active.discard = true;
         window.clearInterval(active.timer);
         captureStream.getTracks().forEach((track) => track.stop());
         activeRecording.current = null;
@@ -363,6 +374,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
       setRecording(true);
     } catch (failure) {
       stream?.getTracks().forEach((track) => track.stop());
+      if (request.signal.aborted) return;
       const denied =
         failure instanceof DOMException &&
         ["NotAllowedError", "SecurityError"].includes(failure.name);
@@ -377,6 +389,9 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
               ar: "تعذّر تشغيل الميكروفون. تحقق من الإذن وحاول مرة أخرى.",
             }),
       );
+    } finally {
+      recordingRequest.current = null;
+      if (!request.signal.aborted) setMediaBusy(false);
     }
   };
 
@@ -424,8 +439,8 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
       <header className="relative z-10 border-b border-white/[0.06] bg-ink-900/85 px-4 pb-3 pt-[calc(var(--sat)+10px)] backdrop-blur-xl">
         <div className="flex items-center gap-3">
           {live ? (
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-blue">
-              <LogoMark className="h-7 w-auto max-w-full" />
+            <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[15px] bg-brand-blue">
+              <LogoMark className="h-6 w-8" />
             </span>
           ) : (
             <span className="relative">
@@ -642,6 +657,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
               <motion.button
                 key="mic"
                 type="button"
+                disabled={mediaBusy}
                 aria-label={t("chat.voice")}
                 onClick={() =>
                   live?.sendMedia
@@ -670,11 +686,6 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
             )}
           </AnimatePresence>
         </form>
-        {error && (
-          <p className="mt-2 rounded-xl bg-ink-900 px-3 py-2 text-sm text-danger" role="alert">
-            {error}
-          </p>
-        )}
       </div>
       <div
         aria-hidden

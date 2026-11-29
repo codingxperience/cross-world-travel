@@ -5,7 +5,7 @@ from django.urls import include, path
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 
-from . import api, cron, google_sign_in, search, trips
+from . import api, cron, google_sign_in, profile, search, trips
 from .deployment import redirect_legacy_page
 
 
@@ -36,6 +36,9 @@ endpoints = [
     ("email", api.send_link),
     ("password", api.set_password),
     ("delete", api.delete_account),
+    ("profile/photo", profile.photo),
+    ("profile/photo/update", profile.update_photo),
+    ("profile/photo/remove", profile.remove_photo),
     ("trips", trips.list_trips),
     ("trips/create", trips.create_trip),
     ("trips/<uuid:trip_id>", trips.detail),

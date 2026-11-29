@@ -2,16 +2,14 @@ import hashlib
 import json
 import re
 from datetime import date, timedelta
-from io import BytesIO
 from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .api import Invalid, endpoint, fields, text
-from .media import clean_voice, message_media_response
+from .media import clean_image, clean_voice, message_media_response
 from .models import (
     ApprovalCountry,
     Attachment,
@@ -344,24 +342,6 @@ def history(request, data, trip_id):
         raise Invalid("Invalid message cursor.")
     rows = message_rows(trip.messages.filter(id__lt=before).order_by("-id")[:101])
     return {"messages": list(reversed(rows[:100])), "more": len(rows) > 100}
-
-
-def clean_image(source):
-    try:
-        with Image.open(source, formats=["JPEG", "PNG"]) as image:
-            if (
-                image.width * image.height > 12_000_000
-                or getattr(image, "n_frames", 1) != 1
-            ):
-                raise Invalid("Choose a single image of up to 12 megapixels.")
-            image.load()
-            cleaned = ImageOps.exif_transpose(image).convert("RGB")
-            cleaned.thumbnail((2000, 2000))
-            target = BytesIO()
-            cleaned.save(target, "JPEG", quality=82)
-    except (OSError, ValueError, Image.DecompressionBombError, UnidentifiedImageError):
-        raise Invalid("Choose a valid JPEG or PNG.")
-    return target.getvalue()
 
 
 @endpoint("POST", private=True, upload=True)

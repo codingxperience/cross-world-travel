@@ -10,11 +10,11 @@ export async function voiceNoteAsWav(source: Blob): Promise<File> {
   const context = new AudioContext();
   try {
     const audio = await context.decodeAudioData(await source.arrayBuffer());
-    if (audio.duration < MIN_SECONDS || audio.duration > MAX_SECONDS) {
+    if (audio.duration < MIN_SECONDS) {
       throw new Error("Record a voice note between a quarter of a second and 45 seconds.");
     }
 
-    const count = Math.floor(audio.duration * SAMPLE_RATE);
+    const count = Math.floor(Math.min(audio.duration, MAX_SECONDS) * SAMPLE_RATE);
     const bytes = new ArrayBuffer(44 + count * 2);
     const view = new DataView(bytes);
     writeText(view, 0, "RIFF");

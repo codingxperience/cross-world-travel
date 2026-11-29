@@ -4,6 +4,7 @@ import { LogoLockup } from '@/brand/Logo'
 import { CONTACT, USER } from '@/data/demo'
 import { cn } from '@/lib/cn'
 import { translate, type Lang } from '@/lib/i18n'
+import { ProfileAvatar } from '@/mobile/ProfileAvatar'
 import { TAB_BAR_SPACE } from '@/navigation/BottomNav'
 import type { NavStyle } from '@/state/routes'
 import { useAppState, useDispatch, useI18n, useNav, useToast } from '@/state/store'
@@ -59,7 +60,7 @@ export function ProfileScreen({ account }: { account?: AccountActions }) {
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[380px] bg-[radial-gradient(90%_70%_at_50%_0%,rgba(22,69,137,0.75),rgba(8,18,38,0)_75%)]" />
 
       <div className="relative flex flex-col items-center pt-[calc(var(--sat)+28px)] text-center">
-        <div className="relative">
+        {account?.email ? <ProfileAvatar key={account.email} /> : <div className="relative">
           <span className="absolute -inset-1.5 rounded-full bg-[conic-gradient(from_210deg,#f36324,#ffb27a,#164589,#f36324)]" aria-hidden />
           {account ? <span className="relative grid size-[96px] place-items-center rounded-full bg-brand-blue ring-4 ring-ink-900"><UserRound className="size-12 text-white" /></span> : <Avatar id={USER.avatar} alt={USER.name} className="relative size-[96px] ring-4 ring-ink-900" />}
           {!account && <button
@@ -70,7 +71,7 @@ export function ProfileScreen({ account }: { account?: AccountActions }) {
           >
             <Camera className="size-4" />
           </button>}
-        </div>
+        </div>}
         <Heading as="h1" size="lg" className="mt-5">
           {account ? (account.fullName || account.email?.split('@')[0] || L({ en: 'Traveller', ar: 'مسافر' })) : USER.name}
         </Heading>

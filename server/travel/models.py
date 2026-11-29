@@ -34,6 +34,11 @@ class TravellerProfile(models.Model):
     terms_accepted_at = models.DateTimeField()
 
 
+class ProfilePhoto(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE)
+    content = models.BinaryField()
+
+
 class GoogleIdentity(models.Model):
     subject = models.CharField(primary_key=True, max_length=255)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)

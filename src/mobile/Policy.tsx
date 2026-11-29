@@ -36,6 +36,12 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
               "عند تسجيل الدخول عبر Google، نتلقى معرّف حسابك وبريدك الإلكتروني المؤكد واسمك لإنشاء حساب السفر أو التعرف عليه.",
             )}
           </p>
+          <p>
+            {t(
+              "You can add a profile photo. We store a resized copy privately for your account. You can replace or remove it from Profile. Photos and voice notes you send in Support are shared with the travel desk.",
+              "يمكنك إضافة صورة إلى ملفك الشخصي. نحفظ نسخة مصغّرة خاصة بحسابك. يمكنك استبدالها أو إزالتها من ملفك الشخصي. يطّلع مكتب السفر على الصور والرسائل الصوتية التي ترسلها عبر الدعم.",
+            )}
+          </p>
           <h2>{t("Storage and access", "التخزين والوصول")}</h2>
           <p>
             {t(
