@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Check,
   CheckCheck,
@@ -16,6 +16,7 @@ import { LogoMark } from "@/brand/Logo";
 import { CONTACT } from "@/data/demo";
 import type { ChatMessage } from "@/data/types";
 import { cn } from "@/lib/cn";
+import { toIso } from "@/lib/dates";
 import { PHOTOS } from "@/lib/images";
 import { apiBlob } from "@/mobile/api";
 import {
@@ -34,9 +35,16 @@ import { WhatsAppIcon } from "@/ui/Icons";
 import { EASE_OUT, FLIP_RTL } from "@/ui/motion";
 import { Avatar } from "../explore/shared";
 import { applicationInfo, StatusProgress } from "../services/status";
+import { StatusCard } from "./StatusCard";
 
 /** Distance from the bottom edge to the top of each navigation bar, so the composer always clears it. */
 const NAV_CLEARANCE: Record<NavStyle, number> = { orbit: 106, capsule: 80, ticket: 86 };
+const ukHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "numeric", hourCycle: "h23" });
+
+function duringDeskHours() {
+  const hour = Number(ukHour.format(new Date()));
+  return hour >= 9 && hour < 21;
+}
 
 const QUICK_REPLIES: TKey[] = [
   "chat.quick.visa",
@@ -70,27 +78,14 @@ function ApprovalCard() {
   if (!application) return null;
   const info = applicationInfo(application);
   return (
-    <div className="mt-2.5 rounded-2xl border border-white/10 bg-ink-850/80 p-3">
-      <div className="flex items-center gap-2.5">
-        <Flag code={info.flag} className="size-7" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-semibold">{L(info.title)}</p>
-          <p className="text-[11.5px] text-fg-subtle" dir="ltr">
-            {application.ref}
-          </p>
-        </div>
-      </div>
-      <div className="mt-3">
-        <StatusProgress status={application.status} />
-      </div>
-      <button
-        type="button"
-        onClick={() => push({ name: "applicationStatus", id: application.id })}
-        className="mt-3 h-9 w-full rounded-xl bg-white/[0.08] text-[13px] font-semibold text-orange-200 transition-colors hover:bg-white/[0.12]"
-      >
-        {t("chat.card.cta")}
-      </button>
-    </div>
+    <StatusCard
+      icon={<Flag code={info.flag} className="size-7" />}
+      title={L(info.title)}
+      reference={application.ref}
+      progress={<StatusProgress status={application.status} />}
+      action={t("chat.card.cta")}
+      onOpen={() => push({ name: "applicationStatus", id: application.id })}
+    />
   );
 }
 
@@ -152,7 +147,9 @@ function MessageMedia({ kind, route }: { kind: MediaKind; route: string }) {
   );
 }
 
-function Bubble({ message }: { message: ChatMessage }) {
+type ConversationMessage = ChatMessage & { statusCard?: ReactNode };
+
+function Bubble({ message }: { message: ConversationMessage }) {
   const { t, L, clock, date } = useI18n();
   const mine = message.from === "user";
   const body =
@@ -187,6 +184,7 @@ function Bubble({ message }: { message: ChatMessage }) {
         )}
         {message.media && <MessageMedia kind={message.media.kind} route={message.media.route} />}
         {message.card === "approval" && <ApprovalCard />}
+        {message.statusCard}
       </div>
       <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-fg-subtle">
         {clock(new Date(message.at))}
@@ -226,7 +224,9 @@ function Typing() {
 }
 
 type LiveConversation = {
-  messages: ChatMessage[];
+  messages: ConversationMessage[];
+  statusSummary?: ReactNode;
+  statusKey?: string;
   controls?: ReactNode;
   empty?: string;
   action?: { label: string; run: () => void };
@@ -235,7 +235,7 @@ type LiveConversation = {
 };
 
 export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
-  const { t, L } = useI18n();
+  const { t, L, date } = useI18n();
   const { chat, agentTyping, tab, stack, navStyle } = useAppState();
   const dispatch = useDispatch();
   const toast = useToast();
@@ -248,12 +248,15 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
   const mediaBusy = mediaWork !== null;
   const [recording, setRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [deskOpen, setDeskOpen] = useState(duringDeskHours);
   const fileInput = useRef<HTMLInputElement>(null);
   const activeRecording = useRef<ActiveRecording | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const messages = live?.messages ?? chat;
   const typing = !live && agentTyping;
   const tail = messages.at(-1)?.id;
+  const statusKey = live?.statusKey;
+  const isLive = Boolean(live);
   const visible = tab === "support" && stack.length === 0;
   const clearance = NAV_CLEARANCE[navStyle];
 
@@ -332,7 +335,18 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
   useEffect(() => {
     const element = scroller.current;
     if (element) element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
-  }, [tail, typing, visible]);
+  }, [tail, typing, visible, statusKey]);
+
+  useEffect(() => {
+    if (!isLive) return;
+    const update = () => setDeskOpen(duringDeskHours());
+    window.addEventListener("focus", update);
+    const timer = window.setInterval(update, 60_000);
+    return () => {
+      window.removeEventListener("focus", update);
+      window.clearInterval(timer);
+    };
+  }, [isLive]);
 
   const send = async (value: string) => {
     const message = value.trim();
@@ -395,10 +409,14 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
               )}
             </p>
             <p
-              className={cn("text-[12.5px]", agentTyping ? "text-orange-300" : "text-success")}
+              className={cn("text-[12.5px]", live && !deskOpen ? "text-fg-muted" : typing ? "text-orange-300" : "text-success")}
               aria-live="polite"
             >
-              {live ? t("brand.full") : typing ? t("chat.typing") : t("chat.online")}
+              {live
+                ? deskOpen
+                  ? L({ en: "Replies can take a few minutes", ar: "قد يستغرق الرد بضع دقائق" })
+                  : L({ en: "Outside desk hours", ar: "خارج ساعات عمل المكتب" })
+                : typing ? t("chat.typing") : t("chat.online")}
             </p>
           </div>
           <a
@@ -432,6 +450,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
             <Clock3 className="size-3.5" />
             {t("brand.hours")}
           </p>
+          {live && <p className="mt-1 text-[11px] text-fg-muted">{L({ en: "Reply times vary with demand.", ar: "يختلف وقت الرد حسب عدد الطلبات." })}</p>}
         </div>
         {live?.controls}
         {live?.empty && (
@@ -445,9 +464,17 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
           </p>
         )}
         <ul className="space-y-3" aria-live="polite">
-          {messages.map((message) => (
-            <Bubble key={message.id} message={message} />
-          ))}
+          {messages.map((message, index) => {
+            const day = toIso(new Date(message.at));
+            const showDay = live && (!index || day !== toIso(new Date(messages[index - 1].at)));
+            return (
+              <Fragment key={message.id}>
+                {showDay && <li className="py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">{day === toIso(new Date()) ? t("chat.today") : date(day, { day: "numeric", month: "short" })}</li>}
+                <Bubble message={message} />
+              </Fragment>
+            );
+          })}
+          {live?.statusSummary && <li className="flex justify-start">{live.statusSummary}</li>}
           <AnimatePresence>{typing && <Typing />}</AnimatePresence>
         </ul>
       </div>

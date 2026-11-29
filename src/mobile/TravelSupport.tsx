@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { ChatMessage } from "@/data/types";
 import { SupportScreen } from "@/screens/support/Support";
 import { Button, IconButton } from "@/ui/Button";
-import { Flag } from "@/ui/Flag";
 import { api, type Detail, type Trip } from "./api";
 import { useLoad } from "./Requests";
+import { progressFor, RequestStatusCard } from "./RequestStatus";
 import { services, useText } from "./ui";
 
 type SupportProps = {
@@ -123,19 +123,31 @@ function Conversation({
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [historyError, setHistoryError] = useState("");
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    const update = () => {
       if (document.visibilityState === "visible") refresh();
-    }, 15000);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(update, 15000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
   }, [refresh]);
 
   const latest = data?.messages ?? [];
   const merged = new Map([...older, ...latest].map((message) => [message.id, message]));
-  const messages: ChatMessage[] = [...merged.values()].map((message) => ({
+  const messages = [...merged.values()].map((message): ChatMessage & { statusCard?: ReactNode } => ({
     id: String(message.id),
     from: message.staff ? "agent" : "user",
     at: new Date(message.created).getTime(),
     text: message.body,
+    statusCard: data && message.stage ? (
+      <RequestStatusCard
+        trip={data}
+        onOpen={open}
+        update={{ id: message.id, stage: message.stage, at: message.created, note: message.body }}
+      />
+    ) : undefined,
     media: message.media
       ? { kind: message.media, route: `${route}/messages/${message.id}/media` }
       : undefined,
@@ -163,21 +175,18 @@ function Conversation({
     }
   }
 
-  const quote = data?.quote;
-  const status = data?.confirmation
-    ? t("Booking confirmed", "تم تأكيد الحجز")
-    : quote?.accepted
-      ? t("Quote accepted", "تم قبول العرض")
-      : quote?.expired
-        ? t("Quote expired", "انتهت صلاحية العرض")
-        : quote
-          ? t("Quote ready", "عرض السعر جاهز")
-          : t("Request received", "تم استلام الطلب");
+  const stage = data ? progressFor(data).label[0] : "";
+  const lastUpdate = data?.statusHistory?.at(-1);
+  const currentCardInThread = data && lastUpdate
+    && stage === progressFor(data, lastUpdate).label[0]
+    && latest.slice(-5).some((message) => message.id === lastUpdate.id);
 
   return (
     <SupportScreen
       live={{
         messages,
+        statusKey: stage,
+        statusSummary: data && !currentCardInThread ? <RequestStatusCard trip={data} onOpen={open} /> : undefined,
         empty: !data && error ? error : undefined,
         action:
           error && !data ? { label: t("Try again", "إعادة المحاولة"), run: refresh } : undefined,
@@ -199,40 +208,10 @@ function Conversation({
           : undefined,
         controls: (
           <>
-            {controls}
-            {data && (
-              <div className="my-4 rounded-2xl border border-white/10 bg-ink-850/80 p-3">
-                <div className="flex items-center gap-2.5">
-                  {data.service === "approval" && <Flag code="eg" className="size-7" />}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-semibold">
-                      {t(...services[data.service])}
-                    </p>
-                    <p dir="auto" className="truncate text-xs text-fg-muted">
-                      {data.destination}
-                    </p>
-                  </div>
-                  <IconButton
-                    size="sm"
-                    label={t("Refresh messages", "تحديث الرسائل")}
-                    onClick={refresh}
-                  >
-                    <RefreshCw />
-                  </IconButton>
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-orange-200">{status}</span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={open}
-                    iconEnd={<ChevronRight className="size-4 rtl:rotate-180" />}
-                  >
-                    {t("View status", "عرض الحالة")}
-                  </Button>
-                </div>
-              </div>
-            )}
+            <div className="flex items-center gap-2 [&>div]:min-w-0 [&>div]:flex-1">
+              {controls}
+              {data && <IconButton size="sm" label={t("Refresh conversation", "تحديث المحادثة")} onClick={refresh}><RefreshCw /></IconButton>}
+            </div>
             {(more ?? latest.length === 100) && (
               <Button
                 size="sm"

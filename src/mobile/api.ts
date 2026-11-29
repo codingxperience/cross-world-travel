@@ -27,6 +27,8 @@ export type Trip = {
   created: string;
 };
 export type Detail = Trip & {
+  reference: string;
+  statusHistory: { id: number; stage: DeskStage; at: string; note: string }[];
   confirmation: null | { supplier: string; reference: string; itinerary: string; created: string };
   attachmentRequested: boolean;
   attached: boolean;
@@ -37,6 +39,8 @@ export type Detail = Trip & {
     details: string;
     until: string;
     accepted: boolean;
+    acceptedAt: string | null;
+    issuedAt: string;
     expired: boolean;
     payment?: QuotePayment;
   };
@@ -46,8 +50,10 @@ export type Detail = Trip & {
     staff: boolean;
     created: string;
     media: "photo" | "voice" | null;
+    stage?: DeskStage;
   }[];
 };
+export type DeskStage = "reviewing" | "waiting" | "documents" | "review" | "approved" | "declined";
 export type QuotePayment = {
   reference: string;
   status: "ready" | "preparing" | "open" | "pending" | "review" | "paid";

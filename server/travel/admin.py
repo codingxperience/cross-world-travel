@@ -18,33 +18,20 @@ from .models import (
     Quote,
     QuotePayment,
     Trip,
+    TripStatusUpdate,
 )
 from .payments import enabled as payments_enabled, installed as payments_installed, quote_payment, test_mode
+from .request_status import APPLICATION_SERVICES, reference, reference_prefix, stage_choices
 
 admin.site.site_header = "Cross World · Travel desk"
 admin.site.site_title = "Travel desk"
 
 
 class QuoteForm(forms.ModelForm):
-    collect_online = forms.BooleanField(
-        required=False,
-        label="Collect this total through Flutterwave",
-        help_text="Include what is covered and the cancellation and refund terms in the quote details.",
-    )
-
     class Meta:
         model = Quote
-        fields = ["trip", "amount", "currency", "valid_until", "details", "collect_online"]
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        field = self.fields["collect_online"]
-        if not payments_enabled() or self.instance.pk and not self.instance._state.adding:
-            field.disabled = True
-            field.widget = forms.HiddenInput()
-        elif test_mode():
-            field.label = "Enable Flutterwave test checkout"
-            field.help_text = "Use a test request. No money will be collected or booking confirmed."
+        fields = ["trip", "amount", "currency", "valid_until", "details"]
+        help_texts = {"details": "Include what is covered and the cancellation and refund terms."}
 
     def clean(self):
         values = super().clean()
@@ -55,8 +42,6 @@ class QuoteForm(forms.ModelForm):
                 raise forms.ValidationError("This traveller already accepted a quote.")
         if values.get("valid_until") and values["valid_until"] < timezone.localdate():
             raise forms.ValidationError("Choose a current or future expiry date.")
-        if values.get("collect_online") and values.get("currency") not in settings.FLUTTERWAVE_CURRENCIES:
-            self.add_error("currency", "Choose a currency enabled for Flutterwave.")
         return values
 
 
@@ -73,10 +58,26 @@ class QuoteAdmin(ImmutableAdmin):
     form = QuoteForm
     list_display = ["trip", "amount", "currency", "valid_until", "accepted"]
     autocomplete_fields = ["trip"]
+    readonly_fields = ["checkout_information"]
+    fields = [*QuoteForm.Meta.fields, "checkout_information"]
+
+    @admin.display(description="Payment")
+    def checkout_information(self, quote):
+        if quote and not quote._state.adding:
+            payment = quote_payment(quote)
+            if payment:
+                return "Flutterwave test checkout" if payment.test else "Flutterwave checkout"
+            return "Arranged through the travel desk"
+        if payments_enabled():
+            currencies = ", ".join(sorted(settings.FLUTTERWAVE_CURRENCIES))
+            if test_mode():
+                return f"New {currencies} quotes automatically include Flutterwave test checkout. Use a test request. No money is collected."
+            return f"New {currencies} quotes automatically include Flutterwave checkout. Other currencies are arranged through the desk."
+        return "Arranged through the travel desk"
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        if not change and form.cleaned_data.get("collect_online"):
+        if not change and payments_enabled() and obj.currency in settings.FLUTTERWAVE_CURRENCIES:
             QuotePayment.objects.create(quote=obj, amount=obj.amount, currency=obj.currency, test=test_mode())
 
 
@@ -116,13 +117,15 @@ class MessageAdmin(ImmutableAdmin):
     readonly_fields = ["media_preview"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("media").defer("media__content")
+        return super().get_queryset(request).select_related("media", "status_update").defer("media__content")
 
     def get_fields(self, request, obj=None):
         return ["trip", "body", "media_preview"] if obj else ["trip", "body"]
 
     @admin.display(description="Message")
     def preview(self, obj):
+        if hasattr(obj, "status_update"):
+            return obj.status_update.get_stage_display()
         return obj.media.get_kind_display() if hasattr(obj, "media") else obj.body[:90]
 
     @admin.display(description="Attachment")
@@ -156,12 +159,46 @@ class MessageAdmin(ImmutableAdmin):
         super().save_model(request, obj, form, change)
 
 
+class TripStatusForm(forms.ModelForm):
+    update_stage = forms.ChoiceField(required=False, label="Update status")
+    update_note = forms.CharField(
+        required=False, max_length=1000, label="Note to traveller",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Optional. The selected status and this note will appear in the traveller’s Support conversation.",
+    )
+
+    class Meta:
+        model = Trip
+        fields = ["attachment_requested"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["update_stage"].choices = [("", "Keep current status"), *stage_choices(self.instance.service)]
+
+    def clean(self):
+        values = super().clean()
+        stage = values.get("update_stage")
+        if values.get("update_note") and not stage:
+            self.add_error("update_stage", "Choose the status to send with this note.")
+        if stage:
+            Trip.objects.select_for_update().get(pk=self.instance.pk)
+            if self.instance.service not in APPLICATION_SERVICES and Confirmation.objects.filter(trip=self.instance).exists():
+                self.add_error("update_stage", "This booking is confirmed. Send further details through Messages.")
+        return values
+
+
 @admin.register(Trip)
 class TripAdmin(admin.ModelAdmin):
+    form = TripStatusForm
     list_display = ["destination", "service", "owner", "departure", "created"]
     list_filter = ["service", "attachment_requested"]
     search_fields = ["destination", "owner__email", "=id"]
     fields = [
+        "request_reference",
+        "last_desk_update",
+        "update_stage",
+        "update_note",
+        "quote_link",
         "id",
         "owner",
         "service",
@@ -176,7 +213,39 @@ class TripAdmin(admin.ModelAdmin):
         "attachment_requested",
         "attachment_link",
     ]
-    readonly_fields = [f for f in fields if f != "attachment_requested"]
+    readonly_fields = [f for f in fields if f not in {"attachment_requested", "update_stage", "update_note"}]
+
+    @admin.display(description="Request reference")
+    def request_reference(self, trip):
+        return reference(trip)
+
+    @admin.display(description="Last desk update")
+    def last_desk_update(self, trip):
+        latest = TripStatusUpdate.objects.filter(message__trip=trip).order_by("-message_id").first()
+        return latest.get_stage_display() if latest else "Request received"
+
+    @admin.display(description="Quote")
+    def quote_link(self, trip):
+        accepted = trip.quotes.filter(accepted__isnull=False).first()
+        if accepted:
+            return format_html('<a href="{}">View accepted quote</a>', reverse("admin:travel_quote_change", args=[accepted.pk]))
+        return format_html('<a href="{}?trip={}">Create quote</a>', reverse("admin:travel_quote_add"), trip.pk)
+
+    def get_search_results(self, request, queryset, search_term):
+        prefix = reference_prefix(search_term.strip())
+        if prefix:
+            return queryset.filter(id__istartswith=prefix), False
+        return super().get_search_results(request, queryset, search_term)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        stage = form.cleaned_data.get("update_stage")
+        if stage:
+            note = form.cleaned_data["update_note"]
+            latest = TripStatusUpdate.objects.filter(message__trip=obj).order_by("-message_id").first()
+            if note or not latest or latest.stage != stage:
+                message = Message.objects.create(trip=obj, body=note, staff=True)
+                TripStatusUpdate.objects.create(message=message, stage=stage, updated_by=request.user)
 
     def has_add_permission(self, request):
         return False

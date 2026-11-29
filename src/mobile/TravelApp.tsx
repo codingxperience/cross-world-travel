@@ -395,7 +395,7 @@ function Traveller() {
           newRequest={() => plan()}
           openRequests={() => move("requests")}
           selectRequest={(id) => move("support?" + new URLSearchParams({ request: id }))}
-          openRequest={open}
+          openRequest={(id) => move(`trip/${id}?show=status`)}
         />
       );
     if (page === "requests" && email) return <RequestList onOpen={open} onNew={() => plan()} />;
@@ -461,6 +461,7 @@ function Traveller() {
           ) : kind === "trip" ? (
             <RequestDetail
               id={arg}
+              showStatus={params.get("show") === "status"}
               paymentReturn={params.get("payment") === "return" ? params.get("transaction") || "" : undefined}
               back={() => move("requests")}
               openConversation={() => move("support?" + new URLSearchParams({ request: arg }))}

@@ -1,0 +1,134 @@
+import { Check, CircleAlert, TicketsPlane } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { StatusCard } from "@/screens/support/StatusCard";
+import { Flag } from "@/ui/Flag";
+import type { DeskStage, Detail } from "./api";
+import { services, useText } from "./ui";
+
+type Label = [string, string];
+const received: Label = ["Request received", "تم استلام الطلب"];
+const stageLabels: Record<DeskStage, Label> = {
+  reviewing: ["Travel desk reviewing", "مكتب السفر يراجع الطلب"],
+  waiting: ["Waiting for traveller", "بانتظار رد المسافر"],
+  documents: ["Documents verified", "تم التحقق من المستندات"],
+  review: ["Under review", "قيد المراجعة"],
+  approved: ["Approved", "تمت الموافقة"],
+  declined: ["Not approved", "لم تتم الموافقة"],
+};
+
+type Step = { label: Label; at?: string | null };
+type Progress = { label: Label; steps: Step[]; active: number; declined?: boolean; note?: string };
+type StatusUpdate = Detail["statusHistory"][number];
+
+export function progressFor(trip: Detail, asOf?: StatusUpdate): Progress {
+  const history = (trip.statusHistory ?? []).filter((update) => !asOf || update.id < asOf.id);
+  if (asOf) history.push(asOf);
+  const latest = history.at(-1);
+  const stamps = Object.fromEntries(history.map((update) => [update.stage, update.at]));
+  const created = { label: received, at: trip.created };
+  const cutoff = asOf ? Date.parse(asOf.at) : Infinity;
+  const visibleAt = (at: string | null | undefined) => at && Date.parse(at) <= cutoff ? at : null;
+
+  if (trip.service === "approval" || trip.service === "visa") {
+    const declined = latest?.stage === "declined";
+    const decision = latest?.stage === "approved" || declined ? latest.at : undefined;
+    const steps = [
+      created,
+      { label: stageLabels.documents, at: stamps.documents },
+      { label: stageLabels.review, at: stamps.review },
+      { label: declined ? stageLabels.declined : stageLabels.approved, at: decision },
+    ];
+    return { label: latest ? stageLabels[latest.stage] : received, steps, active: latest?.stage === "review" ? 2 : -1, declined, note: latest?.note };
+  }
+
+  const quote = trip.quote;
+  const issued = visibleAt(quote?.issuedAt);
+  const accepted = visibleAt(quote?.acceptedAt);
+  const payment = quote?.payment;
+  const paid = visibleAt(payment?.paidAt);
+  const confirmed = visibleAt(trip.confirmation?.created);
+  const paidLabel: Label = payment?.test ? ["Test payment verified", "تم التحقق من الدفع التجريبي"] : ["Payment received", "تم استلام الدفع"];
+  const steps: Step[] = [
+    created,
+    { label: ["Quote issued", "تم إصدار العرض"], at: issued },
+    payment ? { label: paidLabel, at: paid } : { label: ["Quote accepted", "تم قبول العرض"], at: accepted },
+    { label: ["Booking confirmed", "تم تأكيد الحجز"], at: confirmed },
+  ];
+  const recent = latest && (asOf || Date.parse(latest.at) > Date.parse(paid || accepted || issued || trip.created));
+  const label: Label = confirmed ? steps[3].label
+    : recent ? stageLabels[latest.stage]
+    : paid ? paidLabel
+    : accepted && payment && !quote?.expired ? ["Awaiting payment", "بانتظار الدفع"]
+    : (accepted || issued) && quote?.expired ? ["Quote expired", "انتهت صلاحية العرض"]
+    : accepted ? ["Quote accepted", "تم قبول العرض"]
+    : issued ? ["Quote ready", "عرض السعر جاهز"]
+    : latest ? stageLabels[latest.stage] : received;
+  return { label, steps, active: accepted && payment && !paid && !quote?.expired ? 2 : -1, note: latest?.note };
+}
+
+function Segments({ progress }: { progress: Progress }) {
+  const t = useText();
+  return (
+    <>
+      <div className="flex gap-1.5" aria-hidden>
+        {progress.steps.map((step, index, steps) => (
+          <span key={step.label[0]} className={cn("h-1 flex-1 rounded-full", index === steps.length - 1 && progress.declined
+            ? "bg-danger" : index === progress.active
+              ? "bg-warning" : step.at ? "bg-success" : "bg-white/10")} />
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] leading-snug text-fg-muted">{t(...progress.label)}</p>
+    </>
+  );
+}
+
+export function RequestStatusCard({ trip, onOpen, update }: { trip: Detail; onOpen: () => void; update?: StatusUpdate }) {
+  const t = useText();
+  return (
+    <StatusCard
+      icon={trip.service === "approval" ? <Flag code="eg" className="size-7" /> : <TicketsPlane aria-hidden className="size-5 shrink-0 text-orange-200" />}
+      title={trip.service === "approval" ? t(...services.approval) : trip.destination}
+      reference={trip.reference}
+      progress={<Segments progress={progressFor(trip, update)} />}
+      action={t("View status", "عرض الحالة")}
+      onOpen={onOpen}
+    />
+  );
+}
+
+export function RequestStatusTimeline({ trip }: { trip: Detail }) {
+  const t = useText();
+  const progress = progressFor(trip);
+  const format = new Intl.DateTimeFormat(t("en-GB", "ar"), { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <section className="offer mt-5" aria-labelledby="request-status-heading">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="request-status-heading">{t("Request status", "حالة الطلب")}</h2>
+        <small className="tabular-nums text-fg-muted"><bdi>{trip.reference}</bdi></small>
+      </div>
+      <Segments progress={progress} />
+      <ol className="mt-4 space-y-4">
+        {progress.steps.map((step, index, steps) => {
+          const declined = progress.declined && index === steps.length - 1;
+          return (
+            <li key={step.label[0]} className="flex gap-3">
+              <span className={cn("grid size-7 shrink-0 place-items-center rounded-full", declined ? "bg-danger/15 text-danger" : step.at ? "bg-success/15 text-success" : index === progress.active ? "bg-warning/15 text-warning" : "bg-white/5 text-fg-subtle")}>
+                {declined ? <CircleAlert aria-hidden className="size-4" /> : step.at ? <Check aria-hidden className="size-4" /> : <span aria-hidden className="size-1.5 rounded-full bg-current" />}
+              </span>
+              <div>
+                <p className="text-sm font-medium">{t(...step.label)}</p>
+                {step.at && <time dateTime={step.at} className="text-xs text-fg-muted">{format.format(new Date(step.at))}</time>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {progress.note && (
+        <div className="mt-3 rounded-xl bg-white/5 px-3 py-2">
+          <small>{t("Latest desk note", "آخر ملاحظة من المكتب")}</small>
+          <p className="mt-1 text-sm" dir="auto">{progress.note}</p>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -21,6 +21,7 @@ from .models import (
     Trip,
 )
 from .payments import quote_payment, summary as payment_summary
+from .request_status import Stage, history as status_history, reference as request_reference
 from .search import flight_search
 from .security import allowance
 
@@ -174,10 +175,15 @@ def save_trip(request, data, ticket=None):
     return summary(trip)
 
 
-def message_rows(rows):
-    messages = list(rows.values("id", "body", "staff", "created", "media__kind"))
+def message_rows(rows, *, native=False):
+    messages = list(rows.values("id", "body", "staff", "created", "media__kind", "status_update__stage"))
     for message in messages:
         message["media"] = message.pop("media__kind")
+        stage = message.pop("status_update__stage")
+        if stage:
+            message["stage"] = stage
+            if native and not message["body"]:
+                message["body"] = Stage(stage).label
     return messages
 
 
@@ -188,6 +194,8 @@ def detail(request, data, trip_id):
     payment = None if request.native else quote_payment(quote)
     return {
         **summary(trip),
+        "reference": request_reference(trip),
+        "statusHistory": status_history(trip),
         "confirmation": Confirmation.objects.filter(trip=trip)
         .values("supplier", "reference", "itinerary", "created")
         .first(),
@@ -200,12 +208,14 @@ def detail(request, data, trip_id):
             "details": quote.details,
             "until": quote.valid_until.isoformat(),
             "accepted": bool(quote.accepted),
+            "acceptedAt": quote.accepted,
+            "issuedAt": quote.created,
             "expired": quote.valid_until < timezone.localdate(),
             **({"payment": payment_summary(payment)} if payment else {}),
         }
         if quote
         else None,
-        "messages": list(reversed(message_rows(trip.messages.order_by("-created", "-id")[:100]))),
+        "messages": list(reversed(message_rows(trip.messages.order_by("-created", "-id")[:100], native=request.native))),
     }
 
 
@@ -343,7 +353,7 @@ def history(request, data, trip_id):
         raise Invalid("Invalid message cursor.")
     if not 0 < before < 2**63:
         raise Invalid("Invalid message cursor.")
-    rows = message_rows(trip.messages.filter(id__lt=before).order_by("-id")[:101])
+    rows = message_rows(trip.messages.filter(id__lt=before).order_by("-id")[:101], native=request.native)
     return {"messages": list(reversed(rows[:100])), "more": len(rows) > 100}
 
 

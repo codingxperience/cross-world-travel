@@ -13,6 +13,7 @@ import { useCallback, useContext, useEffect, useState, type FormEvent } from "re
 import { api, type Detail, type Trip, type Service } from "./api";
 import { Locale, services, shortDate, today, useText } from "./ui";
 import { QuotePanel } from "./QuotePanel";
+import { progressFor, RequestStatusTimeline } from "./RequestStatus";
 
 export function useLoad<T>(route: string, retain = false) {
   const [data, setData] = useState<T | null>(null),
@@ -124,8 +125,8 @@ export function RequestForm({
       <h1>{t("Plan a journey", "خطط لرحلتك")}</h1>
       <p>
         {t(
-          "Tell the desk where and when you want to travel. Your quote and replies will appear here.",
-          "أخبر المكتب بوجهتك وموعد سفرك. ستجد عرض السعر والردود هنا.",
+          "Tell the desk where and when you want to travel. Review your quote in My requests, then pay through Flutterwave if checkout is available.",
+          "أخبر المكتب بوجهتك وموعد سفرك. راجع عرض السعر في طلباتي، ثم ادفع عبر Flutterwave إذا كان الدفع متاحاً.",
         )}
       </p>
       <form onSubmit={submit}>
@@ -365,11 +366,13 @@ export function RequestList({
 export function RequestDetail({
   id,
   paymentReturn,
+  showStatus,
   back,
   openConversation,
 }: {
   id: string;
   paymentReturn?: string;
+  showStatus?: boolean;
   back: () => void;
   openConversation: () => void;
 }) {
@@ -434,20 +437,12 @@ export function RequestDetail({
             ))}
           </ol>
         ) : null}
-        <div className="status-strip">
-          <span aria-hidden="true">●</span>
-          {data.confirmation
-            ? t("Booking confirmed by the travel desk", "تم تأكيد الحجز من مكتب السفر")
-            : q
-              ? q.payment?.status === "paid" && !q.payment.test
-                ? t("Awaiting booking confirmation", "بانتظار تأكيد الحجز")
-                : q.accepted
-                  ? t("Quote accepted", "تم قبول العرض")
-                : q.expired
-                  ? t("Quote expired", "انتهت صلاحية العرض")
-                  : t("Your quote is ready", "عرض السعر جاهز")
-              : t("Request received", "تم استلام الطلب")}
-        </div>
+        {showStatus ? <RequestStatusTimeline trip={data} /> : (
+          <div className="status-strip">
+            <span aria-hidden="true">●</span>
+            {t(...progressFor(data).label)}
+          </div>
+        )}
         {data.confirmation && (
           <section className="offer">
             <h2>{t("Booking confirmation", "تأكيد الحجز")}</h2>
@@ -470,6 +465,7 @@ export function RequestDetail({
             confirmed={Boolean(data.confirmation)}
           />
         )}
+        {!showStatus && <RequestStatusTimeline trip={data} />}
         {data.attachmentRequested && (
           <form
             onSubmit={(e) => {

@@ -110,10 +110,12 @@ To open email-based signup, set `TRAVEL_INVITE_ONLY` to `0`. Password resets rem
 
 1. Apply `travel.0010_quote_payment` before setting `FLUTTERWAVE_ENABLED=1`. Use the session-mode database connection for this migration. The app and existing quotes work before activation.
 2. Set `FLUTTERWAVE_SECRET_KEY` and `FLUTTERWAVE_WEBHOOK_SECRET` as Vercel Production Secrets. In Flutterwave, configure `/payments/flutterwave/webhook` on the canonical HTTPS origin with the same webhook secret hash and enable retries. `FLUTTERWAVE_CURRENCIES` defaults to `USD`. Add currencies only after confirming they are enabled for the merchant account.
-3. Staff create a new quote and select Flutterwave on the quote form. Include taxes, inclusions, and the agreed cancellation and refund terms. The traveller accepts the quote and opens hosted checkout from their travel file. Use a separate test request with sandbox keys. Test payments are labeled and cannot confirm a supplier booking.
+3. Create a new quote from the request in the Travel Desk. New quotes in enabled currencies automatically include checkout. Include taxes, inclusions, and the agreed cancellation and refund terms. The traveller accepts the quote and opens hosted checkout from their travel file. Use a separate test request with sandbox keys. Test payments are labeled and cannot confirm a supplier booking.
 4. Check verified results in **Quote payments** in the travel desk console. For an uncertain checkout or a verification mismatch, look up the payment reference in Flutterwave before asking the customer to pay again. If a live payment requires a refund, reconcile it in the Flutterwave dashboard and tell the traveller through the travel file.
 
 ## Search and Egypt approval
+
+To publish a traveller-facing update, open **Travel → Trips**, find the request by destination, customer email, or reference, choose **Update status**, and save. An optional note appears with the progress card in Support. Quote, payment and supplier confirmation milestones come from the corresponding records.
 
 A cold start at the root plays the bundled Cross World launch film and opens the guest home. Direct links open their destination immediately. Guests can search in English or Arabic. The travel desk can maintain dated flight options under **Published flights** in the staff console. Only published flights matching the route, date, cabin, stops and local departure time are returned. If no flights match, the traveller can request a quote with the same itinerary.
 
