@@ -1,3 +1,4 @@
+import re
 from urllib.parse import urlsplit
 
 import requests
@@ -66,9 +67,12 @@ def checkout(payment, email, return_url):
         target = urlsplit(link)
     except ValueError as error:
         raise Unavailable("invalid hosted checkout URL") from error
-    if target.scheme != "https" or target.netloc != "checkout.flutterwave.com" or not target.path.startswith("/v3/hosted/pay/"):
-        kind = "Flutterwave legacy sandbox URL" if target.hostname == "ravesandboxapi.flutterwave.com" else "unexpected checkout URL"
-        raise Unavailable(kind)
+    if target.scheme != "https" or target.netloc != "checkout.flutterwave.com" or not (
+        target.path == "/v3/hosted/pay" or target.path.startswith("/v3/hosted/pay/")
+    ):
+        host = target.hostname or ""
+        host = host if re.fullmatch(r"[a-z0-9.-]{1,100}", host) else "invalid host"
+        raise Unavailable(f"unexpected checkout URL host={host}, https={target.scheme == 'https'}")
     return link
 
 
