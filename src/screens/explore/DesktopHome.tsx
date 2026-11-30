@@ -1,270 +1,265 @@
-import { useState } from "react";
-import {
-  ArrowRight,
-  BedDouble,
-  ChevronRight,
-  Globe2,
-  Headset,
-  Plane,
-  Search,
-  ShieldCheck,
-  TicketsPlane,
-  UserRound,
-} from "lucide-react";
-import { LogoMark } from "@/brand/Logo";
+import { ArrowRight, CalendarDays, Headset, Search, ShieldCheck } from "lucide-react";
 import { getDestination } from "@/data/destinations";
+import type { Localized } from "@/lib/i18n";
 import { PHOTOS } from "@/lib/images";
 import { SERVICES } from "@/navigation/items";
-import { SERVICE_ROUTES } from "@/state/routes";
-import { useI18n, useNav } from "@/state/store";
-import { Img } from "@/ui/Img";
+import type { ServiceId } from "@/state/routes";
+import { useI18n } from "@/state/store";
 import { Screen } from "@/ui/Screen";
 import { FlightSearchForm, type FlightSelection } from "../flights/FlightSearch";
 import { HotelSearchForm, type HotelSearch } from "../services/Hotels";
+import { Places, WebHero } from "./DesktopCatalog";
+import { DesktopFooter, WebLink, type OpenPage } from "./DesktopNavigation";
+import {
+  flightIntro,
+  flightPlaces,
+  hotelIntro,
+  stayPlaces,
+  TravelFeature,
+} from "./DesktopServices";
 
-const featured = ["cairo", "istanbul", "dubai", "zanzibar"].map(getDestination);
+type ServiceCard = {
+  title: Localized;
+  description: Localized;
+  image: string;
+  action: Localized;
+  details: Localized;
+};
 
-export function DesktopMasthead({
-  page,
-  email,
-  toggleLang,
-  open,
-}: {
-  page: string;
-  email: string | null;
-  toggleLang: () => void;
-  open: (page: string) => void;
-}) {
-  const { lang, t, L } = useI18n();
-  const navItems = [
-    { page: "home", label: t("nav.explore") },
-    { page: "flights", label: t("service.flights") },
-    { page: "hotels", label: t("service.hotels") },
-    { page: "holidays", label: t("service.holidays") },
-  ];
-  return (
-    <header className="travel-masthead">
-      <div className="travel-masthead-inner">
-        <button
-          type="button"
-          className="travel-masthead-brand"
-          onClick={() => open("home")}
-          aria-label={L({ en: "Cross World Travel home", ar: "الصفحة الرئيسية لكروس وورلد للسفر" })}
-        >
-          <LogoMark className="w-10 shrink-0" />
-          <span>
-            {L({ en: "Cross World", ar: "كروس وورلد" })}
-            <small>{L({ en: "Travel & Tourism", ar: "للسفر والسياحة" })}</small>
-          </span>
-        </button>
-        <nav className="travel-masthead-links" aria-label={t("nav.explore")}>
-          {navItems.map((item) => (
-            <button
-              type="button"
-              key={item.page}
-              onClick={() => open(item.page)}
-              aria-current={page === item.page ? "page" : undefined}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-        <div className="travel-masthead-actions">
-          <button
-            type="button"
-            className="travel-masthead-action"
-            onClick={() => open("support")}
-            aria-label={t("nav.support")}
-          >
-            <Headset size={18} aria-hidden />
-            <span>{t("nav.support")}</span>
-          </button>
-          <button
-            type="button"
-            className="travel-masthead-action"
-            onClick={() => open("requests")}
-            aria-label={t("nav.trips")}
-          >
-            <TicketsPlane size={18} aria-hidden />
-            <span>{t("nav.trips")}</span>
-          </button>
-          <button type="button" className="travel-masthead-action" onClick={toggleLang}>
-            <Globe2 size={17} aria-hidden />
-            {lang === "ar" ? "English" : "العربية"}
-          </button>
-          <button
-            type="button"
-            className="travel-masthead-account"
-            onClick={() => open(email ? "profile" : "account")}
-          >
-            <UserRound size={17} aria-hidden />
-            {email ? t("nav.profile") : L({ en: "Sign in", ar: "تسجيل الدخول" })}
-          </button>
-        </div>
-      </div>
-    </header>
-  );
-}
+const services: Record<Exclude<ServiceId, "flights" | "hotels">, ServiceCard> = {
+  holidays: {
+    title: { en: "Make time for a getaway", ar: "خصص وقتاً لعطلة" },
+    description: {
+      en: "Explore city breaks, beach stays and itineraries you can discuss with the travel desk.",
+      ar: "استكشف عطلات المدن والشواطئ وبرامج الرحلات التي يمكنك مناقشتها مع مكتب السفر.",
+    },
+    image: PHOTOS.redSeaBeach,
+    details: {
+      en: "Choose a package to ask the desk about dates and availability.",
+      ar: "اختر باقة للاستفسار من المكتب عن التواريخ والتوافر.",
+    },
+    action: { en: "Browse holiday packages", ar: "تصفح باقات العطلات" },
+  },
+  umrah: {
+    title: { en: "Plan your pilgrimage", ar: "خطط لرحلتك المقدسة" },
+    description: {
+      en: "Review Umrah packages or speak to the desk about your Hajj plans.",
+      ar: "راجع باقات العمرة أو تحدث إلى المكتب بشأن خطط الحج.",
+    },
+    image: PHOTOS.kaabaCourtyard,
+    details: {
+      en: "Ask about an Umrah package or open a separate Hajj enquiry.",
+      ar: "استفسر عن باقة عمرة أو أرسل استفساراً منفصلاً عن الحج.",
+    },
+    action: { en: "Explore Umrah and Hajj", ar: "استكشف العمرة والحج" },
+  },
+  visa: {
+    title: { en: "Get help with your visa", ar: "احصل على مساعدة بشأن التأشيرة" },
+    description: {
+      en: "Choose a destination and ask the travel desk which documents you need.",
+      ar: "اختر الوجهة واسأل مكتب السفر عن المستندات المطلوبة.",
+    },
+    image: PHOTOS.passportStamps,
+    details: {
+      en: "Have your passport nationality and planned travel dates on hand.",
+      ar: "جهّز بيانات جنسية جواز السفر وتواريخ السفر المخطط لها.",
+    },
+    action: { en: "Browse visa destinations", ar: "تصفح وجهات التأشيرات" },
+  },
+  egypt: {
+    title: { en: "Apply for Egypt security approval", ar: "قدّم طلب الموافقة الأمنية لمصر" },
+    description: {
+      en: "Check your passport eligibility, apply online and track progress in Trips.",
+      ar: "تحقق من أهلية جواز سفرك وقدّم طلبك إلكترونياً وتابع التقدم في قسم الرحلات.",
+    },
+    image: PHOTOS.sphinxPyramid,
+    details: {
+      en: "Have your passport, passport photo and flight ticket ready.",
+      ar: "جهّز جواز السفر والصورة الشخصية وتذكرة الطيران.",
+    },
+    action: { en: "Check passport eligibility", ar: "تحقق من أهلية جواز السفر" },
+  },
+};
+
+const explorePlaces = ["cairo", "zanzibar", "istanbul", "dubai"].map((id) => {
+  const destination = getDestination(id);
+  return {
+    page: "destination/" + id,
+    title: destination.name,
+    region: destination.region,
+    image: destination.image,
+  };
+});
+
+const homeFacts = [
+  {
+    icon: Search,
+    title: { en: "Explore as a guest", ar: "استكشف كزائر" },
+    description: {
+      en: "Browse flights, stays and travel services before you sign in.",
+      ar: "تصفح رحلات الطيران والإقامات وخدمات السفر قبل تسجيل الدخول.",
+    },
+  },
+  {
+    icon: CalendarDays,
+    title: { en: "Manage your requests", ar: "تابع طلباتك" },
+    description: {
+      en: "See updates, quotes and messages from the desk in Trips.",
+      ar: "اعرض التحديثات والعروض ورسائل المكتب في قسم الرحلات.",
+    },
+  },
+  {
+    icon: ShieldCheck,
+    title: { en: "Upload your travel documents", ar: "ارفع مستندات سفرك" },
+    description: {
+      en: "Upload the requested paperwork from your application or travel request.",
+      ar: "ارفع المستندات المطلوبة من داخل طلب السفر أو الطلب الإلكتروني.",
+    },
+  },
+];
 
 export function DesktopHome({
+  active,
+  selectService,
+  open,
+  flightDraft,
+  hotelDraft,
   searchFlights,
   searchHotels,
-  openPolicy,
 }: {
+  active: ServiceId;
+  selectService: (service: ServiceId) => void;
+  open: OpenPage;
+  flightDraft?: FlightSelection;
+  hotelDraft?: HotelSearch;
   searchFlights: (selection: FlightSelection) => void;
   searchHotels: (search: HotelSearch) => void;
-  openPolicy: (page: "privacy" | "terms") => void;
 }) {
   const { t, L } = useI18n();
-  const { push } = useNav();
-  const [search, setSearch] = useState<"flights" | "hotels">("flights");
-  return (
-    <Screen className="travel-desktop-home" label={t("nav.explore")} bottomInset={30}>
-      <div className="travel-web-hero">
-        <Img id={PHOTOS.feluccaSunset} alt="" width={1440} height={580} priority />
-        <div className="travel-web-hero-copy">
-          <h1>{L({ en: "Where are you headed?", ar: "إلى أين تود السفر؟" })}</h1>
-          <p>
-            {L({
-              en: "Find flights, explore stays and plan your next trip with Cross World Travel.",
-              ar: "ابحث عن رحلات الطيران والإقامة وخطط لرحلتك القادمة مع كروس وورلد للسفر.",
-            })}
-          </p>
-        </div>
-      </div>
+  const service = active === "flights" || active === "hotels" ? null : services[active];
+  const hero =
+    active === "flights"
+      ? {
+          ...flightIntro,
+          image: PHOTOS.istanbulAerial,
+          title: { en: "Where will you fly next?", ar: "إلى أين ستسافر بعد ذلك؟" },
+        }
+      : active === "hotels"
+        ? {
+            ...hotelIntro,
+            image: PHOTOS.hotelBright,
+            title: { en: "Make yourself at home", ar: "إقامة تشعرك وكأنك في بيتك" },
+          }
+        : service!;
 
-      <section
-        className="travel-web-search-panel"
-        aria-label={L({ en: "Plan your trip", ar: "خطط لرحلتك" })}
-      >
-        <div className="travel-web-service-bar" role="group" aria-label={t("home.services")}>
-          {SERVICES.map((service) => {
-            const Icon = service.icon;
-            const isSearch = service.id === "flights" || service.id === "hotels";
-            return (
+  return (
+    <Screen
+      className="travel-desktop-home travel-web-catalog"
+      surfaceClassName="travel-public-surface"
+      label={t("nav.explore")}
+    >
+      <div className="travel-catalog-content travel-home-start">
+        <WebHero image={hero.image} title={hero.title} description={hero.description} home />
+        <section
+          className="travel-web-search-panel travel-web-home-panel"
+          aria-label={L({ en: "Plan your trip", ar: "خطط لرحلتك" })}
+        >
+          <div className="travel-web-service-bar" role="group" aria-label={t("home.services")}>
+            {SERVICES.map(({ id, label, icon: Icon }) => (
               <button
                 type="button"
-                key={service.id}
-                aria-pressed={isSearch ? search === service.id : undefined}
-                onClick={() => {
-                  if (service.id === "flights" || service.id === "hotels") setSearch(service.id);
-                  else push(SERVICE_ROUTES[service.id]);
-                }}
+                key={id}
+                onClick={() => selectService(id)}
+                aria-pressed={active === id}
+                aria-controls="home-active-service"
               >
-                <Icon className="size-5" />
-                <span>{t(service.label)}</span>
+                <span className="travel-service-icon">
+                  <Icon className="size-[21px]" />
+                </span>
+                <span>{t(label)}</span>
               </button>
-            );
-          })}
-        </div>
-        <div className="travel-web-search-body" hidden={search !== "flights"}>
-          <FlightSearchForm onSearch={searchFlights} />
-        </div>
-        <div className="travel-web-search-body" hidden={search !== "hotels"}>
-          <HotelSearchForm onSearch={searchHotels} />
-        </div>
-      </section>
+            ))}
+          </div>
+          <div id="home-active-service" className="travel-web-search-body">
+            <div hidden={active !== "flights"}>
+              <FlightSearchForm initial={flightDraft} onSearch={searchFlights} />
+            </div>
+            <div hidden={active !== "hotels"}>
+              <HotelSearchForm initial={hotelDraft} onSearch={searchHotels} />
+            </div>
+            {service && (
+              <div className="travel-home-action">
+                <p>{L(service.details)}</p>
+                <WebLink page={active} open={open} className="travel-primary-link">
+                  {L(service.action)}{" "}
+                  <ArrowRight size={18} className="rtl:rotate-180" aria-hidden />
+                </WebLink>
+              </div>
+            )}
+          </div>
+        </section>
 
-      <section className="travel-web-section" aria-labelledby="desktop-destinations">
-        <div className="travel-web-section-head">
-          <h2 id="desktop-destinations">
-            {L({ en: "Explore destinations", ar: "استكشف الوجهات" })}
-          </h2>
-          <button type="button" onClick={() => push({ name: "search" })}>
-            <Search size={16} aria-hidden />
-            {L({ en: "Find a place", ar: "ابحث عن مكان" })}
-          </button>
-        </div>
-        <div className="travel-web-destination-grid">
-          {featured.map((destination) => (
-            <button
-              type="button"
-              className="travel-web-destination"
-              key={destination.id}
-              onClick={() => push({ name: "destination", id: destination.id })}
-            >
-              <Img id={destination.image} alt="" width={500} height={350} />
-              <span className="travel-web-destination-copy">
-                <small>{L(destination.region)}</small>
-                <strong>{L(destination.name)}</strong>
-              </span>
-              <ArrowRight size={19} className="travel-web-card-arrow rtl:rotate-180" aria-hidden />
-            </button>
-          ))}
-        </div>
-      </section>
+        {active === "flights" && (
+          <Places
+            title={{ en: "Explore flight destinations", ar: "استكشف وجهات الطيران" }}
+            places={flightPlaces}
+            open={open}
+          />
+        )}
+        {active === "hotels" && (
+          <Places
+            title={{ en: "Where to stay", ar: "أماكن الإقامة" }}
+            places={stayPlaces}
+            open={open}
+          />
+        )}
+        {service && (
+          <Places
+            title={{ en: "Explore destinations", ar: "استكشف الوجهات" }}
+            places={explorePlaces}
+            open={open}
+          >
+            <WebLink page="search" open={open} className="travel-text-link">
+              <Search size={17} aria-hidden />
+              {L({ en: "Find a destination", ar: "ابحث عن وجهة" })}
+            </WebLink>
+          </Places>
+        )}
 
-      <section className="travel-web-section" aria-labelledby="desktop-travel-services">
-        <div className="travel-web-section-head">
-          <h2 id="desktop-travel-services">
-            {L({ en: "Plan beyond the flight", ar: "خطط لبقية رحلتك" })}
-          </h2>
-        </div>
-        <div className="travel-web-feature-grid">
-          {(
-            [
-              {
-                route: "egypt",
-                icon: ShieldCheck,
-                label: "service.egypt",
-                description: "service.egypt.desc",
-                image: PHOTOS.pyramidsSky,
-              },
-              {
-                route: "umrah",
-                icon: Plane,
-                label: "service.umrah",
-                description: "service.umrah.desc",
-                image: PHOTOS.kaabaCourtyard,
-              },
-              {
-                route: "hotels",
-                icon: BedDouble,
-                label: "service.hotels",
-                description: "service.hotels.desc",
-                image: PHOTOS.hotelBright,
-              },
-            ] as const
-          ).map(({ route, icon: Icon, label, description, image }) => (
-            <button
-              type="button"
-              className="travel-web-feature"
-              key={route}
-              onClick={() => push({ name: route })}
-            >
-              <Img id={image} alt="" width={520} height={300} />
-              <span className="travel-web-feature-copy">
-                <span className="travel-web-feature-icon">
-                  <Icon size={19} aria-hidden />
+        <section className="travel-web-section">
+          <h2>{L({ en: "Plan the rest of your journey", ar: "خطط لبقية رحلتك" })}</h2>
+          <div className="travel-editorial-grid">
+            {(["egypt", "umrah", "holidays", "visa"] as const)
+              .filter((id) => id !== active)
+              .slice(0, 2)
+              .map((id) => (
+                <TravelFeature key={id} page={id} open={open} {...services[id]} />
+              ))}
+          </div>
+        </section>
+
+        <section className="travel-web-section travel-home-facts">
+          <div className="travel-web-section-head">
+            <h2>{L({ en: "From planning to departure", ar: "من التخطيط إلى المغادرة" })}</h2>
+            <WebLink page="support" open={open} className="travel-text-link">
+              <Headset size={17} aria-hidden />
+              {t("nav.support")}
+            </WebLink>
+          </div>
+          <div className="travel-service-facts">
+            {homeFacts.map(({ icon: Icon, title, description }) => (
+              <article key={title.en}>
+                <span className="travel-fact-icon">
+                  <Icon size={22} aria-hidden />
                 </span>
-                <span>
-                  <strong>{t(label)}</strong>
-                  <small>{t(description)}</small>
-                </span>
-                <ChevronRight size={17} className="shrink-0 rtl:rotate-180" aria-hidden />
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <footer className="travel-web-footer">
-        <div>
-          <LogoMark className="w-11" />
-          <span>{t("brand.company")}</span>
-        </div>
-        <div>
-          <button type="button" onClick={() => push(SERVICE_ROUTES.visa)}>
-            {t("service.visa")}
-          </button>
-          <button type="button" onClick={() => openPolicy("privacy")}>
-            {L({ en: "Privacy policy", ar: "سياسة الخصوصية" })}
-          </button>
-          <button type="button" onClick={() => openPolicy("terms")}>
-            {L({ en: "Terms of service", ar: "شروط الخدمة" })}
-          </button>
-        </div>
-      </footer>
+                <h3>{L(title)}</h3>
+                <p>{L(description)}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      </div>
+      <DesktopFooter open={open} />
     </Screen>
   );
 }

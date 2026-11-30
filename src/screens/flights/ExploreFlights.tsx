@@ -18,10 +18,12 @@ export function ExploreFlights({
   query,
   edit,
   choose,
+  surfaceClassName,
 }: {
   query: ExploreQuery;
   edit: () => void;
   choose: (journey: Journey) => void;
+  surfaceClassName?: string;
 }) {
   const { L, lang, date, range, t } = useI18n();
   const [codes, setCodes] = useState<string[]>();
@@ -63,6 +65,7 @@ export function ExploreFlights({
       label={title}
       header={<ScreenHeader title={t("flights.title")} onBack={edit} />}
       className="flight-explore px-5 pt-4"
+      surfaceClassName={surfaceClassName}
       bottomInset={36}
     >
       <div className="flight-explore-heading">

@@ -33,20 +33,21 @@ type ScreenProps = {
   header?: ReactNode
   footer?: ReactNode
   className?: string
+  surfaceClassName?: string
   /** Extra space reserved at the bottom (for example, under a floating tab bar). */
   bottomInset?: number
   label?: string
 }
 
 /** A full-height scrolling screen with an optional sticky header and floating footer. */
-export function Screen({ children, header, footer, className, bottomInset = 0, label }: ScreenProps) {
+export function Screen({ children, header, footer, className, surfaceClassName, bottomInset = 0, label }: ScreenProps) {
   const container = useRef<HTMLDivElement>(null)
   const { scrollY } = useScroll({ container })
   const [footerRef, footerHeight] = useElementHeight<HTMLDivElement>()
 
   return (
     <ScrollContext.Provider value={{ scrollY, container }}>
-      <section aria-label={label} className="absolute inset-0 overflow-hidden bg-ink-900">
+      <section aria-label={label} className={cn('absolute inset-0 overflow-hidden bg-ink-900', surfaceClassName)}>
         <div ref={container} className="no-scrollbar absolute inset-0 overflow-y-auto overscroll-contain">
           {header}
           <div className={className} style={{ paddingBottom: footerHeight + bottomInset }}>

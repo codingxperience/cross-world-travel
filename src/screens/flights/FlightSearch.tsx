@@ -371,19 +371,23 @@ export function FlightSearchScreen({
   to,
   initial,
   onEnquire,
+  web = false,
 }: {
   to?: string;
   initial?: FlightSelection;
   onEnquire?: (journey: Journey) => void;
+  web?: boolean;
 }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(initial);
   const [selection, setSelection] = useState(initial);
   const edit = () => setSelection(undefined);
+  const surface = web ? 'travel-results-surface' : undefined;
   if (selection?.kind === "journey") {
     return (
       <JourneyResults
         initial={selection.query}
+        surfaceClassName={surface}
         edit={edit}
         onBack={draft?.kind === "explore" ? () => setSelection(draft) : undefined}
         onEnquire={onEnquire}
@@ -394,6 +398,7 @@ export function FlightSearchScreen({
     return (
       <ExploreFlights
         query={selection.query}
+        surfaceClassName={surface}
         edit={edit}
         choose={(query) => setSelection({ kind: "journey", query })}
       />
@@ -404,6 +409,7 @@ export function FlightSearchScreen({
       label={t("flights.title")}
       header={<ScreenHeader title={t("flights.title")} />}
       className="flight-search-screen px-5 pt-4"
+      surfaceClassName={surface}
       bottomInset={32}
     >
       <Heading as="h1" size="xl" className="mb-6">

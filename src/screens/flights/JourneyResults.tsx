@@ -33,10 +33,12 @@ export function JourneyResults({
   edit,
   onBack,
   onEnquire,
+  surfaceClassName,
 }: {
   initial: Journey;
   edit: () => void;
   onBack?: () => void;
+  surfaceClassName?: string;
   onEnquire?: (j: Journey) => void;
 }) {
   const { L, t, duration, date, money } = useI18n(),
@@ -113,6 +115,7 @@ export function JourneyResults({
       label={t("flights.title")}
       header={<ScreenHeader title={t("flights.title")} onBack={onBack ?? edit} />}
       className="flight-results px-5 pt-4"
+      surfaceClassName={surfaceClassName}
       bottomInset={35}
     >
       <h1 className="heading text-3xl">{copy("Flight options", "خيارات الرحلات")}</h1>

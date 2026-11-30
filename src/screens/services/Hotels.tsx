@@ -85,7 +85,7 @@ export type HotelSearch = {
   rooms: number
 }
 
-function defaultSearch(cityId = 'cairo'): HotelSearch {
+export function makeHotelSearch(cityId = 'cairo'): HotelSearch {
   return { cityId, start: fromToday(21), end: fromToday(26), adults: 2, rooms: 1 }
 }
 
@@ -94,7 +94,7 @@ export function HotelSearchForm({ initial, onSearch }: {
   onSearch: (query: HotelSearch) => void
 }) {
   const { t, tp, L, date } = useI18n()
-  const [draft, setDraft] = useState(initial ?? defaultSearch)
+  const [draft, setDraft] = useState(initial ?? makeHotelSearch)
   const [sheet, setSheet] = useState<'city' | 'dates' | 'guests' | null>(null)
   const { cityId, start, end, rooms, adults } = draft
   const city = HOTEL_CITIES.find((item) => item.id === cityId)!
@@ -154,15 +154,15 @@ export function HotelSearchForm({ initial, onSearch }: {
   )
 }
 
-export function HotelsScreen({ cityId, initial }: { cityId?: string; initial?: HotelSearch }) {
+export function HotelsScreen({ cityId, initial, web = false }: { cityId?: string; initial?: HotelSearch; web?: boolean }) {
   const { t, tp, L } = useI18n()
   const { push } = useNav()
-  const [shown, setShown] = useState(() => initial ?? defaultSearch(cityId))
+  const [shown, setShown] = useState(() => initial ?? makeHotelSearch(cityId))
   const city = HOTEL_CITIES.find((item) => item.id === shown.cityId)!
   const nights = daysBetween(shown.start, shown.end)
 
   return (
-    <Screen label={t('hotels.title')} header={<ScreenHeader title={t('hotels.title')} />} className="hotel-results px-5 pt-2" bottomInset={38}>
+    <Screen label={t('hotels.title')} header={<ScreenHeader title={t('hotels.title')} />} className="hotel-results px-5 pt-2" surfaceClassName={web ? 'travel-results-surface' : undefined} bottomInset={38}>
       <Card className="p-3">
         <HotelSearchForm initial={shown} onSearch={setShown} />
       </Card>
