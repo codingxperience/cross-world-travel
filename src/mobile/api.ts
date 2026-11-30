@@ -120,6 +120,23 @@ function responseMessage(status: number, message?: string) {
     "The quote has changed. Refresh to see the current one.":
       "تغيّر عرض السعر. حدّث الملف للاطلاع على العرض الحالي.",
     "Choose a date in the next two years.": "اختر تاريخاً خلال السنتين المقبلتين.",
+    "Choose a valid travel date.": "اختر تاريخ سفر صالحًا.",
+    "Enter a valid date of birth.": "أدخل تاريخ ميلاد صالحًا.",
+    "Online applications are for adults aged 18 and over. Contact the travel desk for a child’s application.":
+      "الطلبات عبر الإنترنت للبالغين من عمر ١٨ عامًا فأكثر. تواصل مع مكتب السفر لتقديم طلب لطفل.",
+    "Enter your full name as shown on the passport, using letters.": "أدخل اسمك الكامل كما يظهر في جواز السفر باستخدام الحروف.",
+    "Enter the Sudanese passport number, including its leading letter and eight digits.":
+      "أدخل رقم جواز السفر السوداني، بما في ذلك الحرف الأول والأرقام الثمانية.",
+    "Enter the passport number as printed, using 6 to 12 letters or digits and at least one digit.":
+      "أدخل رقم جواز السفر كما هو مطبوع، من ٦ إلى ١٢ حرفًا أو رقمًا، بما في ذلك رقم واحد على الأقل.",
+    "Choose a purpose of travel.": "اختر الغرض من السفر.",
+    "This passport country is unavailable for Egypt security approval.": "الموافقة الأمنية لمصر غير متاحة حاليًا لدولة جواز السفر هذه.",
+    "Attach your passport scan, personal photo and flight ticket.": "أرفق صورة جواز السفر وصورة شخصية وتذكرة الطيران.",
+    "Upload a separate image for each document.": "أرفق صورة مختلفة لكل مستند.",
+    "Each document image must be at least 160 pixels wide and tall.": "يجب ألا يقل عرض وارتفاع صورة كل مستند عن ١٦٠ بكسل.",
+    "Choose a clear photo or scan of the document. The image appears blank.": "اختر صورة واضحة للمستند. تبدو الصورة فارغة.",
+    "Open Cross World Travel in your browser to complete the applicant details and documents.":
+      "افتح موقع كروس وورلد ترافل في المتصفح لإكمال بيانات مقدم الطلب والمستندات.",
     "Choose a valid JPEG or PNG.": "اختر صورة JPEG أو PNG صالحة.",
     "Choose a profile photo.": "اختر صورة لملفك الشخصي.",
     "Choose one profile photo.": "اختر صورة واحدة لملفك الشخصي.",

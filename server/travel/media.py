@@ -21,14 +21,18 @@ VOICE_MAX_BYTES = VOICE_RATE * 45 * 2
 WAV_HEADER = struct.Struct("<4sI4s4sIHHIIHH4sI")
 
 
-def clean_image(source, *, max_edge=2000):
+def clean_image(source, *, max_edge=2000, min_edge=1, require_detail=False):
     try:
         with Image.open(source, formats=["JPEG", "PNG"]) as image:
             if image.width * image.height > 12_000_000 or getattr(image, "n_frames", 1) != 1:
                 raise Invalid("Choose a single image of up to 12 megapixels.")
+            if min(image.size) < min_edge:
+                raise Invalid(f"Each document image must be at least {min_edge} pixels wide and tall.")
             image.load()
             cleaned = ImageOps.exif_transpose(image).convert("RGB")
             cleaned.thumbnail((max_edge, max_edge))
+            if require_detail and all(high - low < 4 for low, high in cleaned.getextrema()):
+                raise Invalid("Choose a clear photo or scan of the document. The image appears blank.")
             target = BytesIO()
             cleaned.save(target, "JPEG", quality=82)
     except (OSError, ValueError, Image.DecompressionBombError):

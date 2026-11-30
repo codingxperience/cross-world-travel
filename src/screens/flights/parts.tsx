@@ -240,6 +240,8 @@ export function DatesSheet({
   mode,
   start,
   end,
+  min,
+  max,
   onApply,
 }: {
   open: boolean
@@ -247,6 +249,8 @@ export function DatesSheet({
   mode: 'single' | 'range'
   start: string
   end?: string
+  min?: string
+  max?: string
   onApply: (start: string, end?: string) => void
 }) {
   const { t, date } = useI18n()
@@ -255,7 +259,7 @@ export function DatesSheet({
     if (open) setDraft({ start, end })
   }, [open, start, end])
   const fmt = (iso?: string) => (iso ? date(iso, { weekday: 'short', day: 'numeric', month: 'short' }) : '—')
-  const ready = mode === 'single' || !!draft.end
+  const ready = (mode === 'single' || !!draft.end) && (!min || draft.start >= min) && (!max || draft.start <= max)
 
   return (
     <Sheet
@@ -282,7 +286,7 @@ export function DatesSheet({
         </div>
       }
     >
-      <Calendar mode={mode} start={draft.start} end={draft.end} onChange={(s, e) => setDraft({ start: s, end: e })} />
+      <Calendar mode={mode} start={draft.start} end={draft.end} min={min} max={max} onChange={(s, e) => setDraft({ start: s, end: e })} />
     </Sheet>
   )
 }

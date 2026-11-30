@@ -9,8 +9,9 @@ from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageDraw
 
+from .approval import adult_birth_cutoff
 from .models import ApprovalCountry, EgyptApprovalApplication, EgyptApprovalPrice, FlightTicket, PublishedFlight, Quote, Trip
 
 
@@ -43,6 +44,32 @@ class ServiceSearchTests(TestCase):
 
     def post(self, path, data):
         return self.client.post("/api/" + path, data, content_type="application/json")
+
+    def approval_upload(self, country="UG", *, profile=None, details=None, documents=None):
+        values = {
+            "clientId": self.details["clientId"], "service": "approval", "destination": "Egypt",
+            "departure": self.day.isoformat(), "travellers": 1, "preferredCurrency": "USD",
+            **(details or {}),
+        }
+        applicant = {
+            "fullName": "Test Traveller", "passport": "TEST6042", "birthDate": "1993-12-01",
+            "purpose": "tourism", "priceId": None, **(profile or {}),
+        }
+        if documents is None:
+            documents = {name: self.approval_image(index) for index, name in enumerate(("ticket", "passport", "photo"))}
+        return self.client.post("/api/approval", {
+            "details": json.dumps(values), "nationality": country, "applicant": json.dumps(applicant),
+            **{name: SimpleUploadedFile(name + ".png", content, content_type="image/png") for name, content in documents.items()},
+        })
+
+    @staticmethod
+    def approval_image(marker=None, size=256):
+        sample = Image.new("RGB", (size, size), "white")
+        if marker is not None:
+            ImageDraw.Draw(sample).rectangle((4, 4, 24 + marker * 8, 30), fill="black")
+        buffer = BytesIO()
+        sample.save(buffer, "PNG")
+        return buffer.getvalue()
 
     def test_guest_search_filters_and_itinerary(self):
         for carrier, hour, stops, published in [
@@ -106,41 +133,81 @@ class ServiceSearchTests(TestCase):
 
     def test_approval_eligibility_and_mandatory_ticket(self):
         self.assertEqual(
-            self.client.get("/api/approval-countries").json(), {"countries": []}
+            self.client.get("/api/approval-countries").json()["countries"], []
         )
         self.client.force_login(self.user)
         self.assertEqual(self.post("trips/create", self.details).status_code, 400)
-        raw = BytesIO()
-        Image.new("RGB", (10, 10)).save(raw, "PNG")
-
-        def apply(code, file=None):
-            data = {"details": json.dumps(self.details), "nationality": code}
-            if file is not None:
-                data["ticket"] = SimpleUploadedFile(
-                    "ticket.png", file, content_type="image/png"
-                )
-            return self.client.post("/api/approval", data)
-
-        self.assertEqual(apply("UG", raw.getvalue()).status_code, 400)
+        self.assertEqual(self.approval_upload().status_code, 400)
         ApprovalCountry.objects.create(code="UG")
-        self.assertEqual(apply("UG").status_code, 400)
-        self.assertEqual(apply("UG", b"not an image").status_code, 400)
+        self.assertEqual(self.approval_upload(documents={}).status_code, 400)
+        self.assertEqual(self.approval_upload(documents={
+            "ticket": b"not an image", "passport": self.approval_image(0), "photo": self.approval_image(1),
+        }).status_code, 400)
+        legacy = self.client.post("/api/approval", {
+            "details": json.dumps(self.details), "nationality": "UG",
+            "ticket": SimpleUploadedFile("ticket.png", self.approval_image(0), content_type="image/png"),
+        })
+        self.assertContains(legacy, "Open Cross World Travel in your browser", status_code=400)
         self.assertEqual(Trip.objects.count(), 0)
-        accepted = apply("UG", raw.getvalue())
+        accepted = self.approval_upload()
         self.assertEqual(accepted.status_code, 200)
         self.assertEqual(
-            apply("UG", raw.getvalue()).json()["id"], accepted.json()["id"]
+            self.approval_upload().json()["id"], accepted.json()["id"]
         )
         self.assertEqual(FlightTicket.objects.count(), 1)
-        self.assertEqual(
-            Client().get("/api/trips/" + accepted.json()["id"]).status_code, 401
-        )
+        self.assertEqual(Client().get("/api/trips/" + accepted.json()["id"]).status_code, 401)
         self.assertFalse(
             self.client.get("/staff/travel/trip/" + accepted.json()["id"] + "/ticket/")
             .get("Content-Type", "")
             .startswith("image")
         )
 
+    def test_sudan_passport_and_adult_birth_date_are_enforced(self):
+        ApprovalCountry.objects.create(code="SD")
+        self.client.force_login(self.user)
+        cutoff = adult_birth_cutoff(timezone.localdate())
+        rules = self.client.get("/api/approval-countries").json()["rules"]
+        self.assertEqual(rules["latestAdultBirth"], cutoff.isoformat())
+        for value, expected in [
+            ({"birthDate": str(cutoff + timedelta(days=1))}, "18 and over"),
+            ({"birthDate": "2000-02-30"}, "valid date of birth"),
+            ({"passport": "123456789"}, "leading letter"),
+            ({"passport": "P1234ABCD"}, "leading letter"),
+            ({"fullName": "Test 17"}, "using letters"),
+            ({"purpose": []}, "purpose of travel"),
+        ]:
+            with self.subTest(value=value):
+                result = self.approval_upload("SD", profile={"passport": "P89216042", **value})
+                self.assertContains(result, expected, status_code=400)
+        self.assertFalse(Trip.objects.exists())
+        result = self.approval_upload("SD", profile={
+            "birthDate": str(cutoff), "passport": "p٨٩٢١٦٠٤٢", "fullName": "أحمد  محمد",
+        })
+        self.assertEqual(result.status_code, 200)
+        application = EgyptApprovalApplication.objects.get()
+        self.assertEqual(application.passport_number, "P89216042")
+        self.assertEqual(application.applicant, "أحمد محمد")
+        self.assertEqual(FlightTicket.objects.get().nationality, "SD")
+
+    def test_approval_rejects_invalid_travel_fields_and_placeholder_images(self):
+        ApprovalCountry.objects.create(code="UG")
+        self.client.force_login(self.user)
+        for invalid in (
+            {"departure": "2025-W10-2"}, {"departure": str(timezone.localdate() - timedelta(days=1))},
+            {"travellers": 2}, {"destination": "Other destination"}, {"preferredCurrency": "GBP"},
+            {"clientId": "not-a-uuid"},
+        ):
+            with self.subTest(details=invalid):
+                self.assertEqual(self.approval_upload(details=invalid).status_code, 400)
+        valid_images = {"passport": self.approval_image(0), "photo": self.approval_image(1)}
+        for image, expected in [
+            (self.approval_image(0), "separate image"),
+            (self.approval_image(), "image appears blank"),
+            (self.approval_image(size=32), "at least 160 pixels"),
+        ]:
+            result = self.approval_upload(documents={**valid_images, "ticket": image})
+            self.assertContains(result, expected, status_code=400)
+        self.assertFalse(Trip.objects.exists())
     @override_settings(
         FLUTTERWAVE_ENABLED=True, FLUTTERWAVE_SECRET_KEY="FLWSECK_TEST-qa",
         FLUTTERWAVE_WEBHOOK_SECRET="local-test", FLUTTERWAVE_CURRENCIES={"USD"},
@@ -157,20 +224,13 @@ class ServiceSearchTests(TestCase):
         first = self.client.get("/api/approval-price").json()["price"]
         self.assertEqual(first["amount"], "88.25")
 
-        raw = BytesIO()
-        Image.new("RGB", (16, 16)).save(raw, "PNG")
         self.client.force_login(self.user)
 
         def apply(price_id, documents=("ticket", "passport", "photo")):
-            return self.client.post("/api/approval", {
-                "details": json.dumps(self.details | {"travellers": 1}),
-                "nationality": "UG",
-                "applicant": json.dumps({
-                    "fullName": "Test Traveller", "passport": "TEST6042",
-                    "birthDate": "1993-12-01", "purpose": "tourism", "priceId": price_id,
-                }),
-                **{name: SimpleUploadedFile(name + ".png", raw.getvalue(), content_type="image/png") for name in documents},
-            })
+            return self.approval_upload(
+                profile={"priceId": price_id},
+                documents={name: self.approval_image(index) for index, name in enumerate(documents)},
+            )
 
         self.assertEqual(apply(first["id"], ("passport", "photo")).status_code, 400)
         self.assertEqual(admin.post(price_url, {"amount": "97.40", "_save": "Save"}).status_code, 302)

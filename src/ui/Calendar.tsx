@@ -12,6 +12,7 @@ type CalendarProps = {
   start?: string
   end?: string
   min?: string
+  max?: string
   onChange: (start: string, end?: string) => void
 }
 
@@ -20,7 +21,7 @@ function monthStart(iso: string): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1)
 }
 
-export function Calendar({ mode, start, end, min = TODAY_ISO, onChange }: CalendarProps) {
+export function Calendar({ mode, start, end, min = TODAY_ISO, max, onChange }: CalendarProps) {
   const { lang, date, num, t } = useI18n()
   const [month, setMonth] = useState(() => monthStart(start ?? min))
 
@@ -41,6 +42,7 @@ export function Calendar({ mode, start, end, min = TODAY_ISO, onChange }: Calend
 
   const monthLabel = new Intl.DateTimeFormat(LOCALES[lang], { month: 'long', year: 'numeric' }).format(month)
   const canGoBack = month > monthStart(min)
+  const canGoForward = !max || month < monthStart(max)
 
   const select = (iso: string) => {
     if (mode === 'single') return onChange(iso)
@@ -59,7 +61,7 @@ export function Calendar({ mode, start, end, min = TODAY_ISO, onChange }: Calend
         <p className="text-[15px] font-semibold" aria-live="polite">
           {monthLabel}
         </p>
-        <IconButton label={t('calendar.next')} size="sm" onClick={() => shiftMonth(1)}>
+        <IconButton label={t('calendar.next')} size="sm" disabled={!canGoForward} onClick={() => shiftMonth(1)}>
           <ChevronRight className={FLIP_RTL} />
         </IconButton>
       </div>
@@ -76,7 +78,7 @@ export function Calendar({ mode, start, end, min = TODAY_ISO, onChange }: Calend
           const isStart = iso === start
           const isEnd = iso === end
           const inRange = !!start && !!end && iso > start && iso < end
-          const disabled = iso < min
+          const disabled = iso < min || (!!max && iso > max)
           return (
             <div key={iso} className="relative h-11">
               {inRange && <span aria-hidden className="absolute inset-0 bg-brand-orange/14" />}

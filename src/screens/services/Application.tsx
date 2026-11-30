@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, Check, FileText, IdCard, ImageIcon, LockKeyhole, CloudUpload, UserRound } from 'lucide-react'
-import { CAIRO_QUERY, USER } from '@/data/demo'
+import { CAIRO_QUERY, CONTACT, USER } from '@/data/demo'
 import type { Application } from '@/data/types'
 import { EGYPT_APPROVAL, getVisaCountry, NATIONALITIES } from '@/data/visas'
 import { cn } from '@/lib/cn'
@@ -21,6 +21,7 @@ import { EASE_OUT, FLIP_RTL } from '@/ui/motion'
 import { Screen, ScreenHeader, StickyFooter } from '@/ui/Screen'
 import { DatesSheet } from '../flights/parts'
 import { applicationInfo, StatusTimeline } from './status'
+import type { ApprovalRules } from './approvalCountries'
 
 type DocKey = 'passport' | 'photo' | 'residence' | 'ticket'
 type Upload = { progress: number; done: boolean }
@@ -37,8 +38,21 @@ const MAX_DOCUMENT_BYTES = 1_048_576
 
 type LiveApplication = {
   fullName: string | null
-  countries: string[]
+  rules: ApprovalRules
   openStatus: (id: string) => void
+}
+
+function normalizePassport(value: string) {
+  const digits = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'
+  return value.trim().replace(/[٠-٩۰-۹]/g, (digit) => String(digits.indexOf(digit) % 10))
+}
+
+function applicantNameValid(value: string) {
+  const normalized = value.normalize('NFC')
+  return /^[\p{L}\p{M}\p{Zs}'’.·‐‑-]+$/u.test(normalized)
+    && /^\p{L}/u.test(normalized.trim())
+    && (normalized.match(/\p{L}/gu)?.length ?? 0) >= 2
+    && normalized.trim().length <= 120
 }
 
 function reference(prefix: string) {
@@ -68,16 +82,17 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
 
   const [step, setStep] = useState(0)
   const [fullName, setFullName] = useState(live ? live.fullName ?? '' : USER.name)
-  const [nationality, setNationality] = useState<string>(isEgypt && live ? countryId.toLowerCase() : 'gb')
+  const [demoNationality, setDemoNationality] = useState('gb')
+  const nationality = live ? countryId : demoNationality.toUpperCase()
   const [passport, setPassport] = useState(live ? '' : 'P04521873')
   const [dob, setDob] = useState(live ? '' : '12/04/1990')
-  const [travelDate, setTravelDate] = useState(live ? fromToday(0) : isEgypt ? CAIRO_QUERY.depart : fromToday(30))
-  const [purpose, setPurpose] = useState<TKey>('purpose.tourism')
+  const [travelDate, setTravelDate] = useState(live ? '' : isEgypt ? CAIRO_QUERY.depart : fromToday(30))
+  const [purpose, setPurpose] = useState<TKey | null>(live ? null : 'purpose.tourism')
   const [uploads, setUploads] = useState<Partial<Record<DocKey, Upload>>>({})
   const [datesOpen, setDatesOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [created, setCreated] = useState<Application | null>(null)
-  const [documents, setDocuments] = useState<Partial<Record<DocKey, { file: File; name: string }>>>({})
+  const [documents, setDocuments] = useState<Partial<Record<DocKey, { file: File; name: string; digest: string }>>>({})
   const [preparing, setPreparing] = useState<DocKey | null>(null)
   const [notice, setNotice] = useState('')
   const [clientId] = useState(() => live ? crypto.randomUUID() : '')
@@ -90,12 +105,25 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const card = cards.find((c) => c.id === defaultCardId) ?? cards[0]
   const serviceTitle = isEgypt ? t('egypt.title') : `${L(country?.name ?? { en: '', ar: '' })} · ${L(visaCountry?.type ?? { en: '', ar: '' })}`
   const uploadedCount = docs.filter((doc) => live ? documents[doc.key] : uploads[doc.key]?.done).length
-  const validIdentity = live
-    ? /^[A-Z0-9]{3,20}$/.test(passport) && dob >= '1900-01-01' && dob <= fromToday(0)
-    : passport.trim().length >= 6 && /^\d{2}\/\d{2}\/\d{4}$/.test(dob)
-  const detailsValid = fullName.trim().length > 1 && validIdentity
+  const rules = live?.rules
+  const passportPattern = rules?.passportPatterns[nationality] ?? rules?.defaultPassportPattern
+  const passportInput = normalizePassport(passport)
+  const passportValid = passportPattern
+    ? /^[A-Za-z0-9]+$/.test(passportInput) && /[1-9]/.test(passportInput)
+      && new RegExp('^(?:' + passportPattern + ')$').test(passportInput.toUpperCase())
+    : passport.trim().length >= 6
+  const birthValid = rules
+    ? dob >= rules.earliestBirth && dob <= rules.latestAdultBirth
+    : /^\d{2}\/\d{2}\/\d{4}$/.test(dob)
+  const travelValid = !rules || (travelDate >= rules.earliestTravel && travelDate <= rules.latestTravel)
+  const nameValid = rules ? applicantNameValid(fullName) : fullName.trim().length > 1
+  const detailsValid = nameValid && passportValid && birthValid && travelValid && Boolean(purpose)
   const docsValid = live ? uploadedCount === 3 && !preparing : !!uploads.passport?.done && !!uploads.photo?.done && (!isEgypt || !!uploads.ticket?.done)
   const countryNames = new Intl.DisplayNames([lang], { type: 'region' })
+  const passportCountry = countryNames.of(nationality) ?? nationality
+  const passportHint = nationality === 'SD'
+    ? L({ en: 'Enter the leading letter and eight digits from the passport.', ar: 'أدخل الحرف الأول والأرقام الثمانية كما تظهر في جواز السفر.' })
+    : L({ en: 'Use the 6 to 12 letters or digits printed on your passport, including at least one digit.', ar: 'أدخل من ٦ إلى ١٢ حرفًا أو رقمًا كما تظهر في جواز السفر، بما في ذلك رقم واحد على الأقل.' })
   const price = priceData?.price
   const displayedFee = price
     ? new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', currencyDisplay: 'code' }).format(Number(price.amount))
@@ -105,17 +133,26 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
     setPreparing(key)
     setNotice('')
     try {
-      const image = await prepareBrowserPhoto(file, false, MAX_DOCUMENT_BYTES)
-      setDocuments((current) => ({ ...current, [key]: { file: image, name: file.name } }))
+      const image = await prepareBrowserPhoto(file, false, MAX_DOCUMENT_BYTES, rules?.minDocumentEdge)
+      const hash = await crypto.subtle.digest('SHA-256', await image.arrayBuffer())
+      const digest = Array.from(new Uint8Array(hash)).join(',')
+      if (Object.entries(documents).some(([other, document]) => other !== key && document.digest === digest)) {
+        setNotice(L({ en: 'Choose a separate image for each document.', ar: 'اختر صورة مختلفة لكل مستند.' }))
+        return
+      }
+      setDocuments((current) => ({ ...current, [key]: { file: image, name: file.name, digest } }))
     } catch (error) {
-      setNotice(L(mediaFeedback(error, 'photo')))
+      const tooSmall = error && typeof error === 'object' && 'code' in error && error.code === 'PHOTO_TOO_SMALL'
+      setNotice(tooSmall
+        ? L({ en: 'That image is too small. Use a clear photo or scan of the whole document.', ar: 'هذه الصورة صغيرة جدًا. استخدم صورة واضحة للمستند كاملاً.' })
+        : L(mediaFeedback(error, 'photo')))
     } finally {
       setPreparing(null)
     }
   }
 
   async function submitLive() {
-    if (!priceData || submitting || !docsValid) return
+    if (!priceData || submitting || !detailsValid || !docsValid || !purpose) return
     setSubmitting(true)
     setNotice('')
     const upload = new FormData()
@@ -123,9 +160,9 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
       clientId, service: 'approval', destination: L(EGYPT_APPROVAL.name),
       departure: travelDate, travellers: 1, preferredCurrency: 'USD',
     }))
-    upload.set('nationality', nationality.toUpperCase())
+    upload.set('nationality', nationality)
     upload.set('applicant', JSON.stringify({
-      fullName: fullName.trim(), passport, birthDate: dob,
+      fullName: fullName.trim(), passport: passportInput.toUpperCase(), birthDate: dob,
       purpose: PURPOSE_VALUES[PURPOSES.indexOf(purpose)], priceId: priceData.price?.id ?? null,
     }))
     for (const { key } of docs) {
@@ -210,12 +247,14 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   }
 
   const stepTitles: TKey[] = ['app.details', 'app.documents', 'app.review']
-  const canContinue = step === 0 ? detailsValid : step === 1 ? docsValid : !live || Boolean(priceData && !priceError)
+  const canContinue = step === 0 ? detailsValid : step === 1 ? docsValid : !live || Boolean(priceData && !priceError && detailsValid && docsValid)
   const plainReview = L({ en: 'Review application', ar: 'مراجعة الطلب' })
+  const noticeView = notice && <p className="mb-3 text-[13px] text-danger" role="alert">{notice}</p>
 
   const footer =
     step < 3 ? (
       <StickyFooter>
+        {noticeView}
         {step === 1 && !docsValid && <p className="mb-2.5 text-center text-[12.5px] text-fg-subtle">{isEgypt ? L({en:'Attach your passport, personal photo and flight ticket to continue.',ar:'أرفق جواز السفر وصورتك وتذكرة الطيران للمتابعة.'}) : t('app.upload.needed')}</p>}
         <Button
           block
@@ -234,6 +273,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
       </StickyFooter>
     ) : (
       <StickyFooter className="space-y-2">
+        {noticeView}
         <Button block disabled={submitting} onClick={() => {
           if (!created) return
           if (live) live.openStatus(created.id)
@@ -283,26 +323,44 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
         <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE_OUT }}>
           {step === 0 && (
             <div className="mt-6 space-y-4">
-              <TextField label={t('app.fullName')} icon={<UserRound />} value={fullName} maxLength={120} onChange={(event) => setFullName(event.target.value)} autoComplete="name" />
+              <TextField label={t('app.fullName')} icon={<UserRound />} value={fullName} maxLength={120} onChange={(event) => setFullName(event.target.value)} autoComplete="name"
+                error={rules && fullName && !nameValid ? L({ en: 'Enter your name as printed on the passport, using letters.', ar: 'أدخل اسمك كما يظهر في جواز السفر باستخدام الحروف.' }) : undefined} />
               <div>
                 <p className="mb-2 text-[13px] font-medium text-fg-muted">{t('app.nationality')}</p>
-                <div className="flex flex-wrap gap-2">
-                  {(live
-                    ? live.countries.map((code) => ({ id: code.toLowerCase(), label: countryNames.of(code) ?? code }))
-                    : NATIONALITIES.map((option) => ({ id: option.id, label: L(option.name) }))).map(({ id, label }) => (
-                    <Chip key={id} selected={nationality === id} onClick={() => setNationality(id)}>
-                      {label}
-                    </Chip>
-                  ))}
-                </div>
+                {live ? (
+                  <p className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 font-semibold">
+                    {nationality === 'SD' ? <Flag code="sd" /> : <IdCard aria-hidden className="size-5 shrink-0 text-fg-subtle" />}
+                    {passportCountry}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {NATIONALITIES.map(({ id, name }) => (
+                      <Chip key={id} selected={demoNationality === id} onClick={() => setDemoNationality(id)}>
+                        {L(name)}
+                      </Chip>
+                    ))}
+                  </div>
+                )}
               </div>
-              <TextField label={t('app.passportNo')} icon={<IdCard />} value={passport} maxLength={20} onChange={(event) => setPassport(event.target.value.toUpperCase())} ltr />
-              <TextField label={t('app.dob')} value={dob} onChange={(event) => setDob(event.target.value)} {...(live ? { type: 'date', min: '1900-01-01', max: fromToday(0), autoComplete: 'bday' } : { placeholder: 'DD/MM/YYYY', inputMode: 'numeric' })} ltr />
+              <TextField label={t('app.passportNo')} icon={<IdCard />} value={passport} maxLength={20} onChange={(event) => setPassport(event.target.value.replace(/[a-z]/g, (letter) => letter.toUpperCase()))} spellCheck={false} autoCapitalize="characters"
+                hint={rules ? passportHint : undefined} error={rules && passport && !passportValid ? passportHint : undefined} ltr />
+              <TextField label={t('app.dob')} value={dob} onChange={(event) => setDob(event.target.value)}
+                {...(rules ? {
+                  type: 'date', min: rules.earliestBirth, max: rules.latestAdultBirth, autoComplete: 'bday',
+                  error: dob && !birthValid
+                    ? L({ en: 'Enter an adult’s date of birth. Applicants must be at least 18.', ar: 'أدخل تاريخ ميلاد شخص بالغ. يجب ألا يقل عمر مقدم الطلب عن ١٨ عامًا.' })
+                    : undefined,
+                } : { placeholder: 'DD/MM/YYYY', inputMode: 'numeric' })} ltr />
+              {rules && <p className="-mt-2 text-[12.5px] text-fg-muted">
+                {L({ en: 'Online applications are for adults 18 and over. For a child’s application,', ar: 'الطلبات عبر الإنترنت للبالغين من عمر ١٨ عامًا فأكثر. لتقديم طلب لطفل،' })}{' '}
+                <a className="font-semibold text-orange-300 underline underline-offset-2" href={CONTACT.emailHref}>{L({ en: 'contact the travel desk', ar: 'تواصل مع مكتب السفر' })}</a>
+              </p>}
               <PickerField
                 className="w-full"
                 label={t('app.travelDate')}
                 icon={<CalendarDays />}
-                value={date(travelDate, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
+                value={travelDate ? date(travelDate, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : undefined}
+                placeholder={L({ en: 'Select your travel date', ar: 'اختر تاريخ سفرك' })}
                 onClick={() => setDatesOpen(true)}
               />
               <div>
@@ -397,10 +455,10 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                 <Row label={t('app.service')} value={isEgypt ? t('egypt.title') : L(visaCountry?.type ?? { en: '', ar: '' })} />
                 <Row label={t('app.destination')} value={L(country?.name ?? { en: '', ar: '' })} />
                 <Row label={t('app.applicant')} value={fullName} />
-                <Row label={t('app.nationality')} value={countryNames.of(nationality.toUpperCase())} />
-                <Row label={t('app.passportNo')} value={<span dir="ltr">{passport}</span>} />
+                <Row label={t('app.nationality')} value={passportCountry} />
+                <Row label={t('app.passportNo')} value={<span dir="ltr">{passportInput}</span>} />
                 <Row label={t('app.travelDate')} value={date(travelDate, { day: 'numeric', month: 'long', year: 'numeric' })} />
-                <Row label={t('app.purpose')} value={t(purpose)} />
+                <Row label={t('app.purpose')} value={purpose ? t(purpose) : '—'} />
                 <Row label={t('app.documents')} value={tp('app.documentsCount', uploadedCount)} />
               </Card>
               {live ? (
@@ -481,9 +539,9 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
           )}
         </motion.div>
       </AnimatePresence>
-      {notice && <p className="mt-4 text-sm text-danger" role="alert">{notice}</p>}
 
-      <DatesSheet open={datesOpen} onClose={() => setDatesOpen(false)} mode="single" start={travelDate} onApply={(value) => setTravelDate(value)} />
+      <DatesSheet open={datesOpen} onClose={() => setDatesOpen(false)} mode="single"
+        start={travelDate || rules?.earliestTravel || fromToday(0)} min={rules?.earliestTravel} max={rules?.latestTravel} onApply={setTravelDate} />
     </Screen>
   )
 }

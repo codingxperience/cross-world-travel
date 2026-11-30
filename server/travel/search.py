@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from django.utils import timezone
 
 from .api import Invalid, endpoint, fields
+from .approval import client_rules
 from .models import ApprovalCountry, PublishedFlight
 from .security import allowance, remote
 
@@ -115,5 +116,6 @@ def approval_countries(request, data):
     return {
         "countries": list(
             ApprovalCountry.objects.order_by("code").values_list("code", flat=True)
-        )
+        ),
+        "rules": client_rules(),
     }

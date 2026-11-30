@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .api import Invalid, endpoint, fields, text
+from .approval import validate_approval
 from .media import clean_image, clean_voice, message_media_response
 from .models import (
     ApprovalCountry,
@@ -443,80 +444,8 @@ def history(request, data, trip_id):
 def create_approval(request, data):
     if not allowance("approval-upload", str(request.actor.pk), 10, 600):
         raise Invalid("Upload limit reached. Try again later.", 429)
-    try:
-        fields_data = request.POST
-        files = request.FILES
-    except (RequestDataTooBig, TooManyFieldsSent, TooManyFilesSent):
-        raise Invalid("Send only the requested documents, up to 3 MB in total.", 413) from None
-    full_application = "applicant" in fields_data
-    required_fields = {"details", "nationality", "applicant"} if full_application else {"details", "nationality"}
-    required_files = {"ticket", "passport", "photo"} if full_application else {"ticket"}
-    if set(fields_data) != required_fields or any(len(fields_data.getlist(key)) != 1 for key in required_fields):
-        raise Invalid("A flight ticket and passport country are required.")
-    if set(files) != required_files or any(len(files.getlist(key)) != 1 for key in required_files):
-        raise Invalid("Attach your passport scan, personal photo and flight ticket." if full_application else "A flight ticket and passport country are required.")
-    file = files["ticket"]
-    if any(item.size > 2 * 1024 * 1024 for item in files.values()):
-        raise Invalid("Choose an image under 2 MB.", 413)
-    if sum(item.size for item in files.values()) > 3 * 1024 * 1024:
-        raise Invalid("Send only the requested documents, up to 3 MB in total.", 413)
-    country = fields_data["nationality"]
-    if not ApprovalCountry.objects.filter(pk=country).exists():
-        raise Invalid(
-            "This passport country is unavailable for Egypt security approval."
-        )
-    try:
-        record = json.loads(fields_data["details"])
-    except (ValueError, TypeError):
-        raise Invalid("Invalid approval request.")
-    if not isinstance(record, dict) or record.get("service") != "approval":
-        raise Invalid("Choose Egypt security approval.")
-    application = approval_applicant(fields_data["applicant"], files) if full_application else None
-    image = clean_image(file)
-    return save_trip(
-        request,
-        record,
-        {
-            "nationality": country,
-            "image": image,
-            "digest": hashlib.sha256(image).hexdigest(),
-        },
-        application,
-    )
-
-
-def approval_applicant(raw, files):
-    try:
-        profile = json.loads(raw)
-        keys = {"fullName", "passport", "birthDate", "purpose", "priceId"}
-        if not isinstance(profile, dict) or set(profile) != keys:
-            raise ValueError
-        birth_date = date.fromisoformat(profile["birthDate"])
-    except (ValueError, TypeError):
-        raise Invalid("Enter valid applicant details.") from None
-    applicant = text(profile["fullName"], 2, 120)
-    number = profile["passport"]
-    purpose = profile["purpose"]
-    price_id = profile["priceId"]
-    if not isinstance(number, str) or not re.fullmatch(r"[A-Z0-9]{3,20}", number):
-        raise Invalid("Enter the passport number as shown on your passport.")
-    if not date(1900, 1, 1) <= birth_date <= timezone.localdate():
-        raise Invalid("Enter a valid date of birth.")
-    if purpose not in ("tourism", "family", "business"):
-        raise Invalid("Choose a purpose of travel.")
-    if price_id is not None and (type(price_id) is not int or price_id <= 0):
-        raise Invalid("Review the current service fee and try again.")
-
-    passport = clean_image(files["passport"])
-    photo = clean_image(files["photo"])
-    fingerprint = hashlib.sha256(json.dumps(
-        [applicant, number, birth_date.isoformat(), purpose, hashlib.sha256(passport).hexdigest(),
-         hashlib.sha256(photo).hexdigest()]
-    ).encode()).hexdigest()
-    return ({
-        "applicant": applicant, "passport_number": number, "birth_date": birth_date,
-        "purpose": purpose, "passport_scan": passport, "personal_photo": photo, "digest": fingerprint,
-    }, price_id)
+    trip, ticket, applicant = validate_approval(request)
+    return save_trip(request, trip, ticket=ticket, application=applicant)
 
 
 @endpoint("GET")

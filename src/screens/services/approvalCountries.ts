@@ -1,22 +1,33 @@
 import { useEffect, useState } from "react";
 import { api } from "@/mobile/api";
 
+export type ApprovalRules = {
+  minAge: number;
+  earliestBirth: string;
+  latestAdultBirth: string;
+  earliestTravel: string;
+  latestTravel: string;
+  minDocumentEdge: number;
+  passportPatterns: Record<string, string>;
+  defaultPassportPattern: string;
+};
+
 export function useApprovalCountries(enabled = true) {
-  const [countries, setCountries] = useState<string[] | null>(null),
+  const [data, setData] = useState<{ countries: string[]; rules: ApprovalRules | null } | null>(null),
     [failed, setFailed] = useState(false),
     [attempt, retry] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    setCountries(null);
+    setData(null);
     setFailed(false);
     if (import.meta.env.MODE === "showcase") {
-      setCountries([]);
+      setData({ countries: [], rules: null });
       return;
     }
-    api<{ countries: string[] }>("approval-countries")
-      .then((data) => {
-        if (active) setCountries(data.countries);
+    api<{ countries: string[]; rules: ApprovalRules }>("approval-countries")
+      .then((result) => {
+        if (active) setData(result);
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -25,5 +36,5 @@ export function useApprovalCountries(enabled = true) {
       active = false;
     };
   }, [attempt, enabled]);
-  return { countries, failed, retry: () => retry((n) => n + 1) };
+  return { countries: data?.countries ?? null, rules: data?.rules ?? null, failed, retry: () => retry((n) => n + 1) };
 }

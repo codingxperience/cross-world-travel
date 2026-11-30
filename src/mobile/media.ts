@@ -42,7 +42,7 @@ export async function selectAndroidPhoto(profile: boolean) {
   return result?.base64 ? nativeFile(result.base64, "photo.jpg", "image/jpeg") : null;
 }
 
-export async function prepareBrowserPhoto(file: File, profile: boolean, maxBytes = MAX_FILE_BYTES) {
+export async function prepareBrowserPhoto(file: File, profile: boolean, maxBytes = MAX_FILE_BYTES, minEdge = 1) {
   if (file.size > 32 * 1024 * 1024) throw new MediaIssue("PHOTO_SIZE");
   const url = URL.createObjectURL(file);
   try {
@@ -55,6 +55,7 @@ export async function prepareBrowserPhoto(file: File, profile: boolean, maxBytes
     const width = image.naturalWidth;
     const height = image.naturalHeight;
     if (!width || !height || width * height > 48_000_000) throw new MediaIssue("PHOTO_SIZE");
+    if (Math.min(width, height) < minEdge) throw new MediaIssue("PHOTO_TOO_SMALL");
     const side = Math.min(width, height);
     const scale = Math.min(1, (profile ? 384 : 1600) / (profile ? side : Math.max(width, height)));
     const canvas = document.createElement("canvas");

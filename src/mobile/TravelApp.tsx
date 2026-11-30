@@ -511,10 +511,10 @@ function EgyptApplicationRoute({ country, fullName, openStatus }: {
   fullName: string | null;
   openStatus: (id: string) => void;
 }) {
-  const { countries, failed } = useApprovalCountries();
+  const { countries, rules, failed } = useApprovalCountries();
   const { t, L } = useI18n();
-  if (countries?.includes(country)) {
-    return <ApplicationScreen service="egypt" countryId={country} live={{ fullName, countries, openStatus }} />;
+  if (countries?.includes(country) && rules) {
+    return <ApplicationScreen service="egypt" countryId={country} live={{ fullName, rules, openStatus }} />;
   }
   if (countries || failed || !country) return <EgyptScreen />;
   return (
