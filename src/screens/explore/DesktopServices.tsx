@@ -1,115 +1,36 @@
-import {
-  ArrowRight,
-  CalendarCheck2,
-  Globe2,
-  Headset,
-  Plane,
-  ReceiptText,
-  Search,
-  Users,
-} from "lucide-react";
 import { getDestination } from "@/data/destinations";
-import { HOTEL_CITIES } from "@/data/hotels";
-import type { Localized } from "@/lib/i18n";
+import { HOTEL_CITIES, HOTELS } from "@/data/hotels";
 import { PHOTOS } from "@/lib/images";
 import { useI18n } from "@/state/store";
-import { Img } from "@/ui/Img";
 import { Screen } from "@/ui/Screen";
 import { FlightSearchForm, type FlightSelection } from "../flights/FlightSearch";
 import { HotelSearchForm, makeHotelSearch, type HotelSearch } from "../services/Hotels";
-import { Places, TravelQuestions, WebHero, type PlaceCard } from "./DesktopCatalog";
-import { DesktopFooter, WebLink, type OpenPage } from "./DesktopNavigation";
+import { BookingDesk, Places, TravelQuestions, type PlaceCard } from "./DesktopCatalog";
+import { DesktopFooter, type OpenPage } from "./DesktopNavigation";
 
-export const flightPlaces: PlaceCard[] = ["cairo", "dubai", "istanbul", "zanzibar"].map((id) => {
-  const destination = getDestination(id);
+const flightPlaces: PlaceCard[] = ["cairo", "istanbul", "marrakech", "capetown"].map((id) => {
+  const place = getDestination(id);
   return {
-    title: destination.name,
-    region: destination.region,
-    image: destination.image,
-    code: destination.airport,
-    page: "flights?to=" + destination.airport,
+    title: place.name,
+    detail: place.highlights[0],
+    image: place.image,
+    code: place.airport,
+    page: "flights?to=" + place.airport,
   };
 });
 
-export const stayPlaces: PlaceCard[] = HOTEL_CITIES.map((city) => {
-  const destination = getDestination(city.destinationId);
+const stayPlaces: PlaceCard[] = HOTEL_CITIES.map((city) => {
+  const areas = HOTELS.filter((hotel) => hotel.cityId === city.id).slice(0, 2);
   return {
     title: city.name,
-    region: destination.region,
-    image: destination.image,
+    detail: {
+      en: Array.from(new Set(areas.map(({ area }) => area.en.split(" · ")[0]))).join(" · "),
+      ar: Array.from(new Set(areas.map(({ area }) => area.ar.split(" · ")[0]))).join(" · "),
+    },
+    image: getDestination(city.destinationId).image,
     page: "hotels?city=" + city.id,
   };
 });
-
-export const flightIntro = {
-  title: { en: "Find a flight that fits", ar: "اعثر على الرحلة التي تناسبك" },
-  description: {
-    en: "Search worldwide airports, build a multi-city itinerary and ask the travel desk for a quote.",
-    ar: "ابحث في مطارات العالم وخطط لرحلة عبر عدة مدن واطلب عرض سعر من مكتب السفر.",
-  },
-};
-
-export const hotelIntro = {
-  title: { en: "Find your next stay", ar: "اعثر على إقامتك القادمة" },
-  description: {
-    en: "Explore stays by destination and ask the travel desk to check rooms for your dates.",
-    ar: "استكشف خيارات الإقامة حسب الوجهة واطلب من مكتب السفر التحقق من الغرف المتاحة في تواريخك.",
-  },
-};
-
-const flightFacts = [
-  {
-    icon: Globe2,
-    title: { en: "Search worldwide", ar: "ابحث حول العالم" },
-    body: {
-      en: "Look up departure and arrival airports by city, country, name or IATA code.",
-      ar: "ابحث عن مطاري المغادرة والوصول باسم المدينة أو الدولة أو المطار أو رمز إياتا.",
-    },
-  },
-  {
-    icon: Plane,
-    title: { en: "Build your itinerary", ar: "خطط لمسار رحلتك" },
-    body: {
-      en: "Choose a return, one-way or multi-city trip and set your cabin and stop preferences.",
-      ar: "اختر رحلة ذهاب وعودة أو ذهاب فقط أو عدة مدن، وحدد فئة المقعد وعدد التوقفات.",
-    },
-  },
-  {
-    icon: ReceiptText,
-    title: { en: "Get a quote", ar: "احصل على عرض سعر" },
-    body: {
-      en: "Send your itinerary to the desk to confirm availability and review a fare.",
-      ar: "أرسل مسار رحلتك إلى المكتب للتحقق من التوافر ومراجعة السعر.",
-    },
-  },
-];
-
-const stayFacts = [
-  {
-    icon: Search,
-    title: { en: "Choose your area", ar: "اختر المنطقة المناسبة" },
-    body: {
-      en: "Browse stays by city and compare the neighbourhood and facilities.",
-      ar: "تصفح الإقامات حسب المدينة وقارن بين الأحياء والمرافق.",
-    },
-  },
-  {
-    icon: Users,
-    title: { en: "Set rooms and guests", ar: "حدد الغرف والضيوف" },
-    body: {
-      en: "Include the rooms, guests and dates when you send your enquiry.",
-      ar: "أدرج عدد الغرف والضيوف وتواريخ الإقامة عند إرسال استفسارك.",
-    },
-  },
-  {
-    icon: CalendarCheck2,
-    title: { en: "Confirm your stay", ar: "أكّد إقامتك" },
-    body: {
-      en: "The desk checks availability. You can review the quote and reply in Trips.",
-      ar: "يتحقق المكتب من التوافر. يمكنك مراجعة العرض والرد في قسم الرحلات.",
-    },
-  },
-];
 
 const flightQuestions = [
   {
@@ -165,96 +86,53 @@ const hotelQuestions = [
   },
 ];
 
-function ServiceDetails({ facts, title }: { facts: typeof flightFacts; title: Localized }) {
-  const { L } = useI18n();
-  return (
-    <section className="travel-web-section">
-      <h2>{L(title)}</h2>
-      <div className="travel-service-facts">
-        {facts.map(({ icon: Icon, title, body }) => (
-          <article key={title.en}>
-            <span className="travel-fact-icon">
-              <Icon size={22} aria-hidden />
-            </span>
-            <h3>{L(title)}</h3>
-            <p>{L(body)}</p>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function ServiceQuestions({ type, open }: { type: "flights" | "hotels"; open: OpenPage }) {
-  const { L } = useI18n();
-  return (
-    <TravelQuestions
-      title={
-        type === "flights"
-          ? { en: "Flight questions", ar: "أسئلة حول رحلات الطيران" }
-          : { en: "Hotel questions", ar: "أسئلة حول الفنادق" }
-      }
-      items={type === "flights" ? flightQuestions : hotelQuestions}
-      aside={
-        <WebLink page="support" open={open} className="travel-text-link">
-          <Headset size={17} aria-hidden />
-          {L({ en: "Talk to the travel desk", ar: "تواصل مع مكتب السفر" })}
-          <ArrowRight size={16} className="rtl:rotate-180" aria-hidden />
-        </WebLink>
-      }
-    />
-  );
-}
-
 export function DesktopFlights({
   open,
   to,
+  initial,
   search,
 }: {
   open: OpenPage;
   to?: string;
+  initial?: FlightSelection;
   search: (value: FlightSelection) => void;
 }) {
   const { t } = useI18n();
-  const morePlaces = ["makkah", "marrakech", "capetown", "maldives"].map((id) => {
-    const d = getDestination(id);
-    return {
-      page: "flights?to=" + d.airport,
-      title: d.name,
-      region: d.region,
-      image: d.image,
-      code: d.airport,
-    };
-  });
   return (
     <Screen
       label={t("service.flights")}
       surfaceClassName="travel-public-surface"
       className="travel-web-catalog"
     >
-      <WebHero image={PHOTOS.wingSunset} {...flightIntro}>
-        <section className="travel-web-search-panel" aria-label={t("flights.title")}>
-          <FlightSearchForm to={to} onSearch={search} />
-        </section>
-      </WebHero>
       <div className="travel-catalog-content">
+        <BookingDesk
+          title={{ en: "Where will you", ar: "إلى أين" }}
+          accent={{ en: "fly next?", ar: "ستسافر؟" }}
+          description={{
+            en: "Choose your airports and dates. Our travel desk can help you build the rest of your itinerary.",
+            ar: "اختر المطارات وتواريخ السفر. يساعدك مكتب السفر في ترتيب بقية تفاصيل رحلتك.",
+          }}
+          feature={{
+            page: "flights?to=ZNZ",
+            image: PHOTOS.zanzibarDhow,
+            title: { en: "Fly to Zanzibar", ar: "سافر إلى زنجبار" },
+            detail: { en: "Tanzania · ZNZ", ar: "تنزانيا · ZNZ" },
+          }}
+          open={open}
+        >
+          <FlightSearchForm initial={initial} to={to} onSearch={search} />
+        </BookingDesk>
         <Places
-          title={{ en: "Where to fly", ar: "وجهات الطيران" }}
+          title={{ en: "Choose a flight destination", ar: "اختر وجهة رحلتك" }}
           places={flightPlaces}
           open={open}
         />
-        <ServiceDetails
-          title={{ en: "From your search to a quote", ar: "من البحث إلى عرض السعر" }}
-          facts={flightFacts}
+        <TravelQuestions
+          title={{ en: "Before you fly", ar: "قبل السفر" }}
+          items={flightQuestions}
         />
-        <Places
-          title={{ en: "Explore more routes", ar: "استكشف مزيداً من المسارات" }}
-          places={morePlaces}
-          open={open}
-        />
-        <ServiceQuestions type="flights" open={open} />
       </div>
-      <DesktopFooter open={open} />
+      <DesktopFooter />
     </Screen>
   );
 }
@@ -262,100 +140,50 @@ export function DesktopFlights({
 export function DesktopHotels({
   open,
   cityId,
+  initial,
   search,
 }: {
   open: OpenPage;
   cityId?: string;
+  initial?: HotelSearch;
   search: (value: HotelSearch) => void;
 }) {
-  const { t, L } = useI18n();
-  const stayAreas = [
-    {
-      city: "cairo",
-      title: { en: "City stays in Cairo", ar: "إقامات في القاهرة" },
-      image: PHOTOS.feluccaSunset,
-      body: {
-        en: "Explore the Nile, central Cairo and the Giza area.",
-        ar: "استكشف النيل ووسط القاهرة ومنطقة الجيزة.",
-      },
-    },
-    {
-      city: "makkah",
-      title: { en: "Stays for Umrah", ar: "إقامات للعمرة" },
-      image: PHOTOS.kaabaCourtyard,
-      body: {
-        en: "Compare areas near Masjid al-Haram for your journey.",
-        ar: "قارن بين المناطق القريبة من المسجد الحرام لرحلتك.",
-      },
-    },
-  ];
+  const { t } = useI18n();
   return (
     <Screen
       label={t("service.hotels")}
       surfaceClassName="travel-public-surface"
-      className="travel-web-catalog"
+      className="travel-web-catalog travel-stays-catalog"
     >
-      <WebHero image={PHOTOS.resortPool} {...hotelIntro}>
-        <section className="travel-web-search-panel" aria-label={t("hotels.title")}>
-          <HotelSearchForm initial={makeHotelSearch(cityId)} onSearch={search} />
-        </section>
-      </WebHero>
       <div className="travel-catalog-content">
+        <BookingDesk
+          title={{ en: "Find a place", ar: "أين تحب" }}
+          accent={{ en: "to stay.", ar: "أن تقيم؟" }}
+          description={{
+            en: "Pick a city, your dates and the rooms you need. We’ll check availability and send you a quote.",
+            ar: "اختر المدينة والتواريخ وعدد الغرف. سنتحقق من التوافر ونرسل لك عرض سعر.",
+          }}
+          feature={{
+            page: "hotels?city=istanbul",
+            image: PHOTOS.istanbulAerial,
+            title: { en: "Stay in Istanbul", ar: "أقم في إسطنبول" },
+            detail: { en: "Türkiye", ar: "تركيا" },
+          }}
+          open={open}
+        >
+          <HotelSearchForm initial={initial ?? makeHotelSearch(cityId)} onSearch={search} />
+        </BookingDesk>
         <Places
-          title={{ en: "Browse stays by destination", ar: "تصفح الإقامات حسب الوجهة" }}
+          title={{ en: "Explore stays by city", ar: "استكشف الإقامات حسب المدينة" }}
           places={stayPlaces}
           open={open}
         />
-        <section className="travel-web-section">
-          <h2>
-            {L({ en: "Choose the right area for your trip", ar: "اختر المنطقة المناسبة لرحلتك" })}
-          </h2>
-          <div className="travel-editorial-grid">
-            {stayAreas.map(({ city, title, image, body }) => (
-              <TravelFeature
-                key={city}
-                page={"hotels?city=" + city}
-                open={open}
-                title={title}
-                image={image}
-                description={body}
-              />
-            ))}
-          </div>
-        </section>
-        <ServiceDetails
-          title={{ en: "How hotel enquiries work", ar: "كيف تعمل استفسارات الفنادق" }}
-          facts={stayFacts}
+        <TravelQuestions
+          title={{ en: "Planning your stay", ar: "خطط لإقامتك" }}
+          items={hotelQuestions}
         />
-        <ServiceQuestions type="hotels" open={open} />
       </div>
-      <DesktopFooter open={open} />
+      <DesktopFooter />
     </Screen>
-  );
-}
-
-export function TravelFeature({
-  page,
-  open,
-  title,
-  description,
-  image,
-}: {
-  page: string;
-  open: OpenPage;
-  title: Localized;
-  description: Localized;
-  image: string;
-}) {
-  const { L } = useI18n();
-  return (
-    <WebLink page={page} open={open} className="travel-editorial-card">
-      <Img id={image} alt="" width={740} height={420} />
-      <span>
-        <strong>{L(title)}</strong>
-        <small>{L(description)}</small>
-      </span>
-      <ArrowRight size={19} className="rtl:rotate-180" aria-hidden />
-    </WebLink>
   );
 }

@@ -11,8 +11,7 @@ import { BottomNav } from "@/navigation/BottomNav";
 import { DestinationScreen } from "@/screens/explore/Destination";
 import { SplashScreen } from "@/screens/welcome/Splash";
 import { OnboardingScreen } from "@/screens/welcome/Onboarding";
-import { DesktopHome } from "@/screens/explore/DesktopHome";
-import { DesktopMasthead, DesktopServiceRail } from "@/screens/explore/DesktopNavigation";
+import { DesktopMasthead } from "@/screens/explore/DesktopNavigation";
 import { DesktopFlights, DesktopHotels } from "@/screens/explore/DesktopServices";
 import { SERVICES } from "@/navigation/items";
 import { HomeScreen } from "@/screens/explore/Home";
@@ -29,7 +28,7 @@ import { useApprovalCountries } from "@/screens/services/approvalCountries";
 import { VisaScreen } from "@/screens/services/Visa";
 import { UmrahScreen } from "@/screens/services/Umrah";
 import { NavigationContext, StoreProvider, useDispatch, useI18n } from "@/state/store";
-import type { Route, ServiceId, Tab } from "@/state/routes";
+import type { Route, Tab } from "@/state/routes";
 import { OverlayRoot } from "@/ui/Overlay";
 import { Screen, ScreenHeader } from "@/ui/Screen";
 import { ListRow, Card } from "@/ui/Misc";
@@ -62,14 +61,17 @@ function subscribeMedia(query: string) {
 }
 
 const webMedia = subscribeMedia("(min-width: 768px)");
-const railMedia = subscribeMedia("(min-width: 1160px)");
 restoreGoogleReturn();
 const initialToken = new URLSearchParams(location.hash.slice(1)).get("setup") || "";
 if (initialToken) history.replaceState(null, "", "#account");
 
 function current() {
+  const hash = location.hash.slice(1);
+  // A shared results URL has no search details until the traveller enters them.
+  if (hash === "flights/results" && !history.state?.flightSelection) return "flights";
+  if (hash === "hotels/results" && !history.state?.hotelSearch) return "hotels";
   return (
-    location.hash.slice(1) ||
+    hash ||
     { "/privacy": "privacy", "/terms": "terms", "/delete-account": "delete" }[location.pathname] ||
     "home"
   );
@@ -100,9 +102,6 @@ export function TravelApp() {
 
 function Traveller() {
   const wide = useSyncExternalStore(...webMedia);
-  const wideRail = useSyncExternalStore(...railMedia);
-  const [railPreference, setRailPreference] = useState<boolean>();
-  const railExpanded = railPreference ?? wideRail;
   const [launch, setLaunch] = useState(
     () =>
       !wide && current() === "home" && !location.hash && !new URLSearchParams(location.search).has("screen"),
@@ -128,22 +127,19 @@ function Traveller() {
   const dispatch = useDispatch();
   const sessionRevision = useRef(0);
   const params = new URLSearchParams(view.split("?")[1] || "");
-  const page = view.split("?")[0];
+  const route = view.split("?")[0];
+  // Keep links from the earlier tabbed homepage working on the web.
+  const legacyService = wide && route === "home" && SERVICES.find(({ id }) => id === params.get("service"));
+  const page = legacyService ? legacyService.id : route;
   const [kind, arg] = page.split("/");
-  const homeService = SERVICES.find(({ id }) => id === params.get("service"))?.id ?? "flights";
-  function selectHomeService(next: ServiceId) {
-    if (next === homeService) return;
-    history.replaceState(history.state, "", next === "flights" ? "#home" : "#home?service=" + next);
-    window.dispatchEvent(new Event("hashchange"));
-  }
 
   function searchFlights(flightSelection: FlightSelection) {
-    if (page === "home") history.replaceState({ ...history.state, flightDraft: flightSelection }, "");
+    history.replaceState({ ...history.state, flightDraft: flightSelection }, "");
     move("flights/results", { flightSelection });
   }
 
   function searchHotels(hotelSearch: HotelSearch) {
-    if (page === "home") history.replaceState({ ...history.state, hotelDraft: hotelSearch }, "");
+    history.replaceState({ ...history.state, hotelDraft: hotelSearch }, "");
     move("hotels/results", { hotelSearch });
   }
   const draftService = params.get("service") || "holiday";
@@ -389,11 +385,7 @@ function Traveller() {
         />
       );
     }
-    if (page === "home") return wide ? (
-      <DesktopHome active={homeService} selectService={selectHomeService} open={move}
-        flightDraft={history.state?.flightDraft} hotelDraft={history.state?.hotelDraft}
-        searchFlights={searchFlights} searchHotels={searchHotels} />
-    ) : <HomeScreen traveller={email} />;
+    if (page === "home" && !wide) return <HomeScreen traveller={email} />;
     if (page === "search") return <SearchScreen />;
     if (destination)
       return (
@@ -411,10 +403,10 @@ function Traveller() {
           }
         />
       );
-    if (kind === "flights") {
+    if (kind === "flights" || page === "home") {
       const to = DESTINATIONS.find((item) => item.airport === params.get("to"))?.airport;
       const initial = history.state?.flightSelection;
-      if (wide && !initial) return <DesktopFlights open={move} to={to} search={searchFlights} />;
+      if (wide && !initial) return <DesktopFlights open={move} to={to} initial={history.state?.flightDraft} search={searchFlights} />;
       return (
         <FlightSearchScreen
           initial={initial}
@@ -436,7 +428,7 @@ function Traveller() {
       const cityId = HOTEL_CITIES.find((city) => city.id === params.get("city"))?.id;
       const initial = history.state?.hotelSearch;
       return wide && !initial
-        ? <DesktopHotels open={move} cityId={cityId} search={searchHotels} />
+        ? <DesktopHotels open={move} cityId={cityId} initial={history.state?.hotelDraft} search={searchHotels} />
         : <HotelsScreen cityId={cityId} initial={initial} web={wide} />;
     }
     if (page === "holidays") return <HolidaysScreen />;
@@ -530,26 +522,22 @@ function Traveller() {
       </>
     );
   }
-  const desktopHome = wide && !launch && page === "home";
-  const desktopCatalog = desktopHome || (wide && ["flights", "hotels"].includes(kind));
+  const desktopCatalog = wide && !launch && ["home", "flights", "hotels"].includes(kind);
   return (
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>
         <div className={native ? "travel-viewport" : "travel-viewport travel-web"} lang={lang} dir={ar ? "rtl" : "ltr"}>
           {wide && !launch && page !== "onboarding" &&
-            <DesktopMasthead page={page} email={email} toggleLang={toggleLang} open={move} railExpanded={railExpanded}
-              toggleRail={desktopHome ? () => setRailPreference(!railExpanded) : undefined} />}
+            <DesktopMasthead page={page} email={email} toggleLang={toggleLang} open={move} />}
           <div
             lang={lang}
             dir={ar ? "rtl" : "ltr"}
             className="travel-device"
             data-screen={launch ? "splash" : kind}
             data-catalog={desktopCatalog || undefined}
-            data-rail={desktopHome ? railExpanded ? "expanded" : "compact" : undefined}
           >
             <OverlayRoot>
-              {desktopHome && <DesktopServiceRail open={move} compact={!railExpanded} />}
-              <main key={desktopHome ? "home" : view} className="travel-main absolute inset-0">
+              <main key={view} className="travel-main absolute inset-0">
                 {launch && page === "home" ? <SplashScreen onComplete={finishLaunch} /> : contents()}
               </main>
               <BottomNav
