@@ -5,7 +5,7 @@ from django.urls import include, path
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 
-from . import api, cron, google_sign_in, payments, profile, search, trips
+from . import api, cron, google_sign_in, guardian_rollout, payments, profile, search, trips
 from .deployment import redirect_legacy_page
 
 
@@ -66,6 +66,7 @@ urlpatterns = [
     path("payments/flutterwave/webhook", payments.webhook),
     path("internal/cron/mail", cron.mail),
     path("internal/cron/prune", cron.prune),
+    path("internal/cron/approval-guardian-schema", guardian_rollout.apply_schema),
     path("staff/", admin.site.urls),
     path("api/", include(web)),
     path("mobile/", include(device)),
