@@ -27,6 +27,17 @@ def travel_date(value):
     return day
 
 
+def passenger_counts(value):
+    counts = [value[key] for key in ("adults", "children", "infants")]
+    if (
+        any(type(n) is not int or n < 0 for n in counts)
+        or not counts[0]
+        or sum(counts) > 9
+        or counts[2] > counts[0]
+    ):
+        raise Invalid("Check the passenger counts.")
+
+
 def flight_search(value):
     if not isinstance(value, dict):
         raise Invalid("Check your flight search.")
@@ -51,14 +62,7 @@ def flight_search(value):
         or value["window"] not in tuple(WINDOWS)
     ):
         raise Invalid("Check the flight filters.")
-    counts = [value[key] for key in ("adults", "children", "infants")]
-    if (
-        any(type(n) is not int or n < 0 for n in counts)
-        or not counts[0]
-        or sum(counts) > 9
-        or counts[2] > counts[0]
-    ):
-        raise Invalid("Check the passenger counts.")
+    passenger_counts(value)
     previous = None
     for leg in legs:
         if not isinstance(leg, dict):
@@ -109,6 +113,36 @@ def flights(request, data):
             )
         )
     return {"results": results}
+
+
+@endpoint("POST")
+def flight_explore(request, data):
+    if not allowance("flight-search", remote(request), 90, 60):
+        raise Invalid("Search limit reached. Try again shortly.", 429)
+    fields(data, ["origin", "date", "returnDate", "cabin", "stops", "adults", "children", "infants"])
+    origin = data["origin"]
+    if not isinstance(origin, str) or not re.fullmatch(r"[A-Z]{3}", origin):
+        raise Invalid("Choose a departure airport.")
+    if data["cabin"] not in CABINS or data["stops"] not in ("direct", "any"):
+        raise Invalid("Check the flight filters.")
+    passenger_counts(data)
+    departure = travel_date(data["date"])
+    return_date = None if data["returnDate"] is None else travel_date(data["returnDate"])
+    if return_date is not None and return_date < departure:
+        raise Invalid("Flight legs must be in date order.")
+
+    flights = PublishedFlight.objects.filter(published=True, cabin=data["cabin"])
+    if data["stops"] == "direct":
+        flights = flights.filter(stops=0)
+    destinations = flights.filter(origin=origin, date=departure).exclude(destination=origin)
+    if return_date is not None:
+        returning = flights.filter(destination=origin, date=return_date).order_by().values("origin")
+        destinations = destinations.filter(destination__in=returning)
+    return {
+        "destinations": list(
+            destinations.order_by("destination").values_list("destination", flat=True).distinct()
+        )
+    }
 
 
 @endpoint("GET")

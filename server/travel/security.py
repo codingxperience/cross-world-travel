@@ -102,9 +102,9 @@ class Boundaries:
         if request.path.startswith("/staff/"):
             # Preserve same-origin request metadata for Django's CSRF checks.
             response["Referrer-Policy"] = "same-origin"
-        microphone = "(self)" if request.path == "/" else "()"
+        app_access = "(self)" if request.path == "/" else "()"
         response["Permissions-Policy"] = (
-            f"geolocation=(), camera=(), microphone={microphone}, payment=()"
+            f"geolocation={app_access}, camera=(), microphone={app_access}, payment=()"
         )
         response["Content-Security-Policy"] = "; ".join(
             [

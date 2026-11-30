@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
-import { ArrowRight, CalendarDays, Check, Coffee, Dumbbell, MapPin, Mountain, Sparkles, Star, Users, WavesHorizontal, Wifi, type LucideIcon } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, Coffee, Dumbbell, MapPin, Mountain, Search, Sparkles, Star, Users, WavesHorizontal, Wifi, type LucideIcon } from 'lucide-react'
 import { HOTEL_CITIES, HOTELS } from '@/data/hotels'
 import type { Amenity, Hotel } from '@/data/types'
 import { cn } from '@/lib/cn'
@@ -77,69 +77,36 @@ function HotelCard({ hotel, index, onBook }: { hotel: Hotel; index: number; onBo
   )
 }
 
-export function HotelsScreen({ cityId: initialCity }: { cityId?: string }) {
+export type HotelSearch = {
+  cityId: string
+  start: string
+  end: string
+  adults: number
+  rooms: number
+}
+
+function defaultSearch(cityId = 'cairo'): HotelSearch {
+  return { cityId, start: fromToday(21), end: fromToday(26), adults: 2, rooms: 1 }
+}
+
+export function HotelSearchForm({ initial, onSearch }: {
+  initial?: HotelSearch
+  onSearch: (query: HotelSearch) => void
+}) {
   const { t, tp, L, date } = useI18n()
-  const { push } = useNav()
-  const [cityId, setCityId] = useState(initialCity ?? 'cairo')
-  const [range, setRange] = useState({ start: fromToday(21), end: fromToday(26) })
-  const [rooms,setRooms] = useState(1)
-  const [adults, setAdults] = useState(2)
+  const [draft, setDraft] = useState(initial ?? defaultSearch)
   const [sheet, setSheet] = useState<'city' | 'dates' | 'guests' | null>(null)
-  const [shown, setShown] = useState(cityId)
-  const [loading, setLoading] = useState(false)
-
-  const city = HOTEL_CITIES.find((c) => c.id === cityId)!
-  const shownCity = HOTEL_CITIES.find((c) => c.id === shown)!
-  const nights = daysBetween(range.start, range.end)
+  const { cityId, start, end, rooms, adults } = draft
+  const city = HOTEL_CITIES.find((item) => item.id === cityId)!
   const fmt = (iso: string) => date(iso, { day: 'numeric', month: 'short' })
-
-  const search = () => {
-    setLoading(true)
-    window.setTimeout(() => {
-      setShown(cityId)
-      setLoading(false)
-    }, 800)
-  }
+  const update = (change: Partial<HotelSearch>) => setDraft((current) => ({ ...current, ...change }))
 
   return (
-    <Screen label={t('hotels.title')} header={<ScreenHeader title={t('hotels.title')} />} className="px-5 pb-10 pt-2">
-      <Card className="p-3">
-        <PickerField className="w-full" label={t('hotels.destination')} icon={<MapPin />} value={L(city.name)} onClick={() => setSheet('city')} />
-        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-          <PickerField label={t('hotels.dates')} icon={<CalendarDays />} value={`${fmt(range.start)} – ${fmt(range.end)}`} onClick={() => setSheet('dates')} />
-          <PickerField label={t('hotels.guests')} icon={<Users />} value={tp('common.adults', adults)+' · '+tp('booking.rooms', rooms)} onClick={() => setSheet('guests')} />
-        </div>
-        <Button block size="md" className="mt-3" loading={loading} onClick={search}>
-          {t('hotels.search')}
-        </Button>
-      </Card>
-
-      <div className="mt-8 flex items-end justify-between">
-        <h2 className="text-[18px] font-semibold">{t('hotels.results', { city: L(shownCity.name) })}</h2>
-        <span className="text-[12.5px] text-fg-subtle">{tp('common.nights', nights)}</span>
-      </div>
-
-      <AnimatePresence mode="wait" initial={false}>
-        {loading ? (
-          <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-4 space-y-4">
-            {[0, 1].map((i) => (
-              <div key={i} className="h-[330px] rounded-[24px] skeleton" />
-            ))}
-          </motion.div>
-        ) : (
-          <motion.div key={shown} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-4 space-y-4">
-            {HOTELS.filter((hotel) => hotel.cityId === shown).map((hotel, index) => (
-              <HotelCard
-                key={hotel.id}
-                hotel={hotel}
-                index={index}
-                onBook={() => push({ name: 'booking', item: { kind: 'hotel', hotelId: hotel.id, checkIn: range.start, checkOut: range.end, adults, rooms } })}
-              />
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
+    <form className="hotel-search-form" onSubmit={(event) => { event.preventDefault(); onSearch(draft) }}>
+      <PickerField label={t('hotels.destination')} icon={<MapPin />} value={L(city.name)} onClick={() => setSheet('city')} />
+      <PickerField label={t('hotels.dates')} icon={<CalendarDays />} value={fmt(start) + ' – ' + fmt(end)} onClick={() => setSheet('dates')} />
+      <PickerField label={t('hotels.guests')} icon={<Users />} value={tp('common.adults', adults) + ' · ' + tp('booking.rooms', rooms)} onClick={() => setSheet('guests')} />
+      <Button type="submit" icon={<Search size={18} />}>{t('hotels.search')}</Button>
       <Sheet open={sheet === 'city'} onClose={() => setSheet(null)} title={t('hotels.destination')} label={t('hotels.destination')}>
         <ul>
           {HOTEL_CITIES.map((option) => (
@@ -147,7 +114,7 @@ export function HotelsScreen({ cityId: initialCity }: { cityId?: string }) {
               <button
                 type="button"
                 onClick={() => {
-                  setCityId(option.id)
+                  update({ cityId: option.id })
                   setSheet(null)
                 }}
                 className="flex w-full items-center gap-3.5 py-3 text-start"
@@ -162,7 +129,7 @@ export function HotelsScreen({ cityId: initialCity }: { cityId?: string }) {
           ))}
         </ul>
       </Sheet>
-      <DatesSheet open={sheet === 'dates'} onClose={() => setSheet(null)} mode="range" start={range.start} end={range.end} onApply={(start, end) => end && setRange({ start, end })} />
+      <DatesSheet open={sheet === 'dates'} onClose={() => setSheet(null)} mode="range" start={start} end={end} onApply={(start, end) => end && update({ start, end })} />
       <Sheet
         open={sheet === 'guests'}
         onClose={() => setSheet(null)}
@@ -179,10 +146,40 @@ export function HotelsScreen({ cityId: initialCity }: { cityId?: string }) {
             <p className="text-[15px] font-semibold">{t('booking.adults')}</p>
             <p className="text-[12.5px] text-fg-subtle">{tp('booking.rooms', rooms)}</p>
           </div>
-          <Stepper label={t('booking.adults')} value={adults} min={1} max={9} onChange={n=>{setAdults(n);setRooms(r=>Math.min(r,n))}} />
+          <Stepper label={t('booking.adults')} value={adults} min={1} max={9} onChange={(n) => update({ adults: n, rooms: Math.min(rooms, n) })} />
         </div>
-        <div className="flex items-center justify-between py-3"><span>{L({en:'Rooms',ar:'الغرف'})}</span><Stepper label={L({en:'Rooms',ar:'الغرف'})} value={rooms} min={1} max={adults} onChange={setRooms} /></div>
+        <div className="flex items-center justify-between py-3"><span>{L({en:'Rooms',ar:'الغرف'})}</span><Stepper label={L({en:'Rooms',ar:'الغرف'})} value={rooms} min={1} max={adults} onChange={(n) => update({ rooms: n })} /></div>
       </Sheet>
+    </form>
+  )
+}
+
+export function HotelsScreen({ cityId, initial }: { cityId?: string; initial?: HotelSearch }) {
+  const { t, tp, L } = useI18n()
+  const { push } = useNav()
+  const [shown, setShown] = useState(() => initial ?? defaultSearch(cityId))
+  const city = HOTEL_CITIES.find((item) => item.id === shown.cityId)!
+  const nights = daysBetween(shown.start, shown.end)
+
+  return (
+    <Screen label={t('hotels.title')} header={<ScreenHeader title={t('hotels.title')} />} className="hotel-results px-5 pt-2" bottomInset={38}>
+      <Card className="p-3">
+        <HotelSearchForm initial={shown} onSearch={setShown} />
+      </Card>
+      <div className="mt-8 flex items-end justify-between gap-3">
+        <h2 className="text-xl font-semibold">{t('hotels.results', { city: L(city.name) })}</h2>
+        <span className="shrink-0 text-sm text-fg-muted">{tp('common.nights', nights)}</span>
+      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={shown.cityId} className="hotel-results-grid">
+          {HOTELS.filter((hotel) => hotel.cityId === shown.cityId).map((hotel, index) => (
+            <HotelCard key={hotel.id} hotel={hotel} index={index} onBook={() => push({
+              name: 'booking',
+              item: { kind: 'hotel', hotelId: hotel.id, checkIn: shown.start, checkOut: shown.end, adults: shown.adults, rooms: shown.rooms },
+            })} />
+          ))}
+        </motion.div>
+      </AnimatePresence>
     </Screen>
   )
 }

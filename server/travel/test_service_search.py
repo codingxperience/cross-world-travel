@@ -117,6 +117,36 @@ class ServiceSearchTests(TestCase):
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["flightSearch"], self.query)
 
+    def test_guest_explore_requires_matching_published_return_and_cabin(self):
+        return_day = self.day + timedelta(days=7)
+        fixtures = [
+            ("KHX", "EBB", self.day, "economy", 0, True),
+            ("KHX", "EBB", self.day, "economy", 1, True),
+            ("EBB", "KHX", return_day, "economy", 0, True),
+            ("KHX", "NBO", self.day, "economy", 1, True),
+            ("NBO", "KHX", return_day, "economy", 0, False),
+            ("KHX", "JRO", self.day, "business", 0, True),
+            ("KHX", "DAR", return_day, "economy", 0, True),
+        ]
+        for index, (origin, destination, day, cabin, stops, published) in enumerate(fixtures):
+            PublishedFlight.objects.create(
+                origin=origin, destination=destination, date=day, departure="08:30",
+                cabin=cabin, stops=stops, published=published, duration=90,
+                airline="Fixture Air", number=f"QA{index}",
+            )
+        query = {
+            "origin": "KHX", "date": str(self.day), "returnDate": None,
+            "cabin": "economy", "stops": "any", "adults": 1, "children": 0, "infants": 0,
+        }
+        result = self.post("flight-explore", query)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json(), {"destinations": ["EBB", "NBO"]})
+        for filters in ({"returnDate": str(return_day)}, {"stops": "direct"}):
+            result = self.post("flight-explore", query | filters)
+            self.assertEqual(result.json(), {"destinations": ["EBB"]})
+        for invalid in ({"origin": "invalid"}, {"returnDate": str(self.day - timedelta(days=1))}, {"adults": 0}):
+            self.assertEqual(self.post("flight-explore", query | invalid).status_code, 400)
+
     def test_explicit_rooms_and_currency(self):
         self.client.force_login(self.user)
         payload = self.details | {"service": "hotel", "rooms": 2}

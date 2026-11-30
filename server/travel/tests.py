@@ -136,11 +136,13 @@ class DeploymentBoundaryTests(SimpleTestCase):
 
     def test_support_shell_allows_blob_previews_and_microphone_only_on_app(self):
         app = self.client.get("/")
+        self.assertIn("geolocation=(self)", app["Permissions-Policy"])
         self.assertEqual(app["Permissions-Policy"].split("microphone=")[1].split(",")[0], "(self)")
         self.assertIn("img-src 'self' data: blob:", app["Content-Security-Policy"])
         self.assertIn("media-src 'self' blob:", app["Content-Security-Policy"])
 
         staff = self.client.get("/staff/login/")
+        self.assertIn("geolocation=()", staff["Permissions-Policy"])
         self.assertEqual(staff["Permissions-Policy"].split("microphone=")[1].split(",")[0], "()")
 
     def test_production_mail_requires_authenticated_sender_credentials(self):

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Check, Luggage, Plane, Search } from 'lucide-react'
-import { AIRPORTS, getAirport } from '@/data/airports'
+import { useEffect, useState } from 'react'
+import { Luggage, Plane } from 'lucide-react'
+import { getAirport } from '@/data/airports'
 import type { Cabin, Flight } from '@/data/types'
 import { cn } from '@/lib/cn'
 import type { TKey } from '@/lib/i18n'
@@ -158,79 +158,6 @@ export function SegmentTimeline({ flight, label }: { flight: Flight; label: stri
         </div>
       </div>
     </div>
-  )
-}
-
-export function AirportSheet({
-  open,
-  onClose,
-  title,
-  selected,
-  exclude,
-  onSelect,
-}: {
-  open: boolean
-  onClose: () => void
-  title: string
-  selected: string
-  exclude?: string
-  onSelect: (code: string) => void
-}) {
-  const { t, L } = useI18n()
-  const [query, setQuery] = useState('')
-  const normalized = query.trim().toLowerCase()
-  const matches = useMemo(
-    () =>
-      AIRPORTS.filter((a) => a.code !== exclude).filter(
-        (a) => !normalized || [a.code, a.city.en, a.name.en].some((s) => s.toLowerCase().includes(normalized)) || [a.city.ar, a.name.ar].some((s) => s.includes(query.trim())),
-      ),
-    [exclude, normalized, query],
-  )
-  const groups = [
-    { title: t('flights.ukAirports'), items: matches.filter((a) => a.uk) },
-    { title: t('flights.destinations'), items: matches.filter((a) => !a.uk) },
-  ].filter((group) => group.items.length)
-
-  return (
-    <Sheet open={open} onClose={onClose} title={title} label={title}>
-      <div className="flex h-12 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 focus-within:border-brand-orange/70">
-        <Search className="size-5 text-fg-subtle" aria-hidden />
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('flights.searchAirport')}
-          aria-label={t('flights.searchAirport')}
-          className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-fg-subtle focus-visible:outline-none"
-        />
-      </div>
-      {groups.length === 0 && <p className="py-10 text-center text-[14px] text-fg-muted">{t('flights.noAirports')}</p>}
-      {groups.map((group) => (
-        <div key={group.title} className="mt-5">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{group.title}</p>
-          <ul className="mt-1">
-            {group.items.map((airport) => (
-              <li key={airport.code}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelect(airport.code)
-                    onClose()
-                  }}
-                  className="flex w-full items-center gap-3.5 rounded-2xl py-3 text-start"
-                >
-                  <span className="grid h-10 w-12 shrink-0 place-items-center rounded-[12px] bg-white/[0.06] text-[13px] font-bold tracking-[0.04em]">{airport.code}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">{L(airport.city)}</span>
-                    <span className="block truncate text-[12.5px] text-fg-muted">{L(airport.name)}</span>
-                  </span>
-                  {airport.code === selected && <Check className="size-5 text-brand-orange" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </Sheet>
   )
 }
 

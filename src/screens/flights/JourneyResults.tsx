@@ -31,10 +31,12 @@ type Option = {
 export function JourneyResults({
   initial,
   edit,
+  onBack,
   onEnquire,
 }: {
   initial: Journey;
   edit: () => void;
+  onBack?: () => void;
   onEnquire?: (j: Journey) => void;
 }) {
   const { L, t, duration, date, money } = useI18n(),
@@ -109,114 +111,131 @@ export function JourneyResults({
   return (
     <Screen
       label={t("flights.title")}
-      header={<ScreenHeader title={t("flights.title")} onBack={edit} />}
-      className="space-y-4 px-5 pb-10"
+      header={<ScreenHeader title={t("flights.title")} onBack={onBack ?? edit} />}
+      className="flight-results px-5 pt-4"
+      bottomInset={35}
     >
-      <h2 className="heading text-2xl">{copy("Flight options", "خيارات الرحلات")}</h2>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm">
-          {copy("Stops", "التوقفات")}
-          <select
-            className="mt-1 w-full rounded-xl bg-ink-800 p-2"
-            value={query.stops}
-            onChange={(e) => setQuery({ ...query, stops: e.target.value as Journey["stops"] })}
-          >
-            <option value="any">{copy("Any stops", "أي عدد")}</option>
-            <option value="direct">{t("flights.directOnly")}</option>
-            <option value="one">{copy("Up to one stop", "حتى توقف واحد")}</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          {copy("Departure time", "وقت المغادرة")}
-          <select
-            className="mt-1 w-full rounded-xl bg-ink-800 p-2"
-            value={query.window}
-            onChange={(e) => setQuery({ ...query, window: e.target.value as Journey["window"] })}
-          >
-            <option value="any">{copy("Any time", "أي وقت")}</option>
-            <option value="morning">00:00–11:59</option>
-            <option value="afternoon">12:00–17:59</option>
-            <option value="evening">18:00–23:59</option>
-          </select>
-        </label>
-      </div>
-      <label className="block text-sm">
-        {copy("Sort by", "ترتيب حسب")}
-        <select
-          className="ms-2 rounded-xl bg-ink-800 p-2"
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
+      <h1 className="heading text-3xl">{copy("Flight options", "خيارات الرحلات")}</h1>
+      <div className="flight-results-grid">
+        <aside
+          className="flight-results-filters"
+          aria-label={copy("Flight filters", "تصفية الرحلات")}
         >
-          <option value="departure">{copy("Departure time", "وقت المغادرة")}</option>
-          <option value="fastest">{t("flights.sort.fastest")}</option>
-          {!live && <option value="cheapest">{t("flights.sort.cheapest")}</option>}
-        </select>
-      </label>
-      {error ? (
-        <div role="alert">
-          {copy("The flight list could not be loaded.", "تعذر تحميل الرحلات.")}{" "}
-          <button onClick={() => setRetry((n) => n + 1)}>{copy("Retry", "إعادة المحاولة")}</button>
-        </div>
-      ) : !groups ? (
-        <p role="status">{copy("Searching…", "جارٍ البحث…")}</p>
-      ) : (
-        query.legs.map((leg, i) => (
-          <section key={i}>
-            <h3 className="font-semibold">
-              <bdi>
-                {leg.from} → {leg.to}
-              </bdi>{" "}
-              · {date(leg.date, { day: "numeric", month: "short" })}
-            </h3>
-            {groups[i]?.length ? (
-              [...groups[i]]
-                .sort((a, b) =>
-                  sort === "fastest"
-                    ? a.duration - b.duration
-                    : sort === "cheapest"
-                      ? (a.price ?? 0) - (b.price ?? 0)
-                      : a.departure.localeCompare(b.departure),
-                )
-                .map((f, n) => (
-                  <Card key={n} className="my-2 p-4">
-                    <strong>
-                      {f.airline} · {f.number}
-                    </strong>
-                    <p>
-                      {f.departure.slice(0, 5)} · {duration(f.duration)} ·{" "}
-                      {f.stops === 0
-                        ? t("common.direct")
-                        : String(f.stops) + " " + copy("stops", "توقفات")}
-                    </p>
-                    {f.price !== undefined && <p>{money(f.price)}</p>}
-                    {!live && i === 0 && query.mode !== "multi" && f.id && (
-                      <button
-                        className="mt-2 text-orange-300"
-                        onClick={() =>
-                          push({ name: "flightDetails", query: legacy(leg), flightId: f.id! })
-                        }
-                      >
-                        {copy("View fares", "عرض الأسعار")}
-                      </button>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-sm">
+              {copy("Stops", "التوقفات")}
+              <select
+                className="mt-1 w-full rounded-xl bg-ink-800 p-2"
+                value={query.stops}
+                onChange={(e) => setQuery({ ...query, stops: e.target.value as Journey["stops"] })}
+              >
+                <option value="any">{copy("Any stops", "أي عدد")}</option>
+                <option value="direct">{t("flights.directOnly")}</option>
+                <option value="one">{copy("Up to one stop", "حتى توقف واحد")}</option>
+              </select>
+            </label>
+            <label className="text-sm">
+              {copy("Departure time", "وقت المغادرة")}
+              <select
+                className="mt-1 w-full rounded-xl bg-ink-800 p-2"
+                value={query.window}
+                onChange={(e) =>
+                  setQuery({ ...query, window: e.target.value as Journey["window"] })
+                }
+              >
+                <option value="any">{copy("Any time", "أي وقت")}</option>
+                <option value="morning">00:00–11:59</option>
+                <option value="afternoon">12:00–17:59</option>
+                <option value="evening">18:00–23:59</option>
+              </select>
+            </label>
+          </div>
+          <label className="block text-sm">
+            {copy("Sort by", "ترتيب حسب")}
+            <select
+              className="ms-2 rounded-xl bg-ink-800 p-2"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="departure">{copy("Departure time", "وقت المغادرة")}</option>
+              <option value="fastest">{t("flights.sort.fastest")}</option>
+              {!live && <option value="cheapest">{t("flights.sort.cheapest")}</option>}
+            </select>
+          </label>
+        </aside>
+        <div className="flight-results-list">
+          {error ? (
+            <div role="alert">
+              {copy("The flight list could not be loaded.", "تعذر تحميل الرحلات.")}{" "}
+              <button onClick={() => setRetry((n) => n + 1)}>
+                {copy("Retry", "إعادة المحاولة")}
+              </button>
+            </div>
+          ) : !groups ? (
+            <p role="status">{copy("Searching…", "جارٍ البحث…")}</p>
+          ) : (
+            query.legs.map((leg, i) => (
+              <section key={i}>
+                <h3 className="font-semibold">
+                  <bdi>
+                    {leg.from} → {leg.to}
+                  </bdi>{" "}
+                  · {date(leg.date, { day: "numeric", month: "short" })}
+                </h3>
+                {groups[i]?.length ? (
+                  [...groups[i]]
+                    .sort((a, b) =>
+                      sort === "fastest"
+                        ? a.duration - b.duration
+                        : sort === "cheapest"
+                          ? (a.price ?? 0) - (b.price ?? 0)
+                          : a.departure.localeCompare(b.departure),
+                    )
+                    .map((f, n) => (
+                      <Card key={n} className="my-2 p-4">
+                        <strong>
+                          {f.airline} · {f.number}
+                        </strong>
+                        <p>
+                          {f.departure.slice(0, 5)} · {duration(f.duration)} ·{" "}
+                          {f.stops === 0
+                            ? t("common.direct")
+                            : String(f.stops) + " " + copy("stops", "توقفات")}
+                        </p>
+                        {f.price !== undefined && <p>{money(f.price)}</p>}
+                        {!live && i === 0 && query.mode !== "multi" && f.id && (
+                          <button
+                            className="mt-2 text-orange-300"
+                            onClick={() =>
+                              push({ name: "flightDetails", query: legacy(leg), flightId: f.id! })
+                            }
+                          >
+                            {copy("View fares", "عرض الأسعار")}
+                          </button>
+                        )}
+                      </Card>
+                    ))
+                ) : (
+                  <p className="my-2 text-sm text-fg-muted">
+                    {copy(
+                      "No published flights match this search.",
+                      "لا توجد رحلات منشورة تطابق بحثك.",
                     )}
-                  </Card>
-                ))
-            ) : (
-              <p className="my-2 text-sm text-fg-muted">
-                {copy("No published flights match this search.", "لا توجد رحلات منشورة تطابق بحثك.")}
-              </p>
-            )}
-          </section>
-        ))
-      )}
-      {onEnquire && (
-        <Button block onClick={() => onEnquire(query)}>
-          {copy("Request flight quote", "طلب عرض طيران")}
-        </Button>
-      )}
-      <Button block variant="secondary" onClick={edit}>
-        {t("flights.edit")}
-      </Button>
+                  </p>
+                )}
+              </section>
+            ))
+          )}
+          {onEnquire && (
+            <Button block onClick={() => onEnquire(query)}>
+              {copy("Request flight quote", "طلب عرض طيران")}
+            </Button>
+          )}
+          <Button block variant="secondary" onClick={edit}>
+            {t("flights.edit")}
+          </Button>
+        </div>
+      </div>
     </Screen>
   );
 }

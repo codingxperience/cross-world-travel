@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { MotionConfig } from "motion/react";
 import { ChevronLeft, TicketsPlane } from "lucide-react";
@@ -11,13 +11,14 @@ import { BottomNav } from "@/navigation/BottomNav";
 import { DestinationScreen } from "@/screens/explore/Destination";
 import { SplashScreen } from "@/screens/welcome/Splash";
 import { OnboardingScreen } from "@/screens/welcome/Onboarding";
+import { DesktopHome, DesktopMasthead } from "@/screens/explore/DesktopHome";
 import { HomeScreen } from "@/screens/explore/Home";
 import { SearchScreen } from "@/screens/explore/Search";
 import type { Journey } from "@/screens/flights/JourneyResults";
-import { FlightSearchScreen } from "@/screens/flights/FlightSearch";
+import { FlightSearchScreen, type FlightSelection } from "@/screens/flights/FlightSearch";
 import { ProfileScreen } from "@/screens/profile/Profile";
 import { SavedScreen } from "@/screens/profile/Saved";
-import { HotelsScreen } from "@/screens/services/Hotels";
+import { HotelsScreen, type HotelSearch } from "@/screens/services/Hotels";
 import { HolidaysScreen } from "@/screens/services/Holidays";
 import { EgyptScreen } from "@/screens/services/Egypt";
 import { ApplicationScreen } from "@/screens/services/Application";
@@ -46,6 +47,14 @@ const tabs: Record<Tab, string> = {
   profile: "profile",
 };
 const native = Capacitor.isNativePlatform();
+const wideWeb = matchMedia("(min-width: 768px)");
+function subscribeWideWeb(listener: () => void) {
+  wideWeb.addEventListener("change", listener);
+  return () => wideWeb.removeEventListener("change", listener);
+}
+function isWideWeb() {
+  return !native && wideWeb.matches;
+}
 restoreGoogleReturn();
 const initialToken = new URLSearchParams(location.hash.slice(1)).get("setup") || "";
 if (initialToken) history.replaceState(null, "", "#account");
@@ -57,9 +66,13 @@ function current() {
     "home"
   );
 }
-function move(next: string, flightSearch?: Journey) {
+function move(next: string, state: {
+  flightSearch?: Journey;
+  flightSelection?: FlightSelection;
+  hotelSearch?: HotelSearch;
+} = {}) {
   if (current() === next) return;
-  history.pushState({ travelBack: current(), flightSearch }, "", "#" + next);
+  history.pushState({ travelBack: current(), ...state }, "", "#" + next);
   window.dispatchEvent(new Event("hashchange"));
 }
 function back() {
@@ -78,6 +91,7 @@ export function TravelApp() {
 }
 
 function Traveller() {
+  const wide = useSyncExternalStore(subscribeWideWeb, isWideWeb);
   const [launch, setLaunch] = useState(
     () =>
       current() === "home" && !location.hash && !new URLSearchParams(location.search).has("screen"),
@@ -122,7 +136,7 @@ function Traveller() {
     if (date) query.set("date", date);
     if (groupSize) query.set("people", String(groupSize));
     if (options.rooms) query.set("rooms", String(options.rooms));
-    move("new?" + query, options.flightSearch);
+    move("new?" + query, { flightSearch: options.flightSearch });
   }
   useEffect(() => {
     let active = true;
@@ -346,7 +360,10 @@ function Traveller() {
         />
       );
     }
-    if (page === "home") return <HomeScreen traveller={email} />;
+    if (page === "home") return wide ? (
+      <DesktopHome searchFlights={(flightSelection) => move("flights", { flightSelection })}
+        searchHotels={(hotelSearch) => move("hotels", { hotelSearch })} openPolicy={move} />
+    ) : <HomeScreen traveller={email} />;
     if (page === "search") return <SearchScreen />;
     if (destination)
       return (
@@ -367,6 +384,7 @@ function Traveller() {
     if (kind === "flights")
       return (
         <FlightSearchScreen
+          initial={history.state?.flightSelection}
           onEnquire={(j) =>
             plan(
               "flight",
@@ -384,7 +402,7 @@ function Traveller() {
           }
         />
       );
-    if (page === "hotels") return <HotelsScreen />;
+    if (page === "hotels") return <HotelsScreen initial={history.state?.hotelSearch} />;
     if (page === "holidays") return <HolidaysScreen />;
     if (page === "umrah")
       return <UmrahScreen onHajj={() => plan("umrah", t("Hajj, Makkah", "الحج، مكة المكرمة"))} />;
@@ -479,7 +497,9 @@ function Traveller() {
   return (
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>
-        <div className={native ? "travel-viewport" : "travel-viewport travel-web"}>
+        <div className={native ? "travel-viewport" : "travel-viewport travel-web"} lang={lang} dir={ar ? "rtl" : "ltr"}>
+          {wide && !launch && page !== "onboarding" &&
+            <DesktopMasthead page={page} email={email} toggleLang={toggleLang} open={move} />}
           <div
             lang={lang}
             dir={ar ? "rtl" : "ltr"}
@@ -492,7 +512,7 @@ function Traveller() {
               </main>
               <BottomNav
                 visible={
-                  !launch &&
+                  !wide && !launch &&
                   ["home", "requests", "profile", "support"].includes(page) &&
                   (!restricted || Boolean(email))
                 }

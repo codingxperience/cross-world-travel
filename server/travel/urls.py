@@ -26,6 +26,7 @@ def shell(request):
 
 endpoints = [
     ("flight-search", search.flights),
+    ("flight-explore", search.flight_explore),
     ("approval-countries", search.approval_countries),
     ("approval-price", trips.approval_price),
     ("approval", trips.create_approval),

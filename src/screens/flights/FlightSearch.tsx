@@ -1,275 +1,300 @@
-import { motion } from "motion/react";
-import { useState } from "react";
-import { ArrowRight, ArrowUpDown, CalendarDays, Clock3, Plus, Search, Users } from "lucide-react";
-import { JourneyResults, type Journey, type Leg } from "./JourneyResults";
-import { AIRPORTS, getAirport } from "@/data/airports";
-import type { Cabin, FlightQuery } from "@/data/types";
-import { cn } from "@/lib/cn";
+import { useEffect, useState } from "react";
+import {
+  ArrowLeftRight,
+  CalendarDays,
+  Globe2,
+  PlaneLanding,
+  PlaneTakeoff,
+  Plus,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
+import { curatedAirports, loadAirportDirectory, type AirportPlace } from "@/data/airportDirectory";
+import type { Cabin } from "@/data/types";
 import { fromToday, TODAY_ISO } from "@/lib/dates";
-import { useI18n, useLiveApp, useNav } from "@/state/store";
+import { useI18n, useLiveApp } from "@/state/store";
 import { Button } from "@/ui/Button";
 import { Segmented } from "@/ui/Controls";
 import { PickerField } from "@/ui/Field";
 import { Heading } from "@/ui/Heading";
-import { Card, SectionHeader } from "@/ui/Misc";
-import { FLIP_RTL, SPRING } from "@/ui/motion";
-import { Screen, ScreenHeader, StickyFooter } from "@/ui/Screen";
-import { AirportSheet, cabinKey, DatesSheet, PassengersSheet } from "./parts";
+import { Screen, ScreenHeader } from "@/ui/Screen";
+import { AirportPicker } from "./AirportPicker";
+import { ExploreFlights, type ExploreQuery } from "./ExploreFlights";
+import { JourneyResults, type Journey, type Leg } from "./JourneyResults";
+import { cabinKey, DatesSheet, PassengersSheet } from "./parts";
 
-type SheetName = "from" | "to" | "dates" | "pax";
+export type FlightSelection =
+  | { kind: "journey"; query: Journey }
+  | { kind: "explore"; query: ExploreQuery };
 
-const RECENT: FlightQuery[] = [
-  {
-    tripType: "return",
-    from: "LHR",
-    to: "IST",
-    depart: fromToday(35),
-    ret: fromToday(39),
-    adults: 2,
-    children: 0,
-    infants: 0,
-    cabin: "economy",
-  },
-  {
-    tripType: "return",
-    from: "MAN",
-    to: "JED",
-    depart: fromToday(60),
-    ret: fromToday(70),
-    adults: 1,
-    children: 0,
-    infants: 0,
-    cabin: "premium",
-  },
-];
+type AirportField = { field: "from" | "to"; index: number };
+type Passengers = { adults: number; children: number; infants: number; cabin: Cabin };
+const defaultPassengers: Passengers = { adults: 1, children: 0, infants: 0, cabin: "economy" };
 
-function AirportRow({
-  label,
-  code,
-  onClick,
-}: {
-  label: string;
-  code: string;
-  onClick: () => void;
-}) {
-  const { L } = useI18n();
-  const airport = getAirport(code);
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full flex-col items-start px-4 py-3.5 pe-20 text-start"
-    >
-      <span className="text-[12px] font-medium text-fg-subtle">{label}</span>
-      <span className="mt-1 flex items-baseline gap-2.5">
-        <span className="heading text-[26px] leading-none tracking-[0.01em]">{airport.code}</span>
-        <span className="text-[15px] font-semibold">{L(airport.city)}</span>
-      </span>
-      <span className="mt-1 text-[12.5px] text-fg-muted">{L(airport.name)}</span>
-    </button>
-  );
-}
-
-export function FlightSearchScreen({
+export function FlightSearchForm({
   to: initialTo,
-  onEnquire,
+  initial,
+  onSearch,
 }: {
   to?: string;
-  onEnquire?: (j: Journey) => void;
+  initial?: FlightSelection;
+  onSearch: (selection: FlightSelection) => void;
 }) {
   const { t, tp, L, date } = useI18n();
   const live = useLiveApp();
-  const { push } = useNav();
-  const [tripType, setTripType] = useState<Journey["mode"]>("return");
-  const [from, setFrom] = useState("LHR");
-  const [to, setTo] = useState(initialTo ?? "CAI");
-  const [depart, setDepart] = useState(fromToday(21));
-  const [ret, setRet] = useState(fromToday(28));
-  const [pax, setPax] = useState<{
-    adults: number;
-    children: number;
-    infants: number;
-    cabin: Cabin;
-  }>({ adults: 1, children: 0, infants: 0, cabin: "economy" });
-  const [sheet, setSheet] = useState<SheetName | null>(null);
-  const [extra, setExtra] = useState<Leg[]>([
-    { from: initialTo ?? "CAI", to: initialTo === "JED" ? "LHR" : "JED", date: fromToday(28) },
-  ]);
-  const [results, setResults] = useState<Journey | null>(null);
+  const journey = initial?.kind === "journey" ? initial.query : undefined;
+  const explore = initial?.kind === "explore" ? initial.query : undefined;
+  const [tripType, setTripType] = useState<Journey["mode"]>(
+    journey?.mode ?? (explore && !explore.returnDate ? "oneway" : "return"),
+  );
+  const [first, setFirst] = useState<Leg>(
+    journey?.legs[0] ?? {
+      from: explore?.origin ?? (live ? "" : "LHR"),
+      to: initialTo ?? (live ? "" : "CAI"),
+      date: explore?.date ?? fromToday(21),
+    },
+  );
+  const [ret, setRet] = useState(
+    journey?.mode === "return" ? journey.legs[1].date : (explore?.returnDate ?? fromToday(28)),
+  );
+  const [pax, setPax] = useState<Passengers>(() => {
+    const query = journey ?? explore;
+    return query
+      ? {
+          adults: query.adults,
+          children: query.children,
+          infants: query.infants,
+          cabin: query.cabin,
+        }
+      : defaultPassengers;
+  });
+  const [everywhere, setEverywhere] = useState(Boolean(explore));
+  const [direct, setDirect] = useState((journey ?? explore)?.stops === "direct");
+  const [sheet, setSheet] = useState<"dates" | "pax" | AirportField | null>(null);
+  const [extra, setExtra] = useState<Leg[]>(journey?.mode === "multi" ? journey.legs.slice(1) : []);
+  const [picked, setPicked] = useState<Record<string, AirportPlace>>({});
   const [invalid, setInvalid] = useState("");
-  const [turns, setTurns] = useState(0);
-
   const travellers = pax.adults + pax.children + pax.infants;
-  const fmt = (iso: string) => date(iso, { weekday: "short", day: "numeric", month: "short" });
+  const format = (iso: string) => date(iso, { weekday: "short", day: "numeric", month: "short" });
+
+  useEffect(() => {
+    if (!live || !initial) return;
+    let active = true;
+    const codes = new Set(
+      journey ? journey.legs.flatMap((leg) => [leg.from, leg.to]) : [explore?.origin],
+    );
+    loadAirportDirectory()
+      .then((directory) => {
+        if (!active) return;
+        const labels = Object.fromEntries(
+          directory.filter(({ code }) => codes.has(code)).map((airport) => [airport.code, airport]),
+        );
+        setPicked((current) => ({ ...labels, ...current }));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [live, initial, journey, explore]);
+
+  function setMode(mode: Journey["mode"]) {
+    setTripType(mode);
+    setInvalid("");
+    if (mode === "multi") {
+      setEverywhere(false);
+      if (extra.length === 0)
+        setExtra([{ from: first.to, to: "", date: ret < first.date ? first.date : ret }]);
+    }
+  }
+
+  function updateLeg(index: number, change: Partial<Leg>) {
+    setInvalid("");
+    if (index === 0) setFirst((leg) => ({ ...leg, ...change }));
+    const previousDestination = index === 0 ? first.to : extra[index - 1].to;
+    setExtra((legs) =>
+      legs.map((leg, i) => {
+        if (i === index - 1) return { ...leg, ...change };
+        if (i === index && change.to != null && leg.from === previousDestination)
+          return { ...leg, from: change.to };
+        return leg;
+      }),
+    );
+  }
+
   function search() {
-    const legs: Leg[] = [
-      { from, to, date: depart },
+    const dates = [
+      first.date,
+      ...(tripType === "multi" ? extra.map((leg) => leg.date) : tripType === "return" ? [ret] : []),
+    ];
+    if (dates.some((day, i) => day < TODAY_ISO || day > fromToday(730) || day < dates[i - 1])) {
+      setInvalid(
+        L({ en: "Choose valid dates in travel order.", ar: "اختر تواريخ صحيحة بترتيب السفر." }),
+      );
+      return;
+    }
+    const stops = direct ? "direct" : "any";
+    if (everywhere && first.from) {
+      onSearch({
+        kind: "explore",
+        query: {
+          origin: first.from,
+          date: first.date,
+          returnDate: tripType === "return" ? ret : null,
+          stops,
+          ...pax,
+        },
+      });
+      return;
+    }
+    const legs = [
+      first,
       ...(tripType === "multi"
         ? extra
         : tripType === "return"
-          ? [{ from: to, to: from, date: ret }]
+          ? [{ from: first.to, to: first.from, date: ret }]
           : []),
     ];
-    if (
-      legs.some(
-        (l, i) =>
-          !l.date ||
-          l.date < TODAY_ISO ||
-          l.date > fromToday(730) ||
-          l.from === l.to ||
-          (i > 0 && l.date < legs[i - 1].date),
-      )
-    ) {
+    if (legs.some((leg) => !leg.from || !leg.to || leg.from === leg.to)) {
       setInvalid(
         L({
-          en: "Choose different airports for each leg and dates in travel order.",
-          ar: "اختر مطارات مختلفة لكل رحلة وتواريخ بالترتيب.",
+          en: "Choose different departure and arrival airports for each flight.",
+          ar: "اختر مطاري مغادرة ووصول مختلفين لكل رحلة.",
         }),
       );
       return;
     }
-    setInvalid("");
-    setResults({ mode: tripType, legs, ...pax, stops: "any", window: "any" });
+    onSearch({ kind: "journey", query: { mode: tripType, legs, ...pax, stops, window: "any" } });
   }
-  if (results)
-    return <JourneyResults initial={results} edit={() => setResults(null)} onEnquire={onEnquire} />;
 
-  const swap = () => {
-    setFrom(to);
-    setTo(from);
-    setTurns((n) => n + 1);
-  };
+  function airportField(leg: Leg, field: AirportField["field"], index = 0) {
+    const origin = field === "from";
+    const anywhere = !origin && index === 0 && everywhere;
+    const airport = picked[leg[field]] ?? curatedAirports.find((item) => item.code === leg[field]);
+    const value = anywhere
+      ? L({ en: "Everywhere", ar: "كل الوجهات" })
+      : airport
+        ? `${L(airport.city)} (${airport.code})`
+        : leg[field] ||
+          L(
+            origin
+              ? { en: "Choose departure", ar: "اختر المغادرة" }
+              : { en: "Choose destination", ar: "اختر الوجهة" },
+          );
+    const Icon = anywhere ? Globe2 : origin ? PlaneTakeoff : PlaneLanding;
+    return (
+      <PickerField
+        label={t(origin ? "flights.from" : "flights.to")}
+        icon={<Icon />}
+        value={value}
+        className="flight-search-field"
+        onClick={() => setSheet({ field, index })}
+      />
+    );
+  }
 
+  const activeLeg =
+    typeof sheet === "object" && sheet
+      ? sheet.index === 0
+        ? first
+        : extra[sheet.index - 1]
+      : null;
   return (
-    <Screen
-      label={t("flights.title")}
-      header={<ScreenHeader title={t("flights.title")} />}
-      footer={
-        <StickyFooter>
-          <Button block onClick={search} icon={<Search className="size-5" />}>
-            {t("flights.search")}
-          </Button>
-        </StickyFooter>
-      }
-      className="px-5 pt-2"
+    <form
+      className="flight-search-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        search();
+      }}
     >
-      <Heading as="h2" size="xl">
-        {t("flights.heading")}
-      </Heading>
-
       <Segmented
-        className="mt-6"
-        label={t("flights.title")}
+        className="flight-search-modes"
+        label={L({ en: "Trip type", ar: "نوع الرحلة" })}
         value={tripType}
-        onChange={setTripType}
+        onChange={setMode}
         options={[
           { value: "return", label: t("flights.return") },
           { value: "oneway", label: t("flights.oneway") },
           { value: "multi", label: L({ en: "Multi-city", ar: "مدن متعددة" }) },
         ]}
       />
-
-      <Card className="relative mt-4">
-        <AirportRow label={t("flights.from")} code={from} onClick={() => setSheet("from")} />
-        <div className="mx-4 border-t border-white/[0.06]" />
-        <AirportRow label={t("flights.to")} code={to} onClick={() => setSheet("to")} />
-        <motion.button
-          type="button"
-          onClick={swap}
-          aria-label={t("flights.swap")}
-          animate={{ rotate: turns * 180 }}
-          transition={SPRING}
-          whileTap={{ scale: 0.9 }}
-          className="absolute end-5 top-1/2 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-brand-orange text-ink-950 shadow-[0_12px_24px_-10px_rgba(243,99,36,0.9)]"
-        >
-          <ArrowUpDown className="size-5" />
-        </motion.button>
-      </Card>
-
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <PickerField
-          label={t("flights.depart")}
-          icon={<CalendarDays />}
-          value={fmt(depart)}
-          onClick={() => setSheet("dates")}
-        />
-        {tripType === "return" ? (
-          <PickerField
-            label={t("flights.returnDate")}
-            icon={<CalendarDays />}
-            value={fmt(ret)}
-            onClick={() => setSheet("dates")}
-          />
-        ) : tripType === "oneway" ? (
+      <div className="flight-search-main-row">
+        <div className="flight-search-route">
+          {airportField(first, "from")}
           <button
             type="button"
-            onClick={() => setTripType("return")}
-            className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 text-[14px] font-semibold text-fg-muted transition-colors hover:text-fg"
+            className="flight-search-swap"
+            aria-label={t("flights.swap")}
+            disabled={everywhere || !first.from || !first.to}
+            onClick={() => updateLeg(0, { from: first.to, to: first.from })}
           >
-            <Plus className="size-4" />
-            {t("flights.addReturn")}
+            <ArrowLeftRight size={17} aria-hidden />
           </button>
-        ) : null}
+          {airportField(first, "to")}
+        </div>
+        <PickerField
+          className="flight-search-field"
+          label={
+            tripType === "return"
+              ? L({ en: "Travel dates", ar: "تواريخ السفر" })
+              : t("flights.depart")
+          }
+          icon={<CalendarDays />}
+          value={
+            tripType === "return" ? `${format(first.date)} – ${format(ret)}` : format(first.date)
+          }
+          onClick={() => setSheet("dates")}
+        />
+        <PickerField
+          className="flight-search-field"
+          label={t("flights.passengers")}
+          icon={<Users />}
+          value={`${tp("common.travellers", travellers)} · ${t(cabinKey(pax.cabin))}`}
+          onClick={() => setSheet("pax")}
+        />
       </div>
       {tripType === "multi" && (
-        <div className="mt-4 space-y-3">
-          {extra.map((leg, i) => {
-            function update(change: Partial<Leg>) {
-              setExtra((all) =>
-                all.map((old, index) => (index === i ? { ...old, ...change } : old)),
-              );
-            }
-            return (
-              <Card className="space-y-2 p-4" key={i}>
-                <h3 className="font-semibold">
-                  {L({ en: "Flight", ar: "الرحلة" })} {i + 2}
-                </h3>
-                {(["from", "to"] as const).map((key) => (
-                  <label className="block text-sm" key={key}>
-                    {t(key === "from" ? "flights.from" : "flights.to")}
-                    <select
-                      className="mt-1 block w-full rounded-xl bg-ink-800 p-2"
-                      value={leg[key]}
-                      onChange={(e) => update({ [key]: e.target.value })}
-                    >
-                      {AIRPORTS.map((a) => (
-                        <option key={a.code} value={a.code}>
-                          {a.code} · {L(a.city)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-                <label className="block text-sm">
-                  {t("flights.depart")}
-                  <input
-                    className="mt-1 block w-full rounded-xl bg-ink-800 p-2"
-                    type="date"
-                    min={i === 0 ? depart : extra[i - 1].date}
-                    value={leg.date}
-                    onChange={(e) => update({ date: e.target.value })}
-                  />
-                </label>
-                {extra.length > 1 && (
-                  <button
-                    className="text-orange-300"
-                    onClick={() => setExtra((all) => all.filter((_, n) => n !== i))}
-                  >
-                    {L({ en: "Remove flight", ar: "حذف الرحلة" })}
-                  </button>
-                )}
-              </Card>
-            );
-          })}
+        <div className="flight-search-legs">
+          {extra.map((leg, index) => (
+            <fieldset className="flight-search-leg" key={index}>
+              <legend>
+                {L({ en: "Flight", ar: "الرحلة" })} {index + 2}
+              </legend>
+              {airportField(leg, "from", index + 1)}
+              {airportField(leg, "to", index + 1)}
+              <label>
+                {t("flights.depart")}
+                <input
+                  type="date"
+                  min={index === 0 ? first.date : extra[index - 1].date}
+                  max={fromToday(730)}
+                  value={leg.date}
+                  onChange={(event) => updateLeg(index + 1, { date: event.target.value })}
+                />
+              </label>
+              {extra.length > 1 && (
+                <button
+                  className="flight-search-remove"
+                  type="button"
+                  aria-label={L({
+                    en: `Remove flight ${index + 2}`,
+                    ar: `حذف الرحلة ${index + 2}`,
+                  })}
+                  onClick={() => setExtra((legs) => legs.filter((_, i) => i !== index))}
+                >
+                  <X size={18} aria-hidden />
+                </button>
+              )}
+            </fieldset>
+          ))}
           {extra.length < 5 && (
             <Button
               variant="secondary"
+              size="sm"
+              icon={<Plus size={16} />}
               onClick={() => {
-                const last = extra[extra.length - 1];
-                setExtra([
-                  ...extra,
-                  { from: last.to, to: last.to === "LHR" ? "CAI" : "LHR", date: last.date },
-                ]);
+                const last = extra.at(-1) ?? first;
+                setExtra([...extra, { from: last.to, to: "", date: last.date }]);
               }}
             >
               {L({ en: "Add another flight", ar: "إضافة رحلة" })}
@@ -278,73 +303,57 @@ export function FlightSearchScreen({
         </div>
       )}
       {invalid && (
-        <p role="alert" className="mt-3 text-danger">
+        <p role="alert" className="flight-search-error">
           {invalid}
         </p>
       )}
-      <PickerField
-        className="mt-3 w-full"
-        label={t("flights.passengers")}
-        icon={<Users />}
-        value={`${tp("common.travellers", travellers)} · ${t(cabinKey(pax.cabin))}`}
-        onClick={() => setSheet("pax")}
-      />
-
-      {!live && (
-        <>
-          <SectionHeader title={t("flights.recent")} className="mt-9 px-0" />
-          <div className="mt-3 space-y-2.5">
-            {RECENT.map((recent) => (
-              <button
-                key={`${recent.from}-${recent.to}`}
-                type="button"
-                onClick={() => push({ name: "flightResults", query: recent })}
-                className="flex w-full items-center gap-3.5 rounded-[20px] border border-white/[0.07] bg-white/[0.03] px-4 py-3.5 text-start transition-colors hover:bg-white/[0.06]"
-              >
-                <span className="grid size-10 place-items-center rounded-[13px] bg-white/[0.06] text-fg-muted">
-                  <Clock3 className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5 text-[14.5px] font-semibold">
-                    {L(getAirport(recent.from).city)}
-                    <ArrowRight className={cn("size-3.5 text-fg-subtle", FLIP_RTL)} aria-hidden />
-                    {L(getAirport(recent.to).city)}
-                  </span>
-                  <span className="mt-0.5 block text-[12.5px] text-fg-muted">
-                    {fmt(recent.depart)} · {tp("common.travellers", recent.adults)} ·{" "}
-                    {t(cabinKey(recent.cabin))}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
+      <div className="flight-search-actions">
+        <label>
+          <input
+            type="checkbox"
+            checked={direct}
+            onChange={(event) => setDirect(event.target.checked)}
+          />
+          {t("flights.directOnly")}
+        </label>
+        <Button type="submit" icon={<Search size={19} />}>
+          {t("flights.search")}
+        </Button>
+      </div>
+      {sheet && typeof sheet === "object" && activeLeg && (
+        <AirportPicker
+          field={sheet.field}
+          selected={activeLeg[sheet.field]}
+          exclude={activeLeg[sheet.field === "from" ? "to" : "from"]}
+          onClose={() => setSheet(null)}
+          onSelect={(airport) => {
+            setPicked((current) => ({ ...current, [airport.code]: airport }));
+            if (sheet.index === 0 && sheet.field === "to") setEverywhere(false);
+            updateLeg(sheet.index, { [sheet.field]: airport.code });
+          }}
+          onEverywhere={
+            live && sheet.index === 0 && sheet.field === "to" && tripType !== "multi"
+              ? () => {
+                  setEverywhere(true);
+                  updateLeg(0, { to: "" });
+                }
+              : undefined
+          }
+          onMultiCity={
+            sheet.index === 0 && sheet.field === "to" && tripType !== "multi"
+              ? () => setMode("multi")
+              : undefined
+          }
+        />
       )}
-
-      <AirportSheet
-        open={sheet === "from"}
-        onClose={() => setSheet(null)}
-        title={t("flights.from")}
-        selected={from}
-        exclude={to}
-        onSelect={setFrom}
-      />
-      <AirportSheet
-        open={sheet === "to"}
-        onClose={() => setSheet(null)}
-        title={t("flights.to")}
-        selected={to}
-        exclude={from}
-        onSelect={setTo}
-      />
       <DatesSheet
         open={sheet === "dates"}
         onClose={() => setSheet(null)}
         mode={tripType === "return" ? "range" : "single"}
-        start={depart}
+        start={first.date}
         end={tripType === "return" ? ret : undefined}
         onApply={(start, end) => {
-          setDepart(start);
+          updateLeg(0, { date: start });
           if (end) setRet(end);
         }}
       />
@@ -353,6 +362,60 @@ export function FlightSearchScreen({
         onClose={() => setSheet(null)}
         value={pax}
         onApply={setPax}
+      />
+    </form>
+  );
+}
+
+export function FlightSearchScreen({
+  to,
+  initial,
+  onEnquire,
+}: {
+  to?: string;
+  initial?: FlightSelection;
+  onEnquire?: (journey: Journey) => void;
+}) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState(initial);
+  const [selection, setSelection] = useState(initial);
+  const edit = () => setSelection(undefined);
+  if (selection?.kind === "journey") {
+    return (
+      <JourneyResults
+        initial={selection.query}
+        edit={edit}
+        onBack={draft?.kind === "explore" ? () => setSelection(draft) : undefined}
+        onEnquire={onEnquire}
+      />
+    );
+  }
+  if (selection?.kind === "explore") {
+    return (
+      <ExploreFlights
+        query={selection.query}
+        edit={edit}
+        choose={(query) => setSelection({ kind: "journey", query })}
+      />
+    );
+  }
+  return (
+    <Screen
+      label={t("flights.title")}
+      header={<ScreenHeader title={t("flights.title")} />}
+      className="flight-search-screen px-5 pt-4"
+      bottomInset={32}
+    >
+      <Heading as="h1" size="xl" className="mb-6">
+        {t("flights.heading")}
+      </Heading>
+      <FlightSearchForm
+        to={to}
+        initial={draft}
+        onSearch={(next) => {
+          setDraft(next);
+          setSelection(next);
+        }}
       />
     </Screen>
   );
