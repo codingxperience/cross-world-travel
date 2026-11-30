@@ -3,6 +3,8 @@ from io import BytesIO
 
 from django.http import HttpResponse
 from PIL import Image, ImageOps
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 from .api import Invalid
 
@@ -10,8 +12,10 @@ from .api import Invalid
 TYPES = {
     "photo": ("image/jpeg", "support-photo.jpg"),
     "voice": ("audio/wav", "voice-note.wav"),
+    "pdf": ("application/pdf", "egypt-approval-document.pdf"),
 }
 
+MAX_APPROVAL_PDF_BYTES = 3 * 1024 * 1024
 VOICE_RATE = 16000
 VOICE_MAX_BYTES = VOICE_RATE * 45 * 2
 WAV_HEADER = struct.Struct("<4sI4s4sIHHIIHH4sI")
@@ -45,13 +49,31 @@ def clean_voice(source):
     return data
 
 
+def read_approval_pdf(source):
+    if source.size > MAX_APPROVAL_PDF_BYTES:
+        raise Invalid("Choose a PDF up to 3 MB.", 413)
+    content = source.read(MAX_APPROVAL_PDF_BYTES + 1)
+    if not content.startswith(b"%PDF-") or len(content) > MAX_APPROVAL_PDF_BYTES:
+        raise Invalid("Choose a valid PDF file.")
+    try:
+        with PdfReader(BytesIO(content), strict=True, xref_stream_maximum_entries=50_000) as reader:
+            if reader.is_encrypted:
+                raise Invalid("Remove the PDF password before uploading.")
+            if not reader.pages:
+                raise Invalid("The PDF must contain at least one page.")
+    except (PdfReadError, ValueError, TypeError, IndexError, KeyError, AttributeError, OSError, RecursionError, OverflowError):
+        raise Invalid("This PDF could not be read. Export a new copy and try again.") from None
+    return content
+
+
 def message_media_response(kind, content):
     content_type, filename = TYPES[kind]
+    disposition = "attachment" if kind == "pdf" else "inline"
     return HttpResponse(
         bytes(content),
         content_type=content_type,
         headers={
             "Cache-Control": "private, no-store",
-            "Content-Disposition": f'inline; filename="{filename}"',
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
         },
     )

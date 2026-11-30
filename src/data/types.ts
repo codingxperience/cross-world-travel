@@ -183,7 +183,7 @@ export type ChatMessage = {
   dateParam?: string
   card?: 'approval'
   read?: boolean
-  media?: { kind: 'photo' | 'voice'; route: string }
+  media?: { kind: 'photo' | 'voice' | 'pdf'; route: string }
 }
 
 export type NotificationTarget = 'application' | 'istanbul' | 'trip-cairo' | 'trip-umrah' | 'offers'

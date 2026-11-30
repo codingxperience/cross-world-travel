@@ -32,6 +32,12 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
           </p>
           <p>
             {t(
+              "If you attach a passport photo to a travel enquiry, the authorised travel desk can download it from your travel file. PDFs shared by the desk for Egypt security approval are available to you after you sign in.",
+              "إذا أرفقت صورة جواز السفر باستفسار سفر، يمكن لمكتب السفر المخوّل تنزيلها من ملف سفرك. يمكنك الاطلاع على ملفات PDF التي يشاركها المكتب للموافقة الأمنية لمصر بعد تسجيل الدخول.",
+            )}
+          </p>
+          <p>
+            {t(
               "For Egypt security approval, the authorised travel desk receives your name, passport nationality and number, date of birth, travel purpose, passport scan, personal photo and flight ticket. The desk uses these details to review and process your application.",
               "للموافقة الأمنية لمصر، يتلقى مكتب السفر المخوّل اسمك وجنسية جواز سفرك ورقمه وتاريخ ميلادك والغرض من السفر وصورة جواز السفر وصورتك الشخصية وتذكرة الطيران. تُستخدم هذه البيانات لمراجعة طلبك ومعالجته.",
             )}

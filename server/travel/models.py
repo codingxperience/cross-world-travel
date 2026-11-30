@@ -183,7 +183,7 @@ class MessageMedia(models.Model):
     message = models.OneToOneField(
         Message, on_delete=models.CASCADE, primary_key=True, related_name="media"
     )
-    kind = models.CharField(max_length=5, choices=[("photo", "Photo"), ("voice", "Voice note")])
+    kind = models.CharField(max_length=5, choices=[("photo", "Photo"), ("voice", "Voice note"), ("pdf", "PDF")])
     client_id = models.UUIDField(db_index=True)
     digest = models.CharField(max_length=64)
     content = models.BinaryField()
@@ -195,6 +195,12 @@ class Attachment(models.Model):
     )
     image = models.BinaryField()
     created = models.DateTimeField(auto_now=True)
+
+
+class TripPassportPhoto(models.Model):
+    trip = models.OneToOneField(Trip, on_delete=models.CASCADE, primary_key=True)
+    image = models.BinaryField()
+    digest = models.CharField(max_length=64)
 
 
 class EmailDelivery(models.Model):

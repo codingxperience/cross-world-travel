@@ -12,6 +12,8 @@ import { InternationalPhone } from "@/ui/InternationalPhone";
 import type { Journey } from "@/screens/flights/JourneyResults";
 import { useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, type Detail, type Trip, type Service } from "./api";
+import { ApprovalPdfLink } from "./ApprovalPdfLink";
+import { mediaFeedback, prepareBrowserPhoto } from "./media";
 import { Locale, services, shortDate, today, useText } from "./ui";
 import { QuotePanel } from "./QuotePanel";
 import { approvalStatus, progressFor, RequestStatusTimeline } from "./RequestStatus";
@@ -96,7 +98,21 @@ export function RequestForm({
         ...(selected === "hotel" ? { rooms: roomCount } : {}),
         ...(selected === "flight" && flightSearch ? { flightSearch } : {}),
       };
-      const item = await api<Trip>("trips/create", details);
+      const source = form.get("passport");
+      let item: Trip;
+      if (source instanceof File && source.name) {
+        const upload = new FormData();
+        upload.set("details", JSON.stringify(details));
+        try {
+          upload.set("passport", await prepareBrowserPhoto(source, false), "passport-photo.jpg");
+        } catch (failure) {
+          const feedback = mediaFeedback(failure, "photo");
+          throw Error(t(feedback.en, feedback.ar));
+        }
+        item = await api<Trip>("trips/create-with-passport", upload);
+      } else {
+        item = await api<Trip>("trips/create", details);
+      }
       onOpen(item.id);
     } catch (e) {
       setError((e as Error).message);
@@ -195,6 +211,11 @@ export function RequestForm({
           </ol>
         )}
         <InternationalPhone />
+        <label>
+          {t("Passport photo (optional)", "صورة جواز السفر (اختياري)")}
+          <input type="file" name="passport" accept="image/jpeg,image/png" disabled={busy} />
+          <small>{t("Choose a JPEG or PNG. Your photo is shared with the travel desk for this request.", "اختر صورة JPEG أو PNG. ستُشارك الصورة مع مكتب السفر لهذا الطلب.")}</small>
+        </label>
         <label>
           {t("Preferred quote currency", "عملة العرض المفضلة")}
           <select name="currency" defaultValue={currency}>
@@ -419,6 +440,7 @@ export function RequestDetail({
         onConversation={openConversation}
       >
         {status.note && <Card className="p-4 text-sm"><p dir="auto">{status.note}</p></Card>}
+        {data.approvalPdfMessageId && <ApprovalPdfLink route={`${route}/messages/${data.approvalPdfMessageId}/media`} />}
         {(quotePanel || attachmentForm) && <div className="desk !mx-0 !w-full !p-0">{quotePanel}{attachmentForm}</div>}
         {alert}
       </ApplicationStatusLayout>
@@ -482,6 +504,7 @@ export function RequestDetail({
         {quotePanel}
         {!showStatus && <RequestStatusTimeline trip={data} />}
         {attachmentForm}
+        {data.passportPhotoReceived && <p>{t("Passport photo received", "تم استلام صورة جواز السفر")}</p>}
       </section>
       <section className="panel">
         <h2>{t("Conversation", "المحادثة")}</h2>

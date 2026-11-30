@@ -34,6 +34,8 @@ export type Detail = Trip & {
   confirmation: null | { supplier: string; reference: string; itinerary: string; created: string };
   attachmentRequested: boolean;
   attached: boolean;
+  passportPhotoReceived?: boolean;
+  approvalPdfMessageId?: number | null;
   quote: null | {
     id: string;
     amount: string;
@@ -51,7 +53,7 @@ export type Detail = Trip & {
     body: string;
     staff: boolean;
     created: string;
-    media: "photo" | "voice" | null;
+    media: "photo" | "voice" | "pdf" | null;
     stage?: DeskStage;
   }[];
 };
@@ -122,6 +124,10 @@ function responseMessage(status: number, message?: string) {
     "Choose a profile photo.": "اختر صورة لملفك الشخصي.",
     "Choose one profile photo.": "اختر صورة واحدة لملفك الشخصي.",
     "Choose an image under 2 MB.": "اختر صورة أصغر من ٢ ميغابايت.",
+    "Choose one passport photo.": "اختر صورة واحدة لجواز السفر.",
+    "Choose a passport photo up to 2 MB.": "اختر صورة لجواز السفر بحد أقصى ٢ ميغابايت.",
+    "Choose one passport photo up to 2 MB.": "اختر صورة واحدة لجواز السفر بحد أقصى ٢ ميغابايت.",
+    "This request was already submitted with a different passport photo.": "أُرسل هذا الطلب من قبل مع صورة مختلفة لجواز السفر.",
     "Choose a file under 2 MB.": "اختر ملفاً أصغر من ٢ ميغابايت.",
     "Choose a photo or record a voice note.": "اختر صورة أو سجّل رسالة صوتية.",
     "Record a voice note between a quarter of a second and 45 seconds.":

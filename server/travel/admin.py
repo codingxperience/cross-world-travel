@@ -1,3 +1,6 @@
+import hashlib
+from uuid import uuid4
+
 from django import forms
 from django.conf import settings
 from django.contrib import admin
@@ -6,7 +9,8 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
-from .media import message_media_response
+from .api import Invalid
+from .media import message_media_response, read_approval_pdf
 from .models import (
     ApprovalCountry,
     Attachment,
@@ -20,6 +24,7 @@ from .models import (
     Quote,
     QuotePayment,
     Trip,
+    TripPassportPhoto,
     TripStatusUpdate,
 )
 from .payments import add_online_payment, enabled as payments_enabled, installed as payments_installed, quote_payment, test_mode
@@ -154,6 +159,8 @@ class MessageAdmin(ImmutableAdmin):
         url = reverse("admin:travel_message_media", args=[obj.pk])
         if obj.media.kind == "voice":
             return format_html('<audio controls preload="none" src="{}"></audio>', url)
+        if obj.media.kind == "pdf":
+            return format_html('<a href="{}">Download PDF</a>', url)
         return format_html('<a href="{}" target="_blank" rel="noreferrer">Open photo</a>', url)
 
     def get_urls(self):
@@ -183,7 +190,12 @@ class TripStatusForm(forms.ModelForm):
     update_note = forms.CharField(
         required=False, max_length=1000, label="Note to traveller",
         widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Optional. The selected status and this note will appear in the traveller’s Support conversation.",
+        help_text="Optional. Send this note with a status update or an approval PDF in Support.",
+    )
+    approval_pdf = forms.FileField(
+        required=False, label="Send PDF to traveller",
+        widget=forms.ClearableFileInput(attrs={"accept": "application/pdf,.pdf"}),
+        help_text="Choose an Egypt approval PDF up to 3 MB. Saving sends it to this traveller’s Support conversation.",
     )
 
     class Meta:
@@ -194,15 +206,32 @@ class TripStatusForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["update_stage"].choices = [("", "Keep current status"), *stage_choices(self.instance.service)]
 
+    def clean_approval_pdf(self):
+        source = self.cleaned_data.get("approval_pdf")
+        if not source:
+            return None
+        if self.instance.service != "approval":
+            raise forms.ValidationError("A PDF can only be sent on an Egypt security approval request.")
+        try:
+            content = read_approval_pdf(source)
+        except Invalid as error:
+            raise forms.ValidationError(error.message) from None
+        return content, hashlib.sha256(content).hexdigest()
+
     def clean(self):
         values = super().clean()
         stage = values.get("update_stage")
-        if values.get("update_note") and not stage:
+        pdf = values.get("approval_pdf")
+        if values.get("update_note") and not stage and not pdf:
             self.add_error("update_stage", "Choose the status to send with this note.")
-        if stage:
+        if stage or pdf:
             Trip.objects.select_for_update().get(pk=self.instance.pk)
-            if self.instance.service not in APPLICATION_SERVICES and Confirmation.objects.filter(trip=self.instance).exists():
-                self.add_error("update_stage", "This booking is confirmed. Send further details through Messages.")
+        if stage and self.instance.service not in APPLICATION_SERVICES and Confirmation.objects.filter(trip=self.instance).exists():
+            self.add_error("update_stage", "This booking is confirmed. Send further details through Messages.")
+        if pdf and MessageMedia.objects.filter(
+            message__trip=self.instance, message__staff=True, kind="pdf", digest=pdf[1],
+        ).exists():
+            self.add_error("approval_pdf", "This PDF is already in the traveller’s conversation.")
         return values
 
 
@@ -217,6 +246,8 @@ class TripAdmin(admin.ModelAdmin):
         "last_desk_update",
         "update_stage",
         "update_note",
+        "approval_pdf",
+        "last_approval_pdf",
         "quote_link",
         "id",
         "owner",
@@ -230,10 +261,11 @@ class TripAdmin(admin.ModelAdmin):
         "flight_search",
         "approval_applicant",
         "ticket_link",
+        "passport_photo_link",
         "attachment_requested",
         "attachment_link",
     ]
-    readonly_fields = [f for f in fields if f not in {"attachment_requested", "update_stage", "update_note"}]
+    readonly_fields = [f for f in fields if f not in {"attachment_requested", "update_stage", "update_note", "approval_pdf"}]
 
     @admin.display(description="Request reference")
     def request_reference(self, trip):
@@ -260,21 +292,38 @@ class TripAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         stage = form.cleaned_data.get("update_stage")
+        pdf = form.cleaned_data.get("approval_pdf")
+        if not stage and not pdf:
+            return
+        note = form.cleaned_data["update_note"]
+        if stage and not pdf and not note and TripStatusUpdate.objects.filter(
+            message__trip=obj,
+        ).order_by("-message_id").values_list("stage", flat=True).first() == stage:
+            return
+        message = Message.objects.create(trip=obj, body=note, staff=True)
         if stage:
-            note = form.cleaned_data["update_note"]
-            latest = TripStatusUpdate.objects.filter(message__trip=obj).order_by("-message_id").first()
-            if note or not latest or latest.stage != stage:
-                message = Message.objects.create(trip=obj, body=note, staff=True)
-                TripStatusUpdate.objects.create(message=message, stage=stage, updated_by=request.user)
+            TripStatusUpdate.objects.create(message=message, stage=stage, updated_by=request.user)
+        if pdf:
+            content, checksum = pdf
+            MessageMedia.objects.create(
+                message=message, kind="pdf", client_id=uuid4(), digest=checksum, content=content,
+            )
 
     def has_add_permission(self, request):
         return False
 
     def get_fields(self, request, obj=None):
         fields = super().get_fields(request, obj)
-        if obj and obj.service == "approval" and request.user.has_perm("travel.view_flightticket"):
-            return fields
-        return [field for field in fields if field not in {"approval_applicant", "ticket_link"}]
+        excluded = set()
+        if not obj or obj.service != "approval":
+            excluded.update({"approval_applicant", "ticket_link", "approval_pdf", "last_approval_pdf"})
+        if not request.user.has_perm("travel.view_flightticket"):
+            excluded.update({"approval_applicant", "ticket_link"})
+        if not request.user.has_perm("travel.view_trippassportphoto"):
+            excluded.add("passport_photo_link")
+        if not request.user.has_perm("travel.view_message"):
+            excluded.add("last_approval_pdf")
+        return [field for field in fields if field not in excluded]
 
     def get_urls(self):
         return [
@@ -293,7 +342,39 @@ class TripAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.photo),
                 name="travel_photo",
             ),
+            path(
+                "<uuid:trip_id>/passport-photo/",
+                self.admin_site.admin_view(self.passport_photo),
+                name="travel_passport_photo",
+            ),
         ] + super().get_urls()
+
+    @admin.display(description="Latest PDF sent")
+    def last_approval_pdf(self, trip):
+        message = trip.messages.filter(staff=True, media__kind="pdf").order_by("-id").values("id", "created").first()
+        if not message:
+            return "—"
+        return format_html(
+            '<a href="{}">Download sent PDF</a> · {}',
+            reverse("admin:travel_message_media", args=[message["id"]]), timezone.localtime(message["created"]),
+        )
+
+    @admin.display(description="Passport photo")
+    def passport_photo_link(self, trip):
+        if not TripPassportPhoto.objects.filter(trip=trip).exists():
+            return "—"
+        return format_html('<a href="{}">Download passport photo</a>', reverse("admin:travel_passport_photo", args=[trip.pk]))
+
+    def passport_photo(self, request, trip_id):
+        if not self.has_view_permission(request) or not request.user.has_perm("travel.view_trippassportphoto"):
+            raise Http404
+        image = TripPassportPhoto.objects.filter(trip_id=trip_id).values_list("image", flat=True).first()
+        if image is None:
+            raise Http404
+        return HttpResponse(
+            bytes(image), content_type="image/jpeg",
+            headers={"Cache-Control": "private, no-store", "Content-Disposition": 'attachment; filename="passport-photo.jpg"'},
+        )
 
     @admin.display(description="Egypt approval applicant")
     def approval_applicant(self, trip):

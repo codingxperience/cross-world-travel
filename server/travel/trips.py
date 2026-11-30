@@ -22,6 +22,7 @@ from .models import (
     Message,
     MessageMedia,
     Trip,
+    TripPassportPhoto,
 )
 from .payments import add_online_payment, online_payment_mode, quote_payment, summary as payment_summary
 from .request_status import Stage, history as status_history, reference as request_reference
@@ -74,14 +75,53 @@ def list_trips(request, data):
 
 @endpoint("POST", private=True)
 def create_trip(request, data):
+    return save_planned_trip(request, data)
+
+
+@endpoint("POST", private=True, upload=True)
+def create_trip_with_passport(request, data):
+    limit = 2 * 1024 * 1024
+    try:
+        length = int(request.META.get("CONTENT_LENGTH") or 0)
+    except (ValueError, TypeError):
+        raise Invalid("Invalid upload. Choose the file again.") from None
+    if length > limit + 16_384:
+        raise Invalid("Choose a passport photo up to 2 MB.", 413)
+    if request.content_type != "multipart/form-data" or length < 0:
+        raise Invalid("Choose one passport photo.", 415)
+    if not allowance("passport-photo", str(request.actor.pk), 10, 600):
+        raise Invalid("Upload limit reached. Try again later.", 429)
+    try:
+        details = request.POST.getlist("details")
+        images = request.FILES.getlist("passport")
+    except (RequestDataTooBig, TooManyFieldsSent, TooManyFilesSent):
+        raise Invalid("Choose one passport photo up to 2 MB.", 413) from None
+    if set(request.POST) != {"details"} or set(request.FILES) != {"passport"} or len(details) != 1 or len(images) != 1:
+        raise Invalid("Choose one passport photo.")
+    if images[0].size > limit:
+        raise Invalid("Choose a passport photo up to 2 MB.", 413)
+    if len(details[0]) > 10_000:
+        raise Invalid("Request is too large.", 413)
+    try:
+        data = json.loads(details[0])
+        if not isinstance(data, dict):
+            raise ValueError
+    except ValueError:
+        raise Invalid("Check the request fields.") from None
+    content = clean_image(images[0])
+    passport = {"image": content, "digest": hashlib.sha256(content).hexdigest()}
+    return save_planned_trip(request, data, passport=passport)
+
+
+def save_planned_trip(request, data, passport=None):
     if data.get("service") == "approval":
         raise Invalid(
             "Select an eligible passport country and attach your flight ticket."
         )
-    return save_trip(request, data)
+    return save_trip(request, data, passport=passport)
 
 
-def save_trip(request, data, ticket=None, application=None):
+def save_trip(request, data, ticket=None, application=None, passport=None):
     required = {"clientId", "service", "destination", "departure", "travellers"}
     optional = {"phone", "preferredCurrency", "rooms", "flightSearch"}
     if not required <= set(data) <= required | optional:
@@ -174,6 +214,8 @@ def save_trip(request, data, ticket=None, application=None):
                         details="Egypt security approval service fee.",
                     )
                     add_online_payment(quote)
+            if created and passport:
+                TripPassportPhoto.objects.create(trip=trip, **passport)
         if (
             ticket
             and not FlightTicket.objects.filter(
@@ -191,18 +233,25 @@ def save_trip(request, data, ticket=None, application=None):
             trip=trip, digest=application[0]["digest"]
         ).exists():
             raise Invalid("This request was already submitted with different details.", 409)
+        if passport and not TripPassportPhoto.objects.filter(trip=trip, digest=passport["digest"]).exists():
+            raise Invalid("This request was already submitted with a different passport photo.", 409)
     return {**summary(trip), **({"reference": request_reference(trip)} if ticket else {})}
 
 
 def message_rows(rows, *, native=False):
     messages = list(rows.values("id", "body", "staff", "created", "media__kind", "status_update__stage"))
     for message in messages:
-        message["media"] = message.pop("media__kind")
+        kind = message.pop("media__kind")
+        message["media"] = None if native and kind == "pdf" else kind
         stage = message.pop("status_update__stage")
         if stage:
             message["stage"] = stage
             if native and not message["body"]:
                 message["body"] = Stage(stage).label
+        if native and kind == "pdf":
+            message["body"] = "\n\n".join(filter(None, [
+                message["body"], "A PDF is available for this application on the Cross World Travel website.",
+            ]))
     return messages
 
 
@@ -216,6 +265,11 @@ def detail(request, data, trip_id):
         .values("applicant", "passport_number").first()
         if trip.service == "approval" else None
     )
+    approval_pdf = (
+        MessageMedia.objects.filter(message__trip=trip, message__staff=True, kind="pdf")
+        .order_by("-message_id").values_list("message_id", flat=True).first()
+        if trip.service == "approval" and not request.native else None
+    )
     return {
         **summary(trip),
         "reference": request_reference(trip),
@@ -227,6 +281,8 @@ def detail(request, data, trip_id):
         .first(),
         "attachmentRequested": trip.attachment_requested,
         "attached": Attachment.objects.filter(trip=trip).exists(),
+        "passportPhotoReceived": TripPassportPhoto.objects.filter(trip=trip).exists(),
+        "approvalPdfMessageId": approval_pdf,
         "quote": {
             "id": str(quote.pk),
             "amount": str(quote.amount),

@@ -14,6 +14,7 @@ psycopg==3.3.9
 pyasn1-modules==0.4.2
 pyasn1==0.6.5
 pycparser==3.12
+pypdf==7.2.0
 requests==2.34.2
 sqlparse==0.6.1
 typing-extensions==4.16.0

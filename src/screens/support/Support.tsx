@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { toIso } from "@/lib/dates";
 import { PHOTOS } from "@/lib/images";
 import { apiBlob } from "@/mobile/api";
+import { ApprovalPdfLink } from "@/mobile/ApprovalPdfLink";
 import {
   beginVoiceCapture,
   mediaFeedback,
@@ -182,7 +183,9 @@ function Bubble({ message }: { message: ConversationMessage }) {
             {body}
           </p>
         )}
-        {message.media && <MessageMedia kind={message.media.kind} route={message.media.route} />}
+        {message.media && (message.media.kind === "pdf"
+          ? <ApprovalPdfLink route={message.media.route} />
+          : <MessageMedia kind={message.media.kind} route={message.media.route} />)}
         {message.card === "approval" && <ApprovalCard />}
         {message.statusCard}
       </div>
