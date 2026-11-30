@@ -10,6 +10,10 @@
     {
       "path": "/internal/cron/prune",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/internal/cron/travel-documents-schema",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
