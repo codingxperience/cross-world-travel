@@ -17,6 +17,11 @@ export default defineConfig(({ mode }) => {
         name: "release-artwork",
         apply: "build",
         generateBundle() {
+          this.emitFile({
+            type: "asset",
+            fileName: "licenses/country-flag-icons.txt",
+            source: readFileSync(new NodeURL("./node_modules/country-flag-icons/LICENSE", import.meta.url)),
+          });
           for (const fileName of [
             "favicon.ico",
             "favicon.png",

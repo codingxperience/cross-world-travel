@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, Check, FileText, IdCard, ImageIcon, LockKeyhole, CloudUpload, UserRound } from 'lucide-react'
-import { CAIRO_QUERY, CONTACT, USER } from '@/data/demo'
+import { CAIRO_QUERY, USER } from '@/data/demo'
 import type { Application } from '@/data/types'
 import { EGYPT_APPROVAL, getVisaCountry, NATIONALITIES } from '@/data/visas'
 import { cn } from '@/lib/cn'
@@ -13,6 +13,7 @@ import { useLoad } from '@/mobile/Requests'
 import { useAppState, useDispatch, useI18n, useNav } from '@/state/store'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Controls'
+import { CountryFlag } from '@/ui/CountryFlag'
 import { PickerField, TextField } from '@/ui/Field'
 import { Flag } from '@/ui/Flag'
 import { Heading } from '@/ui/Heading'
@@ -22,6 +23,7 @@ import { Screen, ScreenHeader, StickyFooter } from '@/ui/Screen'
 import { DatesSheet } from '../flights/parts'
 import { applicationInfo, StatusTimeline } from './status'
 import type { ApprovalRules } from './approvalCountries'
+import { GuardianFields, type GuardianDraft } from './GuardianFields'
 
 type DocKey = 'passport' | 'photo' | 'residence' | 'ticket'
 type Upload = { progress: number; done: boolean }
@@ -81,6 +83,11 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const fee = isEgypt ? EGYPT_APPROVAL.fee : fullFee
 
   const [step, setStep] = useState(0)
+  const [forChild, setForChild] = useState(false)
+  const [guardian, setGuardian] = useState<GuardianDraft>(() => ({
+    fullName: live?.fullName ?? '', birthDate: '', relationship: '', accompanies: '', accompanyingAdult: '',
+  }))
+  const [guardianConfirmed, setGuardianConfirmed] = useState(false)
   const [fullName, setFullName] = useState(live ? live.fullName ?? '' : USER.name)
   const [demoNationality, setDemoNationality] = useState('gb')
   const nationality = live ? countryId : demoNationality.toUpperCase()
@@ -112,12 +119,20 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
     ? /^[A-Za-z0-9]+$/.test(passportInput) && /[1-9]/.test(passportInput)
       && new RegExp('^(?:' + passportPattern + ')$').test(passportInput.toUpperCase())
     : passport.trim().length >= 6
-  const birthValid = rules
-    ? dob >= rules.earliestBirth && dob <= rules.latestAdultBirth
+  const earliestBirth = forChild ? rules?.earliestChildBirth : rules?.earliestBirth
+  const latestBirth = forChild ? rules?.earliestTravel : rules?.latestAdultBirth
+  const birthValid = earliestBirth && latestBirth
+    ? dob >= earliestBirth && dob <= latestBirth
     : /^\d{2}\/\d{2}\/\d{4}$/.test(dob)
   const travelValid = !rules || (travelDate >= rules.earliestTravel && travelDate <= rules.latestTravel)
   const nameValid = rules ? applicantNameValid(fullName) : fullName.trim().length > 1
-  const detailsValid = nameValid && passportValid && birthValid && travelValid && Boolean(purpose)
+  const guardianNameValid = applicantNameValid(guardian.fullName)
+  const companionValid = applicantNameValid(guardian.accompanyingAdult)
+  const guardianValid = !forChild || Boolean(rules && guardianNameValid && guardian.relationship
+    && guardian.birthDate >= rules.earliestBirth && guardian.birthDate <= rules.latestAdultBirth
+    && (guardian.accompanies === 'self' || (guardian.accompanies === 'other' && companionValid)))
+  const detailsValid = nameValid && passportValid && birthValid && travelValid && Boolean(purpose) && guardianValid
+  const readyToSubmit = detailsValid && (!forChild || guardianConfirmed)
   const docsValid = live ? uploadedCount === 3 && !preparing : !!uploads.passport?.done && !!uploads.photo?.done && (!isEgypt || !!uploads.ticket?.done)
   const countryNames = new Intl.DisplayNames([lang], { type: 'region' })
   const passportCountry = countryNames.of(nationality) ?? nationality
@@ -128,6 +143,17 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const displayedFee = price
     ? new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', currencyDisplay: 'code' }).format(Number(price.amount))
     : null
+
+  function chooseApplicant(child: boolean) {
+    if (child === forChild) return
+    setForChild(child)
+    setFullName(child ? '' : live?.fullName ?? '')
+    setPassport('')
+    setDob('')
+    setDocuments({})
+    setGuardianConfirmed(false)
+    setNotice('')
+  }
 
   async function chooseDocument(key: DocKey, file: File) {
     setPreparing(key)
@@ -152,7 +178,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   }
 
   async function submitLive() {
-    if (!priceData || submitting || !detailsValid || !docsValid || !purpose) return
+    if (!priceData || submitting || !readyToSubmit || !docsValid || !purpose) return
     setSubmitting(true)
     setNotice('')
     const upload = new FormData()
@@ -165,6 +191,14 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
       fullName: fullName.trim(), passport: passportInput.toUpperCase(), birthDate: dob,
       purpose: PURPOSE_VALUES[PURPOSES.indexOf(purpose)], priceId: priceData.price?.id ?? null,
     }))
+    if (forChild) {
+      upload.set('guardian', JSON.stringify({
+        fullName: guardian.fullName.trim(), birthDate: guardian.birthDate, relationship: guardian.relationship,
+        accompanies: guardian.accompanies === 'self',
+        accompanyingAdult: guardian.accompanies === 'other' ? guardian.accompanyingAdult.trim() : '',
+        confirmed: guardianConfirmed,
+      }))
+    }
     for (const { key } of docs) {
       const item = documents[key]
       if (item) upload.set(key, item.file, key + '.jpg')
@@ -247,7 +281,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   }
 
   const stepTitles: TKey[] = ['app.details', 'app.documents', 'app.review']
-  const canContinue = step === 0 ? detailsValid : step === 1 ? docsValid : !live || Boolean(priceData && !priceError && detailsValid && docsValid)
+  const canContinue = step === 0 ? detailsValid : step === 1 ? docsValid : !live || Boolean(priceData && !priceError && readyToSubmit && docsValid)
   const plainReview = L({ en: 'Review application', ar: 'مراجعة الطلب' })
   const noticeView = notice && <p className="mb-3 text-[13px] text-danger" role="alert">{notice}</p>
 
@@ -295,7 +329,11 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
           title={isEgypt ? t('egypt.title') : L(country?.name ?? { en: '', ar: '' })}
           subtitle={step < 3 ? t('app.step', { n: step + 1, total: 3 }) : undefined}
           hideBack={step === 3}
-          onBack={step > 0 && step < 3 ? () => setStep(step - 1) : pop}
+          onBack={step > 0 && step < 3 ? () => {
+            setGuardianConfirmed(false)
+            setNotice('')
+            setStep(step - 1)
+          } : pop}
         />
       }
       footer={footer}
@@ -323,13 +361,22 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
         <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE_OUT }}>
           {step === 0 && (
             <div className="mt-6 space-y-4">
-              <TextField label={t('app.fullName')} icon={<UserRound />} value={fullName} maxLength={120} onChange={(event) => setFullName(event.target.value)} autoComplete="name"
+              {live && (
+                <fieldset>
+                  <legend className="mb-2 text-[13px] font-medium text-fg-muted">{L({ en: 'Who are you applying for?', ar: 'لمن تقدم الطلب؟' })}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    <Chip selected={!forChild} onClick={() => chooseApplicant(false)}>{L({ en: 'For myself', ar: 'لنفسي' })}</Chip>
+                    <Chip selected={forChild} onClick={() => chooseApplicant(true)}>{L({ en: 'For a child travelling with an adult', ar: 'لطفل يسافر برفقة شخص بالغ' })}</Chip>
+                  </div>
+                </fieldset>
+              )}
+              <TextField label={forChild ? L({ en: 'Child’s full name as on passport', ar: 'اسم الطفل الكامل كما في جواز السفر' }) : t('app.fullName')} icon={<UserRound />} value={fullName} maxLength={120} onChange={(event) => setFullName(event.target.value)} autoComplete={forChild ? 'off' : 'name'}
                 error={rules && fullName && !nameValid ? L({ en: 'Enter your name as printed on the passport, using letters.', ar: 'أدخل اسمك كما يظهر في جواز السفر باستخدام الحروف.' }) : undefined} />
               <div>
                 <p className="mb-2 text-[13px] font-medium text-fg-muted">{t('app.nationality')}</p>
                 {live ? (
                   <p className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 font-semibold">
-                    {nationality === 'SD' ? <Flag code="sd" /> : <IdCard aria-hidden className="size-5 shrink-0 text-fg-subtle" />}
+                    <CountryFlag code={nationality} />
                     {passportCountry}
                   </p>
                 ) : (
@@ -342,19 +389,17 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                   </div>
                 )}
               </div>
-              <TextField label={t('app.passportNo')} icon={<IdCard />} value={passport} maxLength={20} onChange={(event) => setPassport(event.target.value.replace(/[a-z]/g, (letter) => letter.toUpperCase()))} spellCheck={false} autoCapitalize="characters"
+              <TextField label={forChild ? L({ en: 'Child’s passport number', ar: 'رقم جواز سفر الطفل' }) : t('app.passportNo')} icon={<IdCard />} value={passport} maxLength={20} onChange={(event) => setPassport(event.target.value.replace(/[a-z]/g, (letter) => letter.toUpperCase()))} spellCheck={false} autoCapitalize="characters"
                 hint={rules ? passportHint : undefined} error={rules && passport && !passportValid ? passportHint : undefined} ltr />
-              <TextField label={t('app.dob')} value={dob} onChange={(event) => setDob(event.target.value)}
+              <TextField label={forChild ? L({ en: 'Child’s date of birth', ar: 'تاريخ ميلاد الطفل' }) : t('app.dob')} value={dob} onChange={(event) => setDob(event.target.value)}
                 {...(rules ? {
-                  type: 'date', min: rules.earliestBirth, max: rules.latestAdultBirth, autoComplete: 'bday',
+                  type: 'date', min: earliestBirth, max: latestBirth, autoComplete: forChild ? 'off' : 'bday',
                   error: dob && !birthValid
-                    ? L({ en: 'Enter an adult’s date of birth. Applicants must be at least 18.', ar: 'أدخل تاريخ ميلاد شخص بالغ. يجب ألا يقل عمر مقدم الطلب عن ١٨ عامًا.' })
+                    ? forChild
+                      ? L({ en: 'Enter a valid date of birth for a child under 18.', ar: 'أدخل تاريخ ميلاد صالحًا لطفل دون ١٨ عامًا.' })
+                      : L({ en: 'Enter your date of birth. A parent or legal guardian can apply for a child using the option above.', ar: 'أدخل تاريخ ميلادك. يمكن للوالد أو الوصي القانوني التقديم لطفل باستخدام الخيار أعلاه.' })
                     : undefined,
                 } : { placeholder: 'DD/MM/YYYY', inputMode: 'numeric' })} ltr />
-              {rules && <p className="-mt-2 text-[12.5px] text-fg-muted">
-                {L({ en: 'Online applications are for adults 18 and over. For a child’s application,', ar: 'الطلبات عبر الإنترنت للبالغين من عمر ١٨ عامًا فأكثر. لتقديم طلب لطفل،' })}{' '}
-                <a className="font-semibold text-orange-300 underline underline-offset-2" href={CONTACT.emailHref}>{L({ en: 'contact the travel desk', ar: 'تواصل مع مكتب السفر' })}</a>
-              </p>}
               <PickerField
                 className="w-full"
                 label={t('app.travelDate')}
@@ -373,11 +418,13 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                   ))}
                 </div>
               </div>
+              {forChild && rules && <GuardianFields value={guardian} onChange={setGuardian} rules={rules} nameValid={guardianNameValid} companionValid={companionValid} />}
             </div>
           )}
 
           {step === 1 && (
             <div className="mt-6 space-y-3">
+              {forChild && <p className="text-sm text-fg-muted">{L({ en: 'Upload the child’s passport scan, personal photo and flight ticket.', ar: 'ارفع صورة جواز سفر الطفل وصورته الشخصية وتذكرة طيرانه.' })}</p>}
               {docs.map((doc) => {
                 const state = uploads[doc.key]
                 const Icon = doc.icon
@@ -455,12 +502,27 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                 <Row label={t('app.service')} value={isEgypt ? t('egypt.title') : L(visaCountry?.type ?? { en: '', ar: '' })} />
                 <Row label={t('app.destination')} value={L(country?.name ?? { en: '', ar: '' })} />
                 <Row label={t('app.applicant')} value={fullName} />
-                <Row label={t('app.nationality')} value={passportCountry} />
+                <Row label={t('app.nationality')} value={live
+                  ? <span className="inline-flex items-center gap-2"><CountryFlag code={nationality} className="size-5" />{passportCountry}</span>
+                  : passportCountry} />
                 <Row label={t('app.passportNo')} value={<span dir="ltr">{passportInput}</span>} />
                 <Row label={t('app.travelDate')} value={date(travelDate, { day: 'numeric', month: 'long', year: 'numeric' })} />
                 <Row label={t('app.purpose')} value={purpose ? t(purpose) : '—'} />
                 <Row label={t('app.documents')} value={tp('app.documentsCount', uploadedCount)} />
               </Card>
+              {forChild && (
+                <Card className="divide-y divide-white/[0.06]">
+                  <Row label={L({ en: 'Submitted by', ar: 'مقدّم الطلب' })} value={guardian.fullName} />
+                  <Row label={L({ en: 'Relationship', ar: 'الصلة بالطفل' })} value={guardian.relationship === 'parent'
+                    ? L({ en: 'Parent', ar: 'والد أو والدة' }) : L({ en: 'Legal guardian', ar: 'وصي قانوني' })} />
+                  <Row label={L({ en: 'Accompanying adult', ar: 'الشخص البالغ المرافق' })} value={guardian.accompanies === 'self' ? guardian.fullName : guardian.accompanyingAdult} />
+                  <label className="flex items-start gap-3 p-4 text-[13.5px] text-fg-muted">
+                    <input type="checkbox" checked={guardianConfirmed} onChange={(event) => setGuardianConfirmed(event.target.checked)}
+                      className="mt-0.5 size-4 shrink-0 accent-brand-orange" />
+                    <span>{L({ en: 'I confirm that I am the child’s parent or legal guardian, that I am authorised to apply on their behalf, and that the child has permission to travel with the adult named above.', ar: 'أقر بأنني والد الطفل أو وصيه القانوني، وبأنني مخوّل بالتقديم نيابة عنه ولدى الطفل إذن بالسفر مع الشخص البالغ المذكور أعلاه.' })}</span>
+                  </label>
+                </Card>
+              )}
               {live ? (
                 <Card className="p-4" aria-live="polite">
                   <div className="flex items-center justify-between gap-3">

@@ -122,8 +122,19 @@ function responseMessage(status: number, message?: string) {
     "Choose a date in the next two years.": "اختر تاريخاً خلال السنتين المقبلتين.",
     "Choose a valid travel date.": "اختر تاريخ سفر صالحًا.",
     "Enter a valid date of birth.": "أدخل تاريخ ميلاد صالحًا.",
-    "Online applications are for adults aged 18 and over. Contact the travel desk for a child’s application.":
-      "الطلبات عبر الإنترنت للبالغين من عمر ١٨ عامًا فأكثر. تواصل مع مكتب السفر لتقديم طلب لطفل.",
+    "Applicants under 18 need a parent or legal guardian to submit for them.":
+      "يجب أن يقدم الوالد أو الوصي القانوني الطلب نيابة عن المسافر دون ١٨ عامًا.",
+    "The child application is for travellers under 18.": "طلب الطفل مخصص للمسافرين دون ١٨ عامًا.",
+    "Enter the parent or legal guardian’s details.": "أدخل بيانات الوالد أو الوصي القانوني.",
+    "Enter the parent or legal guardian’s full name.": "أدخل الاسم الكامل للوالد أو الوصي القانوني.",
+    "Enter the parent or legal guardian’s date of birth.": "أدخل تاريخ ميلاد الوالد أو الوصي القانوني.",
+    "The parent or legal guardian must be aged 18 or over.": "يجب ألا يقل عمر الوالد أو الوصي القانوني عن ١٨ عامًا.",
+    "Choose parent or legal guardian.": "اختر الوالد أو الوصي القانوني.",
+    "Choose who will accompany the child.": "حدد الشخص الذي سيرافق الطفل.",
+    "Choose one accompanying adult.": "حدد شخصًا بالغًا واحدًا لمرافقة الطفل.",
+    "Enter the accompanying adult’s full name.": "أدخل الاسم الكامل للشخص البالغ المرافق.",
+    "Confirm that you are authorised to apply and that the child has permission to travel.":
+      "أكّد أنك مخوّل بالتقديم وأن الطفل لديه إذن بالسفر.",
     "Enter your full name as shown on the passport, using letters.": "أدخل اسمك الكامل كما يظهر في جواز السفر باستخدام الحروف.",
     "Enter the Sudanese passport number, including its leading letter and eight digits.":
       "أدخل رقم جواز السفر السوداني، بما في ذلك الحرف الأول والأرقام الثمانية.",

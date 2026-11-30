@@ -10,10 +10,6 @@
     {
       "path": "/internal/cron/prune",
       "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/internal/cron/approval-guardian-schema",
-      "schedule": "*/5 * * * *"
     }
   ]
 }

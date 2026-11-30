@@ -12,7 +12,7 @@ from django.utils import timezone
 from PIL import Image, ImageDraw
 
 from .approval import adult_birth_cutoff
-from .models import ApprovalCountry, EgyptApprovalApplication, EgyptApprovalPrice, FlightTicket, PublishedFlight, Quote, Trip
+from .models import ApprovalCountry, EgyptApprovalApplication, EgyptApprovalGuardian, EgyptApprovalPrice, FlightTicket, PublishedFlight, Quote, Trip
 
 
 class ServiceSearchTests(TestCase):
@@ -45,7 +45,7 @@ class ServiceSearchTests(TestCase):
     def post(self, path, data):
         return self.client.post("/api/" + path, data, content_type="application/json")
 
-    def approval_upload(self, country="UG", *, profile=None, details=None, documents=None):
+    def approval_upload(self, country="UG", *, profile=None, details=None, documents=None, guardian=None):
         values = {
             "clientId": self.details["clientId"], "service": "approval", "destination": "Egypt",
             "departure": self.day.isoformat(), "travellers": 1, "preferredCurrency": "USD",
@@ -59,6 +59,7 @@ class ServiceSearchTests(TestCase):
             documents = {name: self.approval_image(index) for index, name in enumerate(("ticket", "passport", "photo"))}
         return self.client.post("/api/approval", {
             "details": json.dumps(values), "nationality": country, "applicant": json.dumps(applicant),
+            **({"guardian": json.dumps(guardian)} if guardian is not None else {}),
             **{name: SimpleUploadedFile(name + ".png", content, content_type="image/png") for name, content in documents.items()},
         })
 
@@ -169,7 +170,7 @@ class ServiceSearchTests(TestCase):
         rules = self.client.get("/api/approval-countries").json()["rules"]
         self.assertEqual(rules["latestAdultBirth"], cutoff.isoformat())
         for value, expected in [
-            ({"birthDate": str(cutoff + timedelta(days=1))}, "18 and over"),
+            ({"birthDate": str(cutoff + timedelta(days=1))}, "under 18 need a parent"),
             ({"birthDate": "2000-02-30"}, "valid date of birth"),
             ({"passport": "123456789"}, "leading letter"),
             ({"passport": "P1234ABCD"}, "leading letter"),
@@ -188,6 +189,55 @@ class ServiceSearchTests(TestCase):
         self.assertEqual(application.passport_number, "P89216042")
         self.assertEqual(application.applicant, "أحمد محمد")
         self.assertEqual(FlightTicket.objects.get().nationality, "SD")
+
+    @override_settings(
+        FLUTTERWAVE_ENABLED=True, FLUTTERWAVE_SECRET_KEY="FLWSECK_TEST-qa",
+        FLUTTERWAVE_WEBHOOK_SECRET="local-test", FLUTTERWAVE_CURRENCIES={"USD"},
+    )
+    def test_guardian_submission_requires_an_adult_and_consent_and_can_pay(self):
+        ApprovalCountry.objects.create(code="UG")
+        self.client.force_login(self.user)
+        cutoff = adult_birth_cutoff(timezone.localdate())
+        price = EgyptApprovalPrice.objects.create(amount="84.00")
+        child = {"fullName": "Test Child", "birthDate": str(cutoff + timedelta(days=1)), "priceId": price.pk}
+        guardian = {
+            "fullName": "Test Parent", "birthDate": str(cutoff), "relationship": "parent",
+            "accompanies": False, "accompanyingAdult": "Test Companion", "confirmed": True,
+        }
+        for invalid, expected in [
+            ({"birthDate": child["birthDate"]}, "must be aged 18 or over"),
+            ({"relationship": "sibling"}, "Choose parent or legal guardian"),
+            ({"accompanyingAdult": ""}, "accompanying adult"),
+            ({"accompanies": "yes"}, "who will accompany"),
+            ({"accompanies": True}, "Choose one accompanying adult"),
+            ({"confirmed": False}, "Confirm that you are authorised"),
+        ]:
+            self.assertContains(
+                self.approval_upload(profile=child, guardian=guardian | invalid), expected, status_code=400,
+            )
+        self.assertContains(
+            self.approval_upload(profile=child | {"birthDate": str(cutoff)}, guardian=guardian),
+            "travellers under 18", status_code=400,
+        )
+        self.assertFalse(Trip.objects.exists())
+        self.assertFalse(EgyptApprovalGuardian.objects.exists())
+
+        response = self.approval_upload(profile=child, guardian=guardian)
+        self.assertEqual(response.status_code, 200)
+        trip_id = response.json()["id"]
+        repeated = self.approval_upload(profile=child, guardian=guardian)
+        self.assertEqual(repeated.json()["id"], trip_id)
+        self.assertEqual(self.approval_upload(
+            profile=child, guardian=guardian | {"accompanyingAdult": "Another Adult"},
+        ).status_code, 409)
+        saved = EgyptApprovalGuardian.objects.get(application_id=trip_id)
+        self.assertEqual(saved.full_name, "Test Parent")
+        self.assertEqual(saved.accompanying_adult, "Test Companion")
+        self.assertIsNotNone(saved.confirmed_at)
+        quote = self.client.get(f"/api/trips/{trip_id}").json()["quote"]
+        self.assertEqual(quote["amount"], "84.00")
+        self.assertTrue(quote["payment"]["test"])
+        self.assertEqual(quote["payment"]["status"], "ready")
 
     def test_approval_rejects_invalid_travel_fields_and_placeholder_images(self):
         ApprovalCountry.objects.create(code="UG")

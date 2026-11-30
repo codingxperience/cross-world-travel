@@ -378,15 +378,28 @@ class TripAdmin(admin.ModelAdmin):
 
     @admin.display(description="Egypt approval applicant")
     def approval_applicant(self, trip):
-        applicant = EgyptApprovalApplication.objects.defer("passport_scan", "personal_photo").filter(trip=trip).first()
+        applicant = (
+            EgyptApprovalApplication.objects.select_related("guardian")
+            .defer("passport_scan", "personal_photo").filter(trip=trip).first()
+        )
         if not applicant:
             return "—"
-        return format_html(
+        summary = format_html(
             '{} · {} · {} · {}<br><a href="{}">Passport scan</a> · <a href="{}">Personal photo</a>',
             applicant.applicant, applicant.passport_number, applicant.birth_date,
             applicant.get_purpose_display(),
             reverse("admin:travel_approval_document", args=[trip.pk, "passport"]),
             reverse("admin:travel_approval_document", args=[trip.pk, "photo"]),
+        )
+        guardian = getattr(applicant, "guardian", None)
+        if not guardian:
+            return summary
+        return format_html(
+            '{}<br><strong>{}</strong><br>{} · {} · {}<br>{} {}<br>{} {}',
+            summary, "Submitted for an accompanied child",
+            guardian.full_name, guardian.get_relationship_display(), guardian.birth_date,
+            "Accompanying adult:", guardian.accompanying_adult or guardian.full_name,
+            "Declaration confirmed:", timezone.localtime(guardian.confirmed_at),
         )
 
     def approval_document(self, request, trip_id, kind):

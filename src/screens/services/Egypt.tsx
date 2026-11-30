@@ -9,6 +9,7 @@ import type { EgyptApprovalPrice } from '@/mobile/api'
 import { useLoad } from '@/mobile/Requests'
 import { useI18n, useLiveApp, useNav } from '@/state/store'
 import { Button, IconButton } from '@/ui/Button'
+import { CountryFlag } from '@/ui/CountryFlag'
 import { Flag } from '@/ui/Flag'
 import { Heading } from '@/ui/Heading'
 import { Img } from '@/ui/Img'
@@ -112,10 +113,13 @@ export function EgyptScreen() {
                 : countries.length === 0 ? <p role="status">{L({ en: 'Applications open when the desk publishes the eligible passport countries.', ar: 'تُفتح الطلبات عندما ينشر المكتب دول جواز السفر المؤهلة.' })}</p>
                 : <label className="block font-medium text-fg-muted">
                     {L({ en: 'Passport country', ar: 'دولة جواز السفر' })}
-                    <select className="mt-2 w-full rounded-xl border border-white/10 bg-ink-850 p-3 text-fg" value={nationality} onChange={(event) => setNationality(event.target.value)}>
-                      <option value="">{L({ en: 'Select your passport country', ar: 'اختر دولة جواز السفر' })}</option>
-                      {countries.map((code) => <option value={code} key={code}>{new Intl.DisplayNames([lang], { type: 'region' }).of(code)}</option>)}
-                    </select>
+                    <span className="relative mt-2 block">
+                      {nationality && <CountryFlag code={nationality} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2" />}
+                      <select className={cn("w-full rounded-xl border border-white/10 bg-ink-850 p-3 text-fg", nationality && "ps-12")} value={nationality} onChange={(event) => setNationality(event.target.value)}>
+                        <option value="">{L({ en: 'Select your passport country', ar: 'اختر دولة جواز السفر' })}</option>
+                        {countries.map((code) => <option value={code} key={code}>{new Intl.DisplayNames([lang], { type: 'region' }).of(code)}</option>)}
+                      </select>
+                    </span>
                   </label>}
             </div>
           )}

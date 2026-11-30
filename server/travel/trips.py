@@ -17,6 +17,7 @@ from .models import (
     Attachment,
     Confirmation,
     EgyptApprovalApplication,
+    EgyptApprovalGuardian,
     EgyptApprovalPrice,
     EmailDelivery,
     FlightTicket,
@@ -204,11 +205,13 @@ def save_trip(request, data, ticket=None, application=None, passport=None):
                     )
                 FlightTicket.objects.create(trip=trip, **ticket)
             if created and application:
-                profile, price_id = application
+                profile, price_id, guardian = application
                 price = EgyptApprovalPrice.objects.first()
                 if (price.pk if price else None) != price_id:
                     raise Invalid("The service fee changed. Review the current price before submitting.", 409)
-                EgyptApprovalApplication.objects.create(trip=trip, **profile)
+                record = EgyptApprovalApplication.objects.create(trip=trip, **profile)
+                if guardian:
+                    EgyptApprovalGuardian.objects.create(application=record, **guardian)
                 if price:
                     quote = trip.quotes.create(
                         amount=price.amount, currency="USD", valid_until=timezone.localdate() + timedelta(days=1),

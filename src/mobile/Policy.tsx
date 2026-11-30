@@ -44,6 +44,12 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
           </p>
           <p>
             {t(
+              "For an application for a child, the authorised travel desk also receives the submitting parent or guardian’s name, date of birth, relationship and travel permission declaration. When another adult will accompany the child, the desk receives that adult’s name to review the travel arrangements.",
+              "عند التقديم لطفل، يتلقى مكتب السفر المخوّل أيضًا اسم الوالد أو الوصي القانوني وتاريخ ميلادهما وصلتهما بالطفل وإقرار الإذن بالسفر. إذا سافر الطفل برفقة شخص بالغ آخر، يتلقى المكتب اسمه لمراجعة ترتيبات السفر.",
+            )}
+          </p>
+          <p>
+            {t(
               "If you sign in with Google, we receive your Google account identifier, verified email address and name to create or recognise your travel account.",
               "عند تسجيل الدخول عبر Google، نتلقى معرّف حسابك وبريدك الإلكتروني المؤكد واسمك لإنشاء حساب السفر أو التعرف عليه.",
             )}

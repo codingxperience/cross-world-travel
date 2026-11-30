@@ -17,6 +17,7 @@
     "@capacitor/browser": "^8.0.5",
     "@capacitor/core": "^8.6.2",
     "@capacitor/ios": "^8.6.2",
+    "country-flag-icons": "1.6.20",
     "libphonenumber-js": "1.13.17",
     "lucide-react": "^1.72.0",
     "motion": "^14.14.0",

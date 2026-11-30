@@ -261,6 +261,24 @@ class EgyptApprovalApplication(models.Model):
     digest = models.CharField(max_length=64)
 
 
+class EgyptApprovalGuardian(models.Model):
+    class Relationship(models.TextChoices):
+        PARENT = "parent", "Parent"
+        GUARDIAN = "guardian", "Legal guardian"
+
+    application = models.OneToOneField(
+        EgyptApprovalApplication, on_delete=models.CASCADE, primary_key=True, related_name="guardian",
+    )
+    full_name = models.CharField(max_length=120)
+    birth_date = models.DateField()
+    relationship = models.CharField(max_length=8, choices=Relationship.choices)
+    accompanying_adult = models.CharField(
+        max_length=120, blank=True,
+        help_text="Empty when the parent or legal guardian is travelling with the child.",
+    )
+    confirmed_at = models.DateTimeField(auto_now_add=True)
+
+
 class EgyptApprovalPrice(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     published = models.DateTimeField(auto_now_add=True)

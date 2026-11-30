@@ -5,6 +5,7 @@ export type ApprovalRules = {
   minAge: number;
   earliestBirth: string;
   latestAdultBirth: string;
+  earliestChildBirth: string;
   earliestTravel: string;
   latestTravel: string;
   minDocumentEdge: number;
