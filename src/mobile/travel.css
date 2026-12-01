@@ -27,6 +27,11 @@
     radial-gradient(ellipse 400px 310px at 40% 0%, #14376a99, transparent), var(--color-ink-900);
   color-scheme: dark;
 }
+.travel-support-workspace,
+.travel-support-sidebar {
+  display: contents;
+}
+.travel-request-intro { display: contents; }
 .desk-bar {
   display: flex;
   align-items: center;
@@ -220,7 +225,7 @@
 
   .travel-web .travel-device {
     width: calc(100% - 2rem);
-    max-width: 57rem;
+    max-width: 100rem;
     --sat: 20px;
     --sab: 12px;
   }

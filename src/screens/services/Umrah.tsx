@@ -23,7 +23,7 @@ const INCLUDED: { icon: typeof Plane; label: TKey }[] = [
   { icon: Headset, label: 'nav.support' },
 ]
 
-export function UmrahScreen({ initialTab = 'umrah', onHajj }: { initialTab?: 'umrah' | 'hajj'; onHajj?: () => void }) {
+export function UmrahScreen({ initialTab = 'umrah', onHajj, web = false }: { initialTab?: 'umrah' | 'hajj'; onHajj?: () => void; web?: boolean }) {
   const { t, isRtl } = useI18n()
   const { pop, push } = useNav()
   const { hajjRegistered } = useAppState()
@@ -32,16 +32,16 @@ export function UmrahScreen({ initialTab = 'umrah', onHajj }: { initialTab?: 'um
   const [tab, setTab] = useState(initialTab)
 
   return (
-    <Screen label={t('umrah.title')} className="pb-10">
-      <div className="relative h-[380px] overflow-hidden">
-        <Img id={PHOTOS.kaaba} alt={t('umrah.title')} width={390} height={380} priority className="absolute inset-0 size-full" />
+    <Screen label={t('umrah.title')} className="pb-10 wide-umrah-screen">
+      <div className="relative h-[380px] overflow-hidden wide-panoramic-hero wide-umrah-hero">
+        <Img id={PHOTOS.kaaba} alt={t('umrah.title')} width={1800} height={760} priority className="absolute inset-0 size-full" />
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,11,23,0.55)_0%,rgba(5,11,23,0.1)_40%,#081226_100%)]" />
-        <div className="absolute start-4 top-[calc(var(--sat)+8px)]">
+        {!web && <div className="absolute start-4 top-[calc(var(--sat)+8px)]">
           <IconButton label={t('common.back')} variant="onImage" onClick={pop}>
             <ChevronLeft className={FLIP_RTL} />
           </IconButton>
-        </div>
-        <div className="absolute inset-x-5 bottom-6">
+        </div>}
+        <div className="absolute inset-x-5 bottom-6 wide-panoramic-copy">
           <span className="grid size-11 place-items-center rounded-[15px] bg-brand-orange/90 text-ink-950">
             <KaabaIcon className="size-6" />
           </span>
@@ -57,7 +57,7 @@ export function UmrahScreen({ initialTab = 'umrah', onHajj }: { initialTab?: 'um
         </div>
       </div>
 
-      <div className="px-5">
+      <div className="px-5 wide-umrah-content">
         <Segmented
           label={t('umrah.title')}
           value={tab}
@@ -83,7 +83,7 @@ export function UmrahScreen({ initialTab = 'umrah', onHajj }: { initialTab?: 'um
                     </li>
                   ))}
                 </ul>
-                <div className="mt-6 space-y-4">
+                <div className="mt-6 space-y-4 wide-umrah-packages">
                   {UMRAH_PACKAGE_IDS.map(getPackage).map((travelPackage) => (
                     <PackageCard
                       key={travelPackage.id}

@@ -17,9 +17,9 @@ import { FLIP_RTL } from '@/ui/motion'
 import { Screen } from '@/ui/Screen'
 import { Avatar } from '../explore/shared'
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className="mt-8">
+    <section className={cn("mt-8", className)}>
       <h2 className="mb-2.5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{title}</h2>
       <Card className="divide-y divide-white/[0.06] overflow-hidden">{children}</Card>
     </section>
@@ -34,7 +34,7 @@ type AccountActions = {
   open: (page: 'account' | 'privacy' | 'terms' | 'requests') => void
 }
 
-export function ProfileScreen({ account }: { account?: AccountActions }) {
+export function ProfileScreen({ account, web = false }: { account?: AccountActions; web?: boolean }) {
   const { t, L, num } = useI18n()
   const { lang, currency, navStyle, saved, bookings, notificationsEnabled } = useAppState()
   const dispatch = useDispatch()
@@ -56,10 +56,10 @@ export function ProfileScreen({ account }: { account?: AccountActions }) {
   ]
 
   return (
-    <Screen bottomInset={TAB_BAR_SPACE} label={t('profile.title')} className="px-5">
+    <Screen bottomInset={TAB_BAR_SPACE} label={t('profile.title')} className={cn("px-5", web && "wide-profile-screen")}>
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[380px] bg-[radial-gradient(90%_70%_at_50%_0%,rgba(22,69,137,0.75),rgba(8,18,38,0)_75%)]" />
 
-      <div className="relative flex flex-col items-center pt-[calc(var(--sat)+28px)] text-center">
+      <div className="relative flex flex-col items-center pt-[calc(var(--sat)+28px)] text-center wide-profile-identity">
         {account?.email ? <ProfileAvatar key={account.email} /> : <div className="relative">
           <span className="absolute -inset-1.5 rounded-full bg-[conic-gradient(from_210deg,#f36324,#ffb27a,#164589,#f36324)]" aria-hidden />
           {account ? <span className="relative grid size-[96px] place-items-center rounded-full bg-brand-blue ring-4 ring-ink-900"><UserRound className="size-12 text-white" /></span> : <Avatar id={USER.avatar} alt={USER.name} className="relative size-[96px] ring-4 ring-ink-900" />}
@@ -79,7 +79,7 @@ export function ProfileScreen({ account }: { account?: AccountActions }) {
         {!account && <p className="mt-0.5 text-[12px] text-fg-subtle">{t('profile.memberSince', { year: num(USER.memberSince) })}</p>}
       </div>
 
-      {!account && <Card className="relative mt-6 grid grid-cols-3 divide-x divide-white/[0.06] py-4 rtl:divide-x-reverse">
+      {!account && <Card className="relative mt-6 grid grid-cols-3 divide-x divide-white/[0.06] py-4 rtl:divide-x-reverse wide-profile-stats">
         {stats.map((stat) => (
           <div key={stat.label} className="text-center">
             <p className="text-[22px] font-semibold tabular-nums">{num(stat.value)}</p>
@@ -88,7 +88,7 @@ export function ProfileScreen({ account }: { account?: AccountActions }) {
         ))}
       </Card>}
 
-      <Group title={t('profile.travel')}>
+      <Group title={t('profile.travel')} className="wide-profile-group">
         {account && <>
           <ListRow icon={<UserRound />} title={account.email ? L({ en: 'Manage account', ar: 'إدارة الحساب' }) : L({ en: 'Sign in', ar: 'تسجيل الدخول' })} trailing={<Chevron />} onClick={() => account.open('account')} />
           <ListRow icon={<FileText />} title={L({ en: 'My requests', ar: 'طلباتي' })} trailing={<Chevron />} onClick={() => account.open('requests')} />
@@ -98,7 +98,7 @@ export function ProfileScreen({ account }: { account?: AccountActions }) {
         <ListRow icon={<CreditCard />} title={t('profile.payments')} trailing={<Chevron />} onClick={() => push({ name: 'payments' })} /></>}
       </Group>
 
-      <Group title={t('profile.preferences')}>
+      <Group title={t('profile.preferences')} className="wide-profile-group wide-profile-preferences">
         <div className="px-4 py-4">
           <p className="mb-3 flex items-center gap-2.5 text-[15px] font-medium">
             <Languages className="size-[19px] text-fg-muted" />
@@ -152,19 +152,19 @@ export function ProfileScreen({ account }: { account?: AccountActions }) {
         </div>
       </Group>
 
-      <Group title={t('profile.help')}>
+      <Group title={t('profile.help')} className="wide-profile-group">
         <ListRow icon={<MessageCircle />} title={t('profile.chat')} trailing={<Chevron />} onClick={() => setTab('support')} />
         <ListRow icon={<Phone />} title={t('profile.callUs')} subtitle={<span dir="ltr">{CONTACT.phone}</span>} trailing={<Chevron />} href={CONTACT.phoneHref} />
         <ListRow icon={<Mail />} title={t('profile.emailUs')} subtitle={CONTACT.email} trailing={<Chevron />} href={CONTACT.emailHref} />
         <ListRow icon={<Globe />} title={t('profile.website')} subtitle={CONTACT.website} trailing={<Chevron />} href={CONTACT.websiteHref} />
       </Group>
 
-      {account && <Group title={L({ en: 'Account information', ar: 'معلومات الحساب' })}>
+      {account && <Group title={L({ en: 'Account information', ar: 'معلومات الحساب' })} className="wide-profile-group">
         <ListRow title={L({ en: 'Privacy', ar: 'الخصوصية' })} trailing={<Chevron />} onClick={() => account.open('privacy')} />
         <ListRow title={L({ en: 'Terms of use', ar: 'شروط الاستخدام' })} trailing={<Chevron />} onClick={() => account.open('terms')} />
       </Group>}
 
-      <section className="mt-8">
+      <section className="mt-8 wide-profile-about">
         <h2 className="mb-2.5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{t('profile.about')}</h2>
         <Card className="flex flex-col items-center px-6 py-6 text-center">
           <LogoLockup className="w-[118px]" />
@@ -181,7 +181,7 @@ export function ProfileScreen({ account }: { account?: AccountActions }) {
         </Card>
       </section>
 
-      {!account && <><Button variant="danger" block className="mt-8" icon={<LogOut className="size-5" />} onClick={() => setSignOutOpen(true)}>
+      {!account && <><Button variant="danger" block className="mt-8 wide-profile-signout" icon={<LogOut className="size-5" />} onClick={() => setSignOutOpen(true)}>
         {t('profile.signOut')}
       </Button>
       <p className="mt-4 text-center text-[11.5px] text-fg-subtle">{t('profile.version')}</p>

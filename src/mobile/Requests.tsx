@@ -121,15 +121,17 @@ export function RequestForm({
     }
   }
   return (
-    <section className="panel">
-      <p className="kicker">{t("Travel desk", "مكتب السفر")}</p>
-      <h1>{t("Plan a journey", "خطط لرحلتك")}</h1>
-      <p>
-        {t(
-          "Tell the desk where and when you want to travel. Review your quote in My requests, then pay through Flutterwave if checkout is available.",
-          "أخبر المكتب بوجهتك وموعد سفرك. راجع عرض السعر في طلباتي، ثم ادفع عبر Flutterwave إذا كان الدفع متاحاً.",
-        )}
-      </p>
+    <section className="panel travel-request-panel">
+      <div className="travel-request-intro">
+        <p className="kicker">{t("Travel desk", "مكتب السفر")}</p>
+        <h1>{t("Plan a journey", "خطط لرحلتك")}</h1>
+        <p>
+          {t(
+            "Tell the desk where and when you want to travel. Review your quote in My requests, then pay through Flutterwave if checkout is available.",
+            "أخبر المكتب بوجهتك وموعد سفرك. راجع عرض السعر في طلباتي، ثم ادفع عبر Flutterwave إذا كان الدفع متاحاً.",
+          )}
+        </p>
+      </div>
       <form onSubmit={submit}>
         <label>
           {t("Service", "الخدمة")}
@@ -237,9 +239,11 @@ export function RequestForm({
 }
 
 export function RequestList({
+  web = false,
   onOpen,
   onNew,
 }: {
+  web?: boolean;
   onOpen: (id: string) => void;
   onNew: () => void;
 }) {
@@ -255,7 +259,7 @@ export function RequestList({
     <Screen
       bottomInset={TAB_BAR_SPACE}
       label={copy("trips.title")}
-      className="px-5 pt-[calc(var(--sat)+18px)]"
+      className={web ? "px-5 pt-[calc(var(--sat)+18px)] wide-trip-list" : "px-5 pt-[calc(var(--sat)+18px)]"}
     >
       <div
         aria-hidden
@@ -277,7 +281,7 @@ export function RequestList({
           { value: "past", label: copy("trips.past") },
         ]}
       />
-      <div className="relative my-6 space-y-4">
+      <div className="relative my-6 space-y-4 wide-trip-grid">
         {!data ? (
           <LoadState error={error} retry={refresh} />
         ) : (
@@ -303,7 +307,7 @@ export function RequestList({
               return (
                 <button
                   type="button"
-                  className="relative block h-[226px] w-full overflow-hidden rounded-[28px] bg-ink-800 text-start shadow-[0_26px_40px_-26px_rgba(0,0,0,0.9)]"
+                  className="relative block h-[226px] w-full overflow-hidden rounded-[28px] bg-ink-800 text-start shadow-[0_26px_40px_-26px_rgba(0,0,0,0.9)] wide-trip-card"
                   key={trip.id}
                   onClick={() => onOpen(trip.id)}
                 >
@@ -320,16 +324,16 @@ export function RequestList({
                     aria-hidden
                     className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,11,23,0.55)_0%,rgba(5,11,23,0.05)_38%,rgba(5,11,23,0.92)_100%)]"
                   />
-                  <div className="absolute inset-x-4 top-4">
-                    <Badge tone="glass">{t(...services[trip.service])}</Badge>
+                  <div className="absolute inset-x-4 top-4 wide-trip-type-wrap">
+                    <span className="wide-trip-type"><Badge tone="glass">{t(...services[trip.service])}</Badge></span>
                   </div>
-                  <div className="absolute inset-x-4 bottom-4">
+                  <div className="absolute inset-x-4 bottom-4 wide-trip-copy">
                     <p dir="auto" className="heading text-[22px] leading-[1.1] text-white">
                       {trip.destination}
                     </p>
                     <p className="mt-1.5 text-[13px] text-white/80">
                       {shortDate(trip.departure, ar)} · {trip.travellers}{" "}
-                      {t("travellers", "مسافرين")}
+                      {trip.travellers === 1 ? t("traveller", "مسافر") : t("travellers", "مسافرين")}
                     </p>
                   </div>
                 </button>

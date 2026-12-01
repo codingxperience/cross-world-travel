@@ -382,8 +382,8 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
   };
 
   return (
-    <section aria-label={t("nav.support")} className="absolute inset-0 flex flex-col bg-ink-900">
-      <header className="relative z-10 border-b border-white/[0.06] bg-ink-900/85 px-4 pb-3 pt-[calc(var(--sat)+10px)] backdrop-blur-xl">
+    <section aria-label={t("nav.support")} className="absolute inset-0 flex flex-col bg-ink-900 travel-support-screen">
+      <header className="relative z-10 border-b border-white/[0.06] bg-ink-900/85 px-4 pb-3 pt-[calc(var(--sat)+10px)] backdrop-blur-xl travel-support-header">
         <div className="flex items-center gap-3">
           {live ? (
             <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[15px] bg-brand-blue">
@@ -441,12 +441,9 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
         </div>
       </header>
 
-      <div
-        ref={scroller}
-        className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
-        style={{ paddingBottom: clearance + 128 }}
-      >
-        <div className="mx-auto mt-5 flex max-w-[290px] flex-col items-center rounded-[22px] border border-white/[0.07] bg-white/[0.03] px-5 py-4 text-center">
+      <div className="travel-support-workspace">
+      <aside className="travel-support-sidebar">
+        <div className="mx-auto mt-5 flex max-w-[290px] flex-col items-center rounded-[22px] border border-white/[0.07] bg-white/[0.03] px-5 py-4 text-center travel-support-brand">
           <LogoMark className="h-7 w-auto" />
           <p className="mt-3 text-[13px] font-semibold">{t("brand.full")}</p>
           <p className="mt-1 flex items-center gap-1.5 text-[12px] text-fg-muted">
@@ -456,6 +453,12 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
           {live && <p className="mt-1 text-[11px] text-fg-muted">{L({ en: "Reply times vary with demand.", ar: "يختلف وقت الرد حسب عدد الطلبات." })}</p>}
         </div>
         {live?.controls}
+      </aside>
+      <div
+        ref={scroller}
+        className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 travel-support-messages"
+        style={{ paddingBottom: clearance + 128 }}
+      >
         {live?.empty && (
           <p className="my-6 text-center text-sm text-fg-muted" role="status">
             {live.empty}
@@ -483,7 +486,7 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
       </div>
 
       <div
-        className="absolute inset-x-0 z-20 px-3"
+        className="absolute inset-x-0 z-20 px-3 travel-support-composer"
         style={{ bottom: `calc(var(--sab) + ${clearance}px)` }}
       >
         {error && (
@@ -643,8 +646,9 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
       </div>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[220px] bg-[linear-gradient(0deg,#081226_45%,rgba(8,18,38,0))]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[220px] bg-[linear-gradient(0deg,#081226_45%,rgba(8,18,38,0))] travel-support-fade"
       />
+      </div>
     </section>
   );
 }

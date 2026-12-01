@@ -17,7 +17,7 @@ import { Screen } from '@/ui/Screen'
 const RECENT = ['cairo', 'makkah', 'istanbul']
 const POPULAR = ['zanzibar', 'dubai', 'marrakech', 'maldives', 'capetown', 'sharm']
 
-export function SearchScreen() {
+export function SearchScreen({ web = false }: { web?: boolean }) {
   const live = useLiveApp()
   const { t, L, money } = useI18n()
   const { pop, push, setTab } = useNav()
@@ -43,7 +43,7 @@ export function SearchScreen() {
 
   const services = SERVICES.filter(service => [service.id, translate('en',service.label), translate('ar',service.label),translate('en',service.description),translate('ar',service.description),...(service.id==='egypt'?['Egypt security approval','الموافقة الأمنية لمصر']:[])].some(name => name.toLowerCase().includes(normalized)))
   const header = (
-    <div className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink-900/85 px-4 pb-3 pt-[calc(var(--sat)+10px)] backdrop-blur-xl">
+    <div className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink-900/85 px-4 pb-3 pt-[calc(var(--sat)+10px)] backdrop-blur-xl wide-search-header">
       <div className="flex items-center gap-2.5">
         <IconButton label={t('common.back')} onClick={pop}>
           <ChevronLeft className={FLIP_RTL} />
@@ -70,8 +70,8 @@ export function SearchScreen() {
   )
 
   return (
-    <Screen header={header} label={t('search.placeholder')}>
-      {services.length > 0 && <section className="px-5 pt-5"><h2 className="mb-3 text-sm font-semibold">{t('home.services')}</h2><div className="flex flex-wrap gap-2">{services.map(service => <Chip key={service.id} icon={<service.icon />} onClick={() => push(SERVICE_ROUTES[service.id])}>{t(service.label)}</Chip>)}</div></section>}
+    <Screen header={header} label={t('search.placeholder')} className={web ? "wide-search-screen" : undefined}>
+      {services.length > 0 && (!web || normalized) && <section className="px-5 pt-5 wide-search-services"><h2 className="mb-3 text-sm font-semibold">{t('home.services')}</h2><div className="flex flex-wrap gap-2">{services.map(service => <Chip key={service.id} icon={<service.icon />} onClick={() => push(SERVICE_ROUTES[service.id])}>{t(service.label)}</Chip>)}</div></section>}
       {!normalized && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
           <SectionHeader title={live ? t('nav.explore') : t('search.recent')} className="mt-6" />
@@ -86,7 +86,7 @@ export function SearchScreen() {
             })}
           </div>
           <SectionHeader title={t('search.popular')} className="mt-8" />
-          <div className="mt-4 grid grid-cols-2 gap-3 px-5">
+          <div className="mt-4 grid grid-cols-2 gap-3 px-5 wide-search-destinations">
             {POPULAR.map((id, index) => {
               const destination = DESTINATIONS.find((d) => d.id === id)!
               return (
@@ -97,7 +97,7 @@ export function SearchScreen() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, ease: EASE_OUT, delay: index * 0.05 }}
-                  className="relative h-[150px] overflow-hidden rounded-[22px] bg-ink-800 text-start"
+                  className="relative h-[150px] overflow-hidden rounded-[22px] bg-ink-800 text-start wide-search-destination"
                 >
                   <Img id={destination.image} alt="" width={175} height={150} className="absolute inset-0 size-full" />
                   <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgba(5,11,23,0.9))]" />

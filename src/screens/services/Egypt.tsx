@@ -25,7 +25,7 @@ const BENEFITS: { icon: typeof Plane; label: TKey }[] = [
 
 const DOCUMENTS: TKey[] = ['egypt.doc1', 'egypt.doc2', 'egypt.doc3']
 
-export function EgyptScreen() {
+export function EgyptScreen({ web = false }: { web?: boolean }) {
   const live = useLiveApp()
   const { t, money, isRtl, L, lang } = useI18n()
   const { countries, failed, retry } = useApprovalCountries(live)
@@ -38,6 +38,7 @@ export function EgyptScreen() {
   return (
     <Screen
       label={t('egypt.title')}
+      surfaceClassName="travel-egypt-surface"
       footer={
         <StickyFooter className="flex items-center justify-between gap-4">
           <div>
@@ -57,17 +58,17 @@ export function EgyptScreen() {
           </Button>
         </StickyFooter>
       }
-      className="pb-8"
+      className="pb-8 wide-egypt-screen"
     >
-      <div className="relative h-[420px] overflow-hidden">
-        <Img id={PHOTOS.sphinxKhafre} alt={t('egypt.title')} width={390} height={420} priority className="absolute inset-0 size-full" />
+      <div className="relative h-[420px] overflow-hidden wide-panoramic-hero wide-egypt-hero">
+        <Img id={PHOTOS.sphinxKhafre} alt={t('egypt.title')} width={1800} height={760} priority className="absolute inset-0 size-full" />
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,11,23,0.55)_0%,rgba(5,11,23,0.05)_38%,#081226_100%)]" />
-        <div className="absolute start-4 top-[calc(var(--sat)+8px)]">
+        {!web && <div className="absolute start-4 top-[calc(var(--sat)+8px)]">
           <IconButton label={t('common.back')} variant="onImage" onClick={pop}>
             <ChevronLeft className={FLIP_RTL} />
           </IconButton>
-        </div>
-        <div className="absolute inset-x-5 bottom-6">
+        </div>}
+        <div className="absolute inset-x-5 bottom-6 wide-panoramic-copy">
           <Badge tone="solid">{live ? t('service.egypt') : t('egypt.kicker')}</Badge>
           <div className="mt-4 flex items-center gap-3">
             <Flag code="eg" className="size-8" />
@@ -83,11 +84,11 @@ export function EgyptScreen() {
         </div>
       </div>
 
-      <div className="px-5">
+      <div className="px-5 wide-egypt-content">
         <p className="text-[19px] font-semibold leading-snug">{t('egypt.lead')}</p>
         <p className="mt-2 text-[14.5px] leading-relaxed text-fg-muted">{t('egypt.body')}</p>
 
-        <ul className="mt-6 grid grid-cols-3 gap-2.5">
+        <ul className="mt-6 grid grid-cols-3 gap-2.5 wide-egypt-benefits">
           {BENEFITS.map(({ icon: Icon, label }) => (
             <li key={label} className="flex flex-col items-center gap-2.5 rounded-[20px] border border-white/[0.07] bg-white/[0.035] px-2 py-4 text-center">
               <span className="grid size-10 place-items-center rounded-[13px] bg-brand-orange/14 text-orange-300">
@@ -98,7 +99,8 @@ export function EgyptScreen() {
           ))}
         </ul>
 
-        <Card className="mt-6 p-4">
+        <div className="wide-egypt-columns">
+        <Card className="mt-6 p-4 wide-egypt-eligibility">
           <div className="flex items-center gap-2.5">
             <CircleQuestionMark className="size-5 text-sky" />
             <h2 className="text-[15.5px] font-semibold">{t('egypt.who')}</h2>
@@ -125,7 +127,7 @@ export function EgyptScreen() {
           )}
         </Card>
 
-        <h2 className="mb-3 mt-7 text-[16px] font-semibold">{t('egypt.docs')}</h2>
+        <section className="wide-egypt-documents"><h2 className="mb-3 mt-7 text-[16px] font-semibold">{t('egypt.docs')}</h2>
         <Card className="divide-y divide-white/[0.06]">
           {DOCUMENTS.map((doc) => (
             <div key={doc} className="flex items-center gap-3 px-4 py-3.5">
@@ -136,6 +138,8 @@ export function EgyptScreen() {
             </div>
           ))}
         </Card>
+        </section>
+        </div>
       </div>
     </Screen>
   )

@@ -386,7 +386,7 @@ function Traveller() {
       );
     }
     if (page === "home" && !wide) return <HomeScreen traveller={email} />;
-    if (page === "search") return <SearchScreen />;
+    if (page === "search") return <SearchScreen web={wide} />;
     if (destination)
       return (
         <DestinationScreen
@@ -431,13 +431,13 @@ function Traveller() {
         ? <DesktopHotels open={move} cityId={cityId} initial={history.state?.hotelDraft} search={searchHotels} />
         : <HotelsScreen cityId={cityId} initial={initial} web={wide} />;
     }
-    if (page === "holidays") return <HolidaysScreen />;
+    if (page === "holidays") return <HolidaysScreen web={wide} />;
     if (page === "umrah")
-      return <UmrahScreen onHajj={() => plan("umrah", t("Hajj, Makkah", "الحج، مكة المكرمة"))} />;
+      return <UmrahScreen web={wide} onHajj={() => plan("umrah", t("Hajj, Makkah", "الحج، مكة المكرمة"))} />;
     if (page === "visa") return <VisaScreen />;
-    if (page === "egypt") return <EgyptScreen />;
+    if (page === "egypt") return <EgyptScreen web={wide} />;
     if (page === "saved") return <SavedScreen />;
-    if (page === "profile") return <ProfileScreen account={{ email, fullName, open: move }} />;
+    if (page === "profile") return <ProfileScreen web={wide} account={{ email, fullName, open: move }} />;
     if (page === "support")
       return (
         <TravelSupport
@@ -450,7 +450,7 @@ function Traveller() {
           openRequest={(id) => move(`trip/${id}?show=status`)}
         />
       );
-    if (page === "requests" && email) return <RequestList onOpen={open} onNew={() => plan()} />;
+    if (page === "requests" && email) return <RequestList web={wide} onOpen={open} onNew={() => plan()} />;
     if (loaded && email && !connection && (page === "approval" || (page === "new" && service === "approval"))) {
       return <EgyptApplicationRoute country={params.get("nationality") ?? ""} fullName={fullName} openStatus={open} />;
     }
