@@ -29,8 +29,24 @@ export type FlightSelection =
   | { kind: "explore"; query: ExploreQuery };
 
 type AirportField = { field: "from" | "to"; index: number };
-type Passengers = { adults: number; children: number; infants: number; cabin: Cabin };
-const defaultPassengers: Passengers = { adults: 1, children: 0, infants: 0, cabin: "economy" };
+type Passengers = {
+  adults: number;
+  children: number;
+  infants: number;
+  childAges: (number | null)[];
+  infantAges: (number | null)[];
+  cabin: Cabin;
+};
+const defaultPassengers: Passengers = {
+  adults: 1,
+  children: 0,
+  infants: 0,
+  childAges: [],
+  infantAges: [],
+  cabin: "economy",
+};
+const normaliseAges = (ages: (number | null)[] | undefined, count: number) =>
+  Array.from({ length: count }, (_, index) => ages?.[index] ?? null);
 
 export function FlightSearchForm({
   to: initialTo,
@@ -65,6 +81,8 @@ export function FlightSearchForm({
           adults: query.adults,
           children: query.children,
           infants: query.infants,
+          childAges: normaliseAges(query.childAges, query.children),
+          infantAges: normaliseAges(query.infantAges, query.infants),
           cabin: query.cabin,
         }
       : defaultPassengers;
@@ -123,6 +141,22 @@ export function FlightSearchForm({
   }
 
   function search() {
+    if (
+      live &&
+      (pax.childAges.length !== pax.children ||
+        pax.childAges.some((age) => age === null || age < 2 || age > 17) ||
+        pax.infantAges.length !== pax.infants ||
+        pax.infantAges.some((age) => age === null || age < 0 || age > 1))
+    ) {
+      setInvalid(
+        L({
+          en: "Add an age for every child and infant before searching.",
+          ar: "أضف عمر كل طفل ورضيع قبل البحث.",
+        }),
+      );
+      setSheet("pax");
+      return;
+    }
     const dates = [
       first.date,
       ...(tripType === "multi" ? extra.map((leg) => leg.date) : tripType === "return" ? [ret] : []),
@@ -142,7 +176,12 @@ export function FlightSearchForm({
           date: first.date,
           returnDate: tripType === "return" ? ret : null,
           stops,
-          ...pax,
+          adults: pax.adults,
+          children: pax.children,
+          infants: pax.infants,
+          cabin: pax.cabin,
+          childAges: pax.childAges,
+          infantAges: pax.infantAges,
         },
       });
       return;
@@ -382,7 +421,7 @@ export function FlightSearchScreen({
   const [draft, setDraft] = useState(initial);
   const [selection, setSelection] = useState(initial);
   const edit = () => setSelection(undefined);
-  const surface = web ? 'travel-results-surface' : undefined;
+  const surface = web ? "travel-results-surface" : undefined;
   if (selection?.kind === "journey") {
     return (
       <JourneyResults

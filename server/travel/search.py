@@ -1,6 +1,8 @@
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
+import requests
+from django.conf import settings
 from django.utils import timezone
 
 from .api import Invalid, endpoint, fields
@@ -38,13 +40,27 @@ def passenger_counts(value):
         raise Invalid("Check the passenger counts.")
 
 
+def minor_ages(value, key, count, minimum, maximum):
+    ages = value.get(key)
+    if (
+        not isinstance(ages, list)
+        or len(ages) != count
+        or any(type(age) is not int or not minimum <= age <= maximum for age in ages)
+    ):
+        raise Invalid("Add the correct age for each child travelling.")
+    return ages
+
+
 def flight_search(value):
     if not isinstance(value, dict):
         raise Invalid("Check your flight search.")
-    fields(
-        value,
-        ["mode", "legs", "cabin", "stops", "window", "adults", "children", "infants"],
-    )
+    required = ["mode", "legs", "cabin", "stops", "window", "adults", "children", "infants"]
+    age_fields = ["childAges", "infantAges"]
+    if set(value) == set(required):
+        # Keep older installed clients working for published flight searches.
+        value = {**value, "childAges": [], "infantAges": []}
+    else:
+        fields(value, required + age_fields)
     mode, legs = value["mode"], value["legs"]
     if mode not in ("oneway", "return", "multi") or not isinstance(legs, list):
         raise Invalid("Choose a trip type and route.")
@@ -63,6 +79,10 @@ def flight_search(value):
     ):
         raise Invalid("Check the flight filters.")
     passenger_counts(value)
+    if duffel_enabled() or value["childAges"]:
+        minor_ages(value, "childAges", value["children"], 2, 17)
+    if duffel_enabled() or value["infantAges"]:
+        minor_ages(value, "infantAges", value["infants"], 0, 1)
     previous = None
     for leg in legs:
         if not isinstance(leg, dict):
@@ -88,11 +108,151 @@ def flight_search(value):
     return value
 
 
+def duffel_enabled():
+    token = settings.DUFFEL_ACCESS_TOKEN
+    environment = getattr(settings, "VERCEL_ENV", "")
+    if token.startswith("duffel_test_"):
+        return settings.LOCAL or (
+            settings.VERCEL and environment in ("preview", "production")
+        )
+    if token.startswith("duffel_live_"):
+        return settings.VERCEL and environment == "production"
+    return False
+
+
+def duffel_cabin(cabin):
+    return "premium_economy" if cabin == "premium" else cabin
+
+
+def duffel_offers(query):
+    passengers = (
+        [{"type": "adult"}] * query["adults"]
+        + [{"age": age} for age in query["childAges"]]
+        + [{"age": age} for age in query["infantAges"]]
+    )
+    payload = {
+        "data": {
+            "slices": [
+                {
+                    "origin": leg["from"],
+                    "destination": leg["to"],
+                    "departure_date": leg["date"],
+                }
+                for leg in query["legs"]
+            ],
+            "passengers": passengers,
+            "cabin_class": duffel_cabin(query["cabin"]),
+        }
+    }
+    if query["stops"] != "any":
+        payload["data"]["max_connections"] = 0 if query["stops"] == "direct" else 1
+
+    try:
+        response = requests.post(
+            "https://api.duffel.com/air/offer_requests?return_offers=true&supplier_timeout=8000",
+            json=payload,
+            headers={
+                "Authorization": f"Bearer {settings.DUFFEL_ACCESS_TOKEN}",
+                "Duffel-Version": "v2",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            timeout=12,
+        )
+        response.raise_for_status()
+        offers = response.json().get("data", {}).get("offers", [])
+    except (requests.RequestException, ValueError, AttributeError):
+        raise Invalid("Flight search is temporarily unavailable. Try again shortly.", 503)
+    if not isinstance(offers, list):
+        raise Invalid("Flight search is temporarily unavailable. Try again shortly.", 503)
+
+    start, end = WINDOWS[query["window"]]
+    results = []
+    for offer in offers[:50]:
+        if not isinstance(offer, dict):
+            continue
+        slices = []
+        offer_slices = offer.get("slices", [])
+        if not isinstance(offer_slices, list):
+            continue
+        for flight_slice in offer_slices:
+            if not isinstance(flight_slice, dict):
+                continue
+            segments = []
+            offer_segments = flight_slice.get("segments", [])
+            if not isinstance(offer_segments, list):
+                continue
+            for segment in offer_segments:
+                if not isinstance(segment, dict):
+                    continue
+                departing = segment.get("departing_at", "")
+                arriving = segment.get("arriving_at", "")
+                origin = segment.get("origin") or {}
+                destination = segment.get("destination") or {}
+                carrier = segment.get("marketing_carrier") or {}
+                segments.append({
+                    "from": origin.get("iata_code", "") if isinstance(origin, dict) else "",
+                    "to": destination.get("iata_code", "") if isinstance(destination, dict) else "",
+                    "airline": carrier.get("name", "Airline") if isinstance(carrier, dict) else "Airline",
+                    "number": segment.get("marketing_carrier_flight_number") or "",
+                    "departure": departing,
+                    "arrival": arriving,
+                })
+            if not segments:
+                continue
+            try:
+                departure_at = datetime.fromisoformat(
+                    segments[0]["departure"].replace("Z", "+00:00")
+                )
+                arrival_at = datetime.fromisoformat(
+                    segments[-1]["arrival"].replace("Z", "+00:00")
+                )
+            except (AttributeError, TypeError, ValueError, IndexError):
+                continue
+            if query["window"] != "any" and not start <= departure_at.hour < end:
+                continue
+            slices.append({
+                "from": segments[0]["from"],
+                "to": segments[-1]["to"],
+                "date": departure_at.date().isoformat(),
+                "departure": segments[0]["departure"],
+                "duration": max(0, int((arrival_at - departure_at).total_seconds() // 60)),
+                "stops": max(0, len(segments) - 1),
+                "segments": segments,
+            })
+        if len(slices) != len(query["legs"]):
+            continue
+        amount = offer.get("total_amount")
+        currency = offer.get("total_currency")
+        if (
+            not isinstance(amount, str)
+            or not re.fullmatch(r"\d+(?:\.\d+)?", amount)
+            or not isinstance(currency, str)
+            or not re.fullmatch(r"[A-Z]{3}", currency)
+        ):
+            continue
+        results.append({
+            "id": offer.get("id") or "",
+            "price": amount,
+            "currency": currency,
+            "slices": slices,
+        })
+    return results
+
+
 @endpoint("POST")
 def flights(request, data):
     if not allowance("flight-search", remote(request), 90, 60):
         raise Invalid("Search limit reached. Try again shortly.", 429)
     query = flight_search(data)
+    if duffel_enabled():
+        return {
+            "provider": "duffel",
+            "mode": "test"
+            if settings.DUFFEL_ACCESS_TOKEN.startswith("duffel_test_")
+            else "live",
+            "offers": duffel_offers(query),
+        }
     start, end = WINDOWS[query["window"]]
     results = []
     for leg in query["legs"]:
@@ -112,7 +272,7 @@ def flights(request, data):
                 rows.values("airline", "number", "departure", "duration", "stops")[:50]
             )
         )
-    return {"results": results}
+    return {"provider": "published", "results": results}
 
 
 @endpoint("POST")

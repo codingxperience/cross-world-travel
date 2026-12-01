@@ -15,6 +15,8 @@ export type Journey = {
   adults: number;
   children: number;
   infants: number;
+  childAges: (number | null)[];
+  infantAges: (number | null)[];
   stops: "any" | "direct" | "one";
   window: "any" | "morning" | "afternoon" | "evening";
 };
@@ -26,6 +28,33 @@ type Option = {
   stops: number;
   id?: string;
   price?: number;
+};
+type LiveOffer = {
+  id: string;
+  price: string;
+  currency: string;
+  slices: {
+    from: string;
+    to: string;
+    date: string;
+    departure: string;
+    duration: number;
+    stops: number;
+    segments: {
+      from: string;
+      to: string;
+      airline: string;
+      number: string;
+      departure: string;
+      arrival: string;
+    }[];
+  }[];
+};
+type SearchResponse = {
+  provider: "duffel" | "published";
+  mode?: "test" | "live";
+  results?: Option[][];
+  offers?: LiveOffer[];
 };
 
 export function JourneyResults({
@@ -46,6 +75,9 @@ export function JourneyResults({
     { push } = useNav();
   const [query, setQuery] = useState(initial),
     [groups, setGroups] = useState<Option[][] | null>(null),
+    [offers, setOffers] = useState<LiveOffer[] | null>(null),
+    [provider, setProvider] = useState<SearchResponse["provider"] | null>(null),
+    [providerMode, setProviderMode] = useState<SearchResponse["mode"]>(),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
   const [sort, setSort] = useState("departure");
@@ -66,9 +98,16 @@ export function JourneyResults({
     setError(false);
     if (live) {
       setGroups(null);
-      api<{ results: Option[][] }>("flight-search", query)
+      setOffers(null);
+      setProvider(null);
+      setProviderMode(undefined);
+      api<SearchResponse>("flight-search", query)
         .then((r) => {
-          if (active) setGroups(r.results);
+          if (!active) return;
+          setProvider(r.provider);
+          setProviderMode(r.mode);
+          setOffers(r.offers ?? []);
+          setGroups(r.results ?? []);
         })
         .catch(() => {
           if (active) setError(true);
@@ -162,7 +201,9 @@ export function JourneyResults({
             >
               <option value="departure">{copy("Departure time", "وقت المغادرة")}</option>
               <option value="fastest">{t("flights.sort.fastest")}</option>
-              {!live && <option value="cheapest">{t("flights.sort.cheapest")}</option>}
+              {(!live || provider === "duffel") && (
+                <option value="cheapest">{t("flights.sort.cheapest")}</option>
+              )}
             </select>
           </label>
         </aside>
@@ -174,6 +215,97 @@ export function JourneyResults({
                 {copy("Retry", "إعادة المحاولة")}
               </button>
             </div>
+          ) : live && provider === "duffel" ? (
+            <>
+              {providerMode === "test" && (
+                <div
+                  className="mb-4 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4"
+                  role="status"
+                >
+                  <strong>{copy("Duffel test offers", "عروض Duffel التجريبية")}</strong>
+                  <p className="mt-1 text-sm">
+                    {copy(
+                      "Duffel test mode: fares are simulated, and booking is disabled.",
+                      "وضع Duffel التجريبي: الأسعار محاكاة والحجز غير متاح.",
+                    )}
+                  </p>
+                </div>
+              )}
+              {offers?.length ? (
+                [...offers]
+                  .sort((a, b) =>
+                    sort === "fastest"
+                      ? a.slices.reduce((minutes, slice) => minutes + slice.duration, 0) -
+                        b.slices.reduce((minutes, slice) => minutes + slice.duration, 0)
+                      : sort === "cheapest"
+                        ? Number(a.price) - Number(b.price)
+                        : (a.slices[0]?.departure ?? "").localeCompare(
+                            b.slices[0]?.departure ?? "",
+                          ),
+                  )
+                  .map((offer) => (
+                    <Card key={offer.id} className="my-3 p-4">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <strong>{copy("Flight itinerary", "مسار الرحلة")}</strong>
+                        <strong>
+                          {new Intl.NumberFormat(undefined, {
+                            style: "currency",
+                            currency: offer.currency,
+                          }).format(Number(offer.price))}
+                        </strong>
+                      </div>
+                      <p className="mb-3 text-xs text-fg-muted">
+                        {copy(
+                          "Total for all travellers · fare may change",
+                          "الإجمالي لجميع المسافرين · قد يتغير السعر",
+                        )}
+                      </p>
+                      {offer.slices.map((slice, index) => (
+                        <div
+                          key={`${slice.from}-${slice.to}-${index}`}
+                          className="border-t border-white/10 py-3"
+                        >
+                          <h3 className="font-semibold">
+                            <bdi>
+                              {slice.from} → {slice.to}
+                            </bdi>{" "}
+                            · {date(slice.date, { day: "numeric", month: "short" })}
+                          </h3>
+                          <p className="mt-1 text-xs text-fg-muted">
+                            {duration(slice.duration)} ·{" "}
+                            {slice.stops === 0
+                              ? t("common.direct")
+                              : `${slice.stops} ${copy("stops", "توقفات")}`}
+                          </p>
+                          {slice.segments.map((segment, segmentIndex) => (
+                            <p
+                              key={`${segment.number}-${segmentIndex}`}
+                              className="mt-1 text-sm text-fg-muted"
+                            >
+                              {segment.airline}
+                              {segment.number ? ` · ${segment.number}` : ""}
+                              {" · "}
+                              {segment.departure.slice(11, 16)} → {segment.arrival.slice(11, 16)}
+                              {segmentIndex < slice.segments.length - 1 && (
+                                <span className="block text-xs">
+                                  {copy("Connection", "توقف")}: {segment.to}
+                                </span>
+                              )}
+                            </p>
+                          ))}
+                        </div>
+                      ))}
+                    </Card>
+                  ))
+              ) : (
+                <p className="my-3 text-sm text-fg-muted">
+                  {copy(
+                    "No Duffel offers matched this search.",
+                    "لم يتم العثور على عروض Duffel لهذا البحث.",
+                  )}
+                </p>
+              )}
+            </>
           ) : !groups ? (
             <p role="status">{copy("Searching…", "جارٍ البحث…")}</p>
           ) : (

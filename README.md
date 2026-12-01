@@ -91,8 +91,9 @@ The container marks itself as running on Vercel. In production, `TRAVEL_PUBLIC_O
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | Optional overrides. The Vercel image uses Hostinger SMTP over STARTTLS on port 587 and signs in as `cwt@crossworldtravelagency.com`. |
 | `MAIL_FROM` | Optional override. The Vercel image sends from `cwt@crossworldtravelagency.com`. |
 | `SUPPORT_INBOX_EMAIL` | Destination for traveller message notifications; defaults to `cwt@crossworldtravelagency.com`. |
+| `DUFFEL_ACCESS_TOKEN` | Duffel API credential. A `duffel_test_…` token enables clearly labeled sandbox searches in Preview and Production. A `duffel_live_…` credential is accepted only by Production after Duffel live access is activated. |
 
-Keep `DATABASE_URL`, SMTP credentials, `DJANGO_SECRET_KEY`, and `CRON_SECRET` in Vercel's encrypted environment settings. Never expose them through `VITE_*` variables. Do not add the Supabase service-role key to this app; Django uses PostgreSQL directly and enforces the existing per-user access rules.
+Keep `DATABASE_URL`, SMTP credentials, `DJANGO_SECRET_KEY`, `CRON_SECRET`, and Duffel credentials in Vercel's encrypted environment settings. Never expose them through `VITE_*` variables. Duffel integration currently covers flight offer search; booking, payment, ticketing, changes and refunds still require separate implementation and must not be presented as available. Remove the test token before using the site with customers. Do not add the Supabase service-role key to this app; Django uses PostgreSQL directly and enforces the existing per-user access rules.
 
 For shared Supabase pooler hosts, Django uses the bundled [Supabase Root 2021 CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) with hostname verification. This public certificate is used for both runtime and migration connections and expires in April 2031. Set `PGSSLROOTCERT` to the path of a replacement CA file if Supabase rotates the certificate before then.
 

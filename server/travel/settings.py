@@ -12,6 +12,7 @@ from .deployment import deployment_security_settings, validate_smtp_settings
 BASE = Path(__file__).resolve().parents[1]
 LOCAL = os.environ.get("TRAVEL_ENV") == "local"
 VERCEL = os.environ.get("VERCEL") == "1"
+VERCEL_ENV = os.environ.get("VERCEL_ENV", "")
 INVITE_ONLY = os.environ.get("TRAVEL_INVITE_ONLY") == "1"
 GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
 GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
@@ -20,6 +21,7 @@ CRON_SECRET = os.environ.get("CRON_SECRET", "")
 FLUTTERWAVE_SECRET_KEY = os.environ.get("FLUTTERWAVE_SECRET_KEY", "").strip()
 FLUTTERWAVE_WEBHOOK_SECRET = os.environ.get("FLUTTERWAVE_WEBHOOK_SECRET", "").strip()
 FLUTTERWAVE_ENABLED = os.environ.get("FLUTTERWAVE_ENABLED") == "1"
+DUFFEL_ACCESS_TOKEN = os.environ.get("DUFFEL_ACCESS_TOKEN", "").strip()
 FLUTTERWAVE_CURRENCIES = frozenset(
     code.strip().upper() for code in os.environ.get("FLUTTERWAVE_CURRENCIES", "USD").split(",")
     if code.strip()

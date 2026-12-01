@@ -7,7 +7,10 @@ import { Button } from "@/ui/Button";
 import { Screen, ScreenHeader } from "@/ui/Screen";
 import type { Journey } from "./JourneyResults";
 
-export type ExploreQuery = Pick<Journey, "adults" | "children" | "infants" | "cabin"> & {
+export type ExploreQuery = Pick<
+  Journey,
+  "adults" | "children" | "infants" | "childAges" | "infantAges" | "cabin"
+> & {
   origin: string;
   date: string;
   returnDate: string | null;
@@ -34,7 +37,16 @@ export function ExploreFlights({
 
   useEffect(() => {
     let active = true;
-    api<{ destinations: string[] }>("flight-explore", query)
+    api<{ destinations: string[] }>("flight-explore", {
+      origin: query.origin,
+      date: query.date,
+      returnDate: query.returnDate,
+      cabin: query.cabin,
+      stops: query.stops,
+      adults: query.adults,
+      children: query.children,
+      infants: query.infants,
+    })
       .then((response) => {
         if (active) setCodes(response.destinations);
       })
