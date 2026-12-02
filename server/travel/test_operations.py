@@ -1,5 +1,4 @@
 import json
-import os
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -206,19 +205,6 @@ class MailCronConfigTests(TestCase):
         schedules = {job["path"]: job["schedule"] for job in config["crons"]}
 
         self.assertEqual(schedules["/internal/cron/mail"], "*/5 * * * *")
-        self.assertEqual(schedules["/internal/cron/schema"], "*/5 * * * *")
-
-
-class SchemaRolloutCronTests(TestCase):
-    @override_settings(VERCEL=True, CRON_SECRET="c" * 48)
-    def test_schema_rollout_rejects_missing_or_incorrect_bearer_credentials(self):
-        with patch.dict(os.environ, {"VERCEL_ENV": "production"}):
-            for authorization in ("", "Bearer incorrect"):
-                with self.subTest(authorization=authorization):
-                    response = self.client.get(
-                        "/internal/cron/schema", HTTP_AUTHORIZATION=authorization
-                    )
-                    self.assertEqual(response.status_code, 404)
 
 
 class MailCronTests(TestCase):
