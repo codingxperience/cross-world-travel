@@ -383,13 +383,24 @@ export function Account({
           {!googleSignup && (
             <>
               <OrDivider />
-              <SocialButtons unavailable onGoogle={googleAction} googleBusy={googleBusy} />
+              <SocialButtons
+                unavailable
+                onGoogle={googleAction}
+                googleBusy={googleBusy}
+                appleUnavailableReason={t(
+                  "Apple sign-in has not been connected for this app yet.",
+                  "لم يتم ربط تسجيل الدخول عبر Apple بهذا التطبيق بعد.",
+                )}
+              />
               <p className="mt-2 text-center text-xs text-fg-subtle">
                 {googleSignIn
-                  ? t("You can also create an account with Google.", "يمكنك أيضاً إنشاء حساب عبر Google.")
+                  ? t(
+                      "Google opens an account chooser. Apple sign-in is not connected yet.",
+                      "يفتح Google شاشة لاختيار الحساب. لم يتم ربط تسجيل الدخول عبر Apple بعد.",
+                    )
                   : t(
-                      "Apple and Google sign-in are unavailable during testing.",
-                      "تسجيل الدخول عبر Apple وGoogle غير متاح أثناء الاختبار.",
+                      "Google sign-in is not configured yet. Apple sign-in is not connected yet.",
+                      "لم يتم إعداد تسجيل الدخول عبر Google أو ربط تسجيل الدخول عبر Apple بعد.",
                     )}
               </p>
               {googleSignIn && (

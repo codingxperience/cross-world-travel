@@ -16,26 +16,47 @@ import { EASE_IOS, EASE_OUT, FLIP_RTL } from '@/ui/motion'
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function AuthLayout({ title, subtitle, onBack, children, trailing }: { title: string; subtitle: string; onBack: () => void; children: ReactNode; trailing?: ReactNode }) {
-  const { t } = useI18n()
+  const { t, L } = useI18n()
   return (
-    <section className="absolute inset-0 overflow-hidden bg-ink-900">
+    <section data-auth-layout className="absolute inset-0 overflow-hidden bg-ink-900">
       <div aria-hidden className="absolute -top-40 left-1/2 size-[520px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(22,69,137,0.7),transparent_65%)]" />
       <div aria-hidden className="absolute -end-24 top-24 size-56 rounded-full bg-[radial-gradient(circle,rgba(243,99,36,0.22),transparent_65%)]" />
-      <div className="no-scrollbar relative h-full overflow-y-auto overscroll-contain px-6 pb-[calc(var(--sab)+24px)] pt-[calc(var(--sat)+8px)]">
-        <div className="flex h-11 items-center justify-between">
-          <IconButton label={t('common.back')} onClick={onBack}>
-            <ChevronLeft className={FLIP_RTL} />
-          </IconButton>
-          <LogoMark className="h-7 w-auto" title={t('brand.full')} />
-          {trailing ? <span className="flex w-11 justify-end">{trailing}</span> : <span className="size-11" aria-hidden />}
+      <div data-auth-shell className="no-scrollbar relative h-full overflow-y-auto overscroll-contain px-6 pb-[calc(var(--sab)+24px)] pt-[calc(var(--sat)+8px)]">
+        <div data-auth-card>
+          <div data-auth-form-pane>
+            <div className="flex h-11 items-center justify-between">
+              <IconButton label={t('common.back')} onClick={onBack}>
+                <ChevronLeft className={FLIP_RTL} />
+              </IconButton>
+              <LogoMark className="h-7 w-auto" title={t('brand.full')} />
+              {trailing ? <span className="flex w-11 justify-end">{trailing}</span> : <span className="size-11" aria-hidden />}
+            </div>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.05 }}>
+              <Heading as="h1" size="xl" className="mt-9">
+                {title}
+              </Heading>
+              <p className="mt-3 text-[15px] leading-relaxed text-fg-muted">{subtitle}</p>
+            </motion.div>
+            <div className="mt-8">{children}</div>
+          </div>
+          <aside data-auth-aside aria-label={L({ en: 'Cross World Travel account', ar: 'حساب كروس وورلد ترافل' })}>
+            <div className="auth-aside-mark"><LogoMark className="h-10 w-auto" title={t('brand.full')} /></div>
+            <p className="auth-aside-kicker">{L({ en: 'YOUR TRAVEL DESK', ar: 'مكتب سفرك' })}</p>
+            <h2>{L({ en: 'Your next journey starts here.', ar: 'رحلتك القادمة تبدأ من هنا.' })}</h2>
+            <p className="auth-aside-copy">
+              {L({
+                en: 'Sign in once to keep your travel requests, saved places and trip updates together.',
+                ar: 'سجّل الدخول لتبقى طلبات السفر والأماكن المحفوظة وتحديثات الرحلات في مكان واحد.',
+              })}
+            </p>
+            <div className="auth-aside-route" aria-hidden="true">
+              <span /> <i /> <span /> <i /> <span />
+            </div>
+            <p className="auth-aside-footnote">
+              {L({ en: 'Flights · Stays · Personal support', ar: 'رحلات جوية · إقامات · دعم شخصي' })}
+            </p>
+          </aside>
         </div>
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.05 }}>
-          <Heading as="h1" size="xl" className="mt-9">
-            {title}
-          </Heading>
-          <p className="mt-3 text-[15px] leading-relaxed text-fg-muted">{subtitle}</p>
-        </motion.div>
-        <div className="mt-8">{children}</div>
       </div>
     </section>
   )
@@ -56,7 +77,8 @@ export function SocialButtons({
   unavailable = false,
   onGoogle,
   googleBusy,
-}: { unavailable?: boolean; onGoogle?: () => void; googleBusy?: boolean } = {}) {
+  appleUnavailableReason,
+}: { unavailable?: boolean; onGoogle?: () => void; googleBusy?: boolean; appleUnavailableReason?: string } = {}) {
   const dispatch = useDispatch()
   const toast = useToast()
   const { t } = useI18n()
@@ -67,7 +89,7 @@ export function SocialButtons({
   }
   return (
     <div className="grid grid-cols-2 gap-3">
-      <Button variant="secondary" size="md" disabled={unavailable} icon={<AppleIcon className="size-5" />} onClick={() => signIn('Apple')}>
+      <Button variant="secondary" size="md" disabled={unavailable} title={unavailable ? appleUnavailableReason : undefined} icon={<AppleIcon className="size-5" />} onClick={() => signIn('Apple')}>
         {t('auth.apple')}
       </Button>
       <Button variant="secondary" size="md" disabled={unavailable && !onGoogle} loading={googleBusy} icon={<GoogleIcon className="size-5" />} onClick={onGoogle || (() => signIn('Google'))}>

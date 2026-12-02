@@ -1,8 +1,8 @@
-import { ChevronDown, Globe2, Headset, Search, TicketsPlane, UserRound } from "lucide-react";
-import { useEffect, useRef, type AnchorHTMLAttributes } from "react";
+import { Bookmark, ChevronDown, Globe2, Headset, LogOut, Search, TicketsPlane, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type AnchorHTMLAttributes } from "react";
 import { LogoMark } from "@/brand/Logo";
 import { SERVICES } from "@/navigation/items";
-import { useI18n } from "@/state/store";
+import { useI18n, useToast } from "@/state/store";
 
 export type OpenPage = (page: string) => void;
 
@@ -104,17 +104,51 @@ function MoreServices({ section, open }: { section: string; open: OpenPage }) {
 export function DesktopMasthead({
   page,
   email,
+  fullName,
   toggleLang,
   open,
+  onSignOut,
 }: {
   page: string;
   email: string | null;
+  fullName: string | null;
   toggleLang: () => void;
   open: OpenPage;
+  onSignOut: () => Promise<void>;
 }) {
   const { lang, t, L } = useI18n();
+  const toast = useToast();
   const section = page === "home" ? "flights" : page.split("/")[0];
   const account = email ? t("nav.profile") : L({ en: "Sign in", ar: "تسجيل الدخول" });
+  const accountMenu = useRef<HTMLDetailsElement>(null);
+  const accountTrigger = useRef<HTMLElement>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const displayName = fullName?.trim() || email?.split("@")[0] || L({ en: "Traveller", ar: "مسافر" });
+  const initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (accountMenu.current?.open && event.target instanceof Node && !accountMenu.current.contains(event.target))
+        accountMenu.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+  function visit(target: string) {
+    if (accountMenu.current) accountMenu.current.open = false;
+    open(target);
+  }
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await onSignOut();
+      if (accountMenu.current) accountMenu.current.open = false;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : L({ en: "Could not sign out. Try again.", ar: "تعذّر تسجيل الخروج. حاول مجدداً." }));
+    } finally {
+      setSigningOut(false);
+    }
+  }
   return (
     <header className="travel-masthead">
       <div className="travel-masthead-inner">
@@ -172,15 +206,50 @@ export function DesktopMasthead({
             <Globe2 size={16} aria-hidden />
             {lang === "ar" ? "English" : "العربية"}
           </button>
-          <WebLink
-            page={email ? "profile" : "account"}
-            open={open}
-            className="travel-account-link"
-            aria-label={account}
-          >
-            <UserRound size={16} aria-hidden />
-            {account}
-          </WebLink>
+          {email ? (
+            <details
+              ref={accountMenu}
+              className="travel-account-menu"
+              onBlur={(event) => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+                  event.currentTarget.open = false;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && accountMenu.current?.open) {
+                  accountMenu.current.open = false;
+                  accountTrigger.current?.focus();
+                }
+              }}
+            >
+              <summary ref={accountTrigger} className="travel-account-link" aria-label={L({ en: "Account menu", ar: "قائمة الحساب" })}>
+                <span className="travel-account-avatar" aria-hidden="true">{initials || <UserRound size={16} />}</span>
+                <span className="travel-account-trigger-label">{fullName?.trim().split(/\s+/)[0] || account}</span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </summary>
+              <div className="travel-account-popover">
+                <div className="travel-account-summary">
+                  <span className="travel-account-avatar travel-account-avatar-large" aria-hidden="true">{initials || <UserRound size={18} />}</span>
+                  <span className="travel-account-identity">
+                    <strong>{displayName}</strong>
+                    <small>{email}</small>
+                  </span>
+                </div>
+                <nav aria-label={L({ en: "Account links", ar: "روابط الحساب" })}>
+                  <WebLink page="requests" open={visit}><TicketsPlane size={17} aria-hidden="true" />{L({ en: "My trips", ar: "رحلاتي" })}</WebLink>
+                  <WebLink page="profile" open={visit}><UserRound size={17} aria-hidden="true" />{L({ en: "Manage account", ar: "إدارة الحساب" })}</WebLink>
+                  <WebLink page="saved" open={visit}><Bookmark size={17} aria-hidden="true" />{L({ en: "Saved places", ar: "الأماكن المحفوظة" })}</WebLink>
+                  <button type="button" disabled={signingOut} onClick={() => void signOut()}>
+                    <LogOut size={17} aria-hidden="true" />{signingOut ? L({ en: "Signing out…", ar: "جارٍ تسجيل الخروج…" }) : L({ en: "Sign out", ar: "تسجيل الخروج" })}
+                  </button>
+                </nav>
+              </div>
+            </details>
+          ) : (
+            <WebLink page="account" open={open} className="travel-account-link" aria-label={account}>
+              <UserRound size={16} aria-hidden />
+              {account}
+            </WebLink>
+          )}
         </div>
       </div>
     </header>

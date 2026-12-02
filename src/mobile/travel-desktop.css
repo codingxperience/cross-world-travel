@@ -162,6 +162,110 @@
   border: 1px solid #c5d1d7;
   padding-inline: 14px;
 }
+.travel-account-menu {
+  position: relative;
+}
+.travel-account-menu > summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.travel-account-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.travel-account-menu[open] > summary svg:last-child {
+  rotate: 180deg;
+}
+.travel-account-avatar {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #164589, #2d71bd);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 750;
+}
+.travel-account-trigger-label {
+  max-width: 115px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.travel-account-popover {
+  position: absolute;
+  z-index: 8;
+  inset-inline-end: 0;
+  top: calc(100% + 8px);
+  width: min(340px, calc(100vw - 32px));
+  padding: 8px;
+  border: 1px solid #dce3e8;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 16px 42px rgb(15 39 54 / 18%);
+  color: var(--web-ink);
+}
+.travel-account-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f3f6f8;
+}
+.travel-account-avatar-large {
+  width: 40px;
+  height: 40px;
+  font-size: 13px;
+}
+.travel-account-identity {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.travel-account-identity strong,
+.travel-account-identity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.travel-account-identity strong { font-size: 0.93rem; }
+.travel-account-identity small { color: #61727c; font-size: 0.78rem; }
+.travel-account-popover nav {
+  display: grid;
+  gap: 2px;
+  padding-top: 7px;
+}
+.travel-account-popover nav > :where(a, button) {
+  display: flex;
+  min-height: 43px;
+  align-items: center;
+  gap: 11px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  color: var(--web-ink);
+  font-size: 0.88rem;
+  text-align: start;
+}
+.travel-account-popover nav > :where(a, button):hover {
+  background: var(--web-active);
+  color: var(--web-blue);
+}
+.travel-account-popover nav > button {
+  border-top: 1px solid #e6ebed;
+  border-radius: 0 0 8px 8px;
+  margin-top: 4px;
+  padding-top: 5px;
+}
+.travel-account-popover nav > button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
 
 .travel-web .travel-masthead + .travel-device {
   height: calc(100dvh - var(--web-header));
@@ -171,6 +275,137 @@
   max-width: none;
   border: 0;
   background: var(--web-paper);
+}
+
+.travel-web [data-auth-aside] {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .travel-web .travel-device:is(
+    [data-screen="account"], [data-screen="signup"], [data-screen="delete"]
+  ) {
+    max-width: none;
+  }
+  .travel-web [data-auth-shell] {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 10px clamp(22px, 4vw, 48px);
+  }
+  .travel-web [data-auth-card] {
+    display: grid;
+    width: min(100%, 70rem);
+    min-height: min(680px, calc(100dvh - var(--web-header) - 56px));
+    margin-block: auto;
+    grid-template-columns: minmax(0, 1.08fr) minmax(250px, 0.92fr);
+    overflow: hidden;
+    border: 1px solid rgb(176 199 227 / 18%);
+    border-radius: 28px;
+    background: linear-gradient(145deg, #0c1e38, #08152a 70%);
+    box-shadow: 0 32px 90px rgb(0 0 0 / 32%);
+  }
+  .travel-web [data-auth-form-pane] {
+    width: 100%;
+    max-width: 560px;
+    margin: auto;
+    padding: clamp(28px, 4vw, 52px);
+  }
+  .travel-web [data-auth-form-pane] h1 {
+    margin-top: 25px;
+    font-size: clamp(30px, 3.4vw, 42px);
+  }
+  .travel-web [data-auth-aside] {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+    padding: clamp(28px, 4vw, 58px);
+    border-inline-start: 1px solid rgb(176 199 227 / 12%);
+    background:
+      radial-gradient(ellipse at 78% 20%, rgb(45 113 189 / 30%), transparent 54%),
+      linear-gradient(160deg, rgb(13 46 87 / 90%), rgb(8 23 46 / 98%));
+  }
+  .travel-web [data-auth-aside]::before,
+  .travel-web [data-auth-aside]::after {
+    position: absolute;
+    width: 360px;
+    height: 360px;
+    border: 1px solid rgb(255 255 255 / 8%);
+    border-radius: 50%;
+    content: "";
+    pointer-events: none;
+  }
+  .travel-web [data-auth-aside]::before { inset: -190px -180px auto auto; }
+  .travel-web [data-auth-aside]::after { inset: -145px -135px auto auto; }
+  .travel-web .auth-aside-mark,
+  .travel-web .auth-aside-kicker,
+  .travel-web [data-auth-aside] h2,
+  .travel-web .auth-aside-copy,
+  .travel-web .auth-aside-route,
+  .travel-web .auth-aside-footnote {
+    position: relative;
+    z-index: 1;
+  }
+  .travel-web .auth-aside-mark {
+    margin-bottom: auto;
+    padding-top: 4px;
+  }
+  .travel-web .auth-aside-kicker {
+    margin: 0 0 14px;
+    color: #ffae7c;
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.15em;
+  }
+  .travel-web [data-auth-aside] h2 {
+    max-width: 11ch;
+    margin: 0;
+    color: #fff;
+    font-family: var(--web-display);
+    font-size: clamp(30px, 3.2vw, 43px);
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+  }
+  .travel-web .auth-aside-copy {
+    max-width: 32ch;
+    margin: 20px 0 0;
+    color: #c3d1e4;
+    font-size: 0.96rem;
+    line-height: 1.7;
+  }
+  .travel-web .auth-aside-route {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 34px;
+  }
+  .travel-web .auth-aside-route span {
+    width: 9px;
+    height: 9px;
+    border: 2px solid #ff955d;
+    border-radius: 50%;
+  }
+  .travel-web .auth-aside-route span:first-child {
+    width: 13px;
+    height: 13px;
+    background: #ff955d;
+    box-shadow: 0 0 18px rgb(255 149 93 / 55%);
+  }
+  .travel-web .auth-aside-route i {
+    width: 34px;
+    height: 1px;
+    background: linear-gradient(90deg, #ff955d, rgb(255 255 255 / 28%));
+  }
+  .travel-web .auth-aside-footnote {
+    margin: 14px 0 0;
+    color: #93a8c4;
+    font-size: 0.78rem;
+    letter-spacing: 0.025em;
+  }
 }
 .travel-public-surface,
 .travel-results-surface {

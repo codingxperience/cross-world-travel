@@ -41,8 +41,15 @@ import { Account } from "./Account";
 import { TravelSupport } from "./TravelSupport";
 import { Policy } from "./Policy";
 import { RequestDetail, RequestForm, RequestList } from "./Requests";
-import { loadSession, remember, type Service, type Session } from "./api";
-import { googleReturnView, listenForGoogle, restoreGoogleReturn } from "./google";
+import { api, clearSession, loadSession, remember, type Service, type Session } from "./api";
+import {
+  googleReturnView,
+  listenForGoogle,
+  listenForGooglePopup,
+  notifyGooglePopup,
+  restoreGooglePopupReturn,
+  restoreGoogleReturn,
+} from "./google";
 import { Locale } from "./ui";
 
 const tabs: Record<Tab, string> = {
@@ -64,7 +71,7 @@ function subscribeMedia(query: string) {
 }
 
 const webMedia = subscribeMedia("(min-width: 768px)");
-restoreGoogleReturn();
+if (!notifyGooglePopup()) restoreGoogleReturn();
 const initialToken = new URLSearchParams(location.hash.slice(1)).get("setup") || "";
 if (initialToken) history.replaceState(null, "", "#account");
 
@@ -208,6 +215,30 @@ function Traveller() {
     setLaunch(false);
     setRetry((attempt) => attempt + 1);
   }, () => move("account?google=failed")), [applySession]);
+
+  useEffect(() => listenForGooglePopup(() => {
+    void loadSession()
+      .then((session) => {
+        if (!session.email) throw new Error("Google sign-in did not create a session.");
+        remember(session);
+        applySession(session);
+        restoreGooglePopupReturn();
+      })
+      .catch(() => move("account?google=failed"));
+  }, () => {
+    sessionStorage.removeItem("travel-google-return");
+    move("account?google=failed");
+  }), [applySession]);
+
+  const signOut = useCallback(async () => {
+    await api("logout", {});
+    clearSession();
+    sessionRevision.current += 1;
+    setEmail(null);
+    setFullName(null);
+    setPasswordless(false);
+    move("home");
+  }, []);
 
   useEffect(() => {
     const next = () => {
@@ -549,7 +580,14 @@ function Traveller() {
       <NavigationContext.Provider value={navigation}>
         <div className={native ? "travel-viewport" : "travel-viewport travel-web"} lang={lang} dir={ar ? "rtl" : "ltr"}>
           {wide && !launch && page !== "onboarding" &&
-            <DesktopMasthead page={page} email={email} toggleLang={toggleLang} open={move} />}
+            <DesktopMasthead
+              page={page}
+              email={email}
+              fullName={fullName}
+              toggleLang={toggleLang}
+              open={move}
+              onSignOut={signOut}
+            />}
           <div
             lang={lang}
             dir={ar ? "rtl" : "ltr"}

@@ -49,8 +49,9 @@ def redirect(path):
     return reply(HttpResponseRedirect(settings.PUBLIC_ORIGIN + path))
 
 
-def failed():
-    return redirect("/#account?google=failed")
+def failed(popup=False):
+    suffix = "&popup=1" if popup else ""
+    return redirect("/#account?google=failed" + suffix)
 
 
 def callback_url():
@@ -62,11 +63,12 @@ def begin(request):
     legacy = redirect_legacy_page(request)
     if legacy:
         return legacy
+    popup = request.GET.get("popup") == "1"
     if not settings.GOOGLE_SIGN_IN or not allowance("google-start", remote(request), 15, 600):
-        return failed()
+        return failed(popup)
     challenge = request.GET.get("device", "")
     if challenge and not VALUE.fullmatch(challenge):
-        return failed()
+        return failed(popup)
 
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
@@ -77,6 +79,7 @@ def begin(request):
         "nonce": nonce,
         "verifier": verifier,
         "device": challenge,
+        "popup": popup,
         "issued": timezone.now().timestamp(),
     }
     query = urlencode({
@@ -172,6 +175,7 @@ def check_traveller(user):
 @require_GET
 def callback(request):
     attempt = request.session.pop("google_attempt", None)
+    popup = isinstance(attempt, dict) and attempt.get("popup") is True
     state = request.GET.get("state", "")
     code = request.GET.get("code", "")
     if (
@@ -182,13 +186,13 @@ def callback(request):
         or not 0 <= timezone.now().timestamp() - attempt["issued"] <= ATTEMPT_TTL.total_seconds()
         or not 0 < len(code) <= 2048
     ):
-        return failed()
+        return failed(popup)
 
     try:
         user = traveller_for(google_claims(code, attempt))
     except (ValueError, Invalid, IntegrityError, GoogleAuthError, requests.RequestException):
         logger.warning("Google sign-in did not complete.")
-        return failed()
+        return failed(popup)
 
     if attempt["device"]:
         handoff = secrets.token_urlsafe(32)
@@ -203,7 +207,7 @@ def callback(request):
 
     request.native = False
     start_session(request, user, google=True)
-    return redirect("/#account?google=done")
+    return redirect("/#account?google=done" + ("&popup=1" if popup else ""))
 
 
 @require_GET
