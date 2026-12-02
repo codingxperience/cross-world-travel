@@ -4,6 +4,7 @@ import { ChevronLeft } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { useI18n, useNav } from '@/state/store'
 import { IconButton } from './Button'
+import { BackToTopButton } from './BackToTop'
 import { FLIP_RTL } from './motion'
 
 const ScrollContext = createContext<{ scrollY: MotionValue<number>; container: RefObject<HTMLDivElement | null> } | null>(null)
@@ -48,12 +49,13 @@ export function Screen({ children, header, footer, className, surfaceClassName, 
   return (
     <ScrollContext.Provider value={{ scrollY, container }}>
       <section aria-label={label} className={cn('absolute inset-0 overflow-hidden bg-ink-900', surfaceClassName)}>
-        <div ref={container} className="no-scrollbar absolute inset-0 overflow-y-auto overscroll-contain">
+        <div ref={container} className="travel-screen-scroll no-scrollbar absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain">
           {header}
           <div className={className} style={{ paddingBottom: footerHeight + bottomInset }}>
             {children}
           </div>
         </div>
+        <BackToTopButton scrollContainer={container} />
         {footer && (
           <div ref={footerRef} className="absolute inset-x-0 bottom-0 z-30">
             {footer}

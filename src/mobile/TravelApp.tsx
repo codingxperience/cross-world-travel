@@ -35,6 +35,7 @@ import { OverlayRoot } from "@/ui/Overlay";
 import { Screen, ScreenHeader } from "@/ui/Screen";
 import { ListRow, Card } from "@/ui/Misc";
 import { IconButton } from "@/ui/Button";
+import { BackToTopButton } from "@/ui/BackToTop";
 import { ToastHost } from "@/ui/Toast";
 import { Account } from "./Account";
 import { TravelSupport } from "./TravelSupport";
@@ -128,6 +129,7 @@ function Traveller() {
     t = (en: string, arabic: string) => (ar ? arabic : en);
   const dispatch = useDispatch();
   const sessionRevision = useRef(0);
+  const deskScrollContainer = useRef<HTMLDivElement>(null);
   const params = new URLSearchParams(view.split("?")[1] || "");
   const route = view.split("?")[0];
   // Keep links from the earlier tabbed homepage working on the web.
@@ -330,7 +332,7 @@ function Traveller() {
     (page === "support" && params.has("signin"));
   const destination = kind === "destination" && DESTINATIONS.find((d) => d.id === arg);
   const deskPage = (children: ReactNode) => (
-    <div className="desk-scroll" key={view}>
+    <div ref={deskScrollContainer} className="desk-scroll travel-screen-scroll" key={view}>
       <div className="desk-bar">
         <IconButton label={t("Back", "رجوع")} onClick={back}>
           <ChevronLeft className="rtl:rotate-180" />
@@ -339,6 +341,7 @@ function Traveller() {
         <button onClick={toggleLang}>{ar ? "English" : "العربية"}</button>
       </div>
       <div className="desk">{children}</div>
+      <BackToTopButton scrollContainer={deskScrollContainer} />
     </div>
   );
   function contents() {

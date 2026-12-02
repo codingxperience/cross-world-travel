@@ -193,6 +193,55 @@
   scrollbar-width: thin;
   scrollbar-color: #acb8b9 transparent;
 }
+
+.travel-web .travel-screen-scroll,
+.travel-web .desk-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #aeb9be transparent;
+}
+.travel-web .travel-screen-scroll::-webkit-scrollbar,
+.travel-web .desk-scroll::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+  height: 0;
+}
+.travel-web .travel-screen-scroll::-webkit-scrollbar-thumb,
+.travel-web .desk-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #aeb9be;
+  background-clip: padding-box;
+}
+.travel-web .travel-screen-scroll::-webkit-scrollbar-track,
+.travel-web .desk-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.travel-back-to-top {
+  position: fixed;
+  z-index: 45;
+  inset-inline-end: clamp(16px, 2.5vw, 32px);
+  bottom: 24px;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #d5dddf;
+  border-radius: 50%;
+  color: #fff;
+  background: #173b56;
+  box-shadow: 0 8px 24px rgb(10 35 52 / 22%);
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.travel-back-to-top:hover {
+  transform: translateY(-2px);
+  background: #0d2c45;
+}
+.travel-back-to-top:focus-visible {
+  outline: 3px solid #e9783a;
+  outline-offset: 3px;
+}
+
 .travel-booking-desk {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
@@ -678,7 +727,7 @@
     position: relative;
     display: block;
     width: 100vw;
-    min-height: 510px;
+    min-height: 450px;
     margin-inline: calc(50% - 50vw);
     padding: 0;
     overflow: hidden;
@@ -715,13 +764,13 @@
     z-index: 1;
     pointer-events: none;
     display: grid;
-    grid-template-columns: minmax(260px, 0.7fr) minmax(0, 1.3fr);
-    grid-template-areas: "title ." "intro ." "form form";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "intro" "form";
     align-items: start;
     gap: 0 clamp(28px, 5vw, 80px);
     width: min(100%, calc(var(--web-measure) + 2 * var(--web-gutter)));
     margin-inline: auto;
-    padding: clamp(42px, 5vw, 72px) var(--web-gutter) 42px;
+    padding: clamp(24px, 3.2vw, 44px) var(--web-gutter) 28px;
   }
 
   .travel-web-catalog .travel-booking-desk h1,
@@ -731,17 +780,18 @@
     grid-area: title;
     align-self: end;
     font-family: var(--web-display);
-    font-size: clamp(2.7rem, 4.8vw, 4.8rem);
+    max-width: min(68%, 52rem);
+    font-size: clamp(2.3rem, 4.3vw, 3.7rem);
     line-height: 1.04;
   }
 
   .travel-web-catalog .travel-booking-desk h1 em { color: #ffb37e; }
-  .travel-web-catalog .travel-booking-content > p { grid-area: intro; margin-top: 12px; color: rgb(255 255 255 / 0.86); }
+  .travel-web-catalog .travel-booking-content > p { grid-area: intro; margin-top: 8px; color: rgb(255 255 255 / 0.9); font-size: clamp(0.9rem, 1vw, 1rem); }
   .travel-web-catalog .travel-web-search-panel {
     pointer-events: auto;
     grid-area: form;
-    margin-top: clamp(24px, 3vw, 42px);
-    padding: clamp(18px, 2.2vw, 30px);
+    margin-top: clamp(16px, 1.7vw, 24px);
+    padding: clamp(15px, 1.8vw, 24px);
     border: 1px solid rgb(255 255 255 / 0.52);
     border-radius: 20px;
     background: rgb(255 255 255 / 0.96);
@@ -1148,4 +1198,10 @@
 @keyframes travel-hero-drift {
   from { transform: scale(1); }
   to { transform: scale(1.045); }
+}
+
+@media (max-width: 767px) {
+  .travel-back-to-top {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 86px);
+  }
 }

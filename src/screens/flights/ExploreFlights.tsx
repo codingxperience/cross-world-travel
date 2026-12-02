@@ -119,8 +119,8 @@ export function ExploreFlights({
           </h2>
           <p>
             {L({
-              en: "Try different dates or choose a destination to request a quote from the travel desk.",
-              ar: "جرّب تواريخ أخرى أو اختر وجهة لطلب عرض سعر من مكتب السفر.",
+              en: "Try different dates or edit your route to see other available flights.",
+              ar: "جرّب تواريخ أخرى أو عدّل مسارك لرؤية رحلات متاحة أخرى.",
             })}
           </p>
           <Button onClick={edit}>{L({ en: "Edit search", ar: "تعديل البحث" })}</Button>

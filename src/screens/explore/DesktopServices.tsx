@@ -39,8 +39,8 @@ const flightQuestions = [
       ar: "هل يمكنني البحث عن رحلات الطيران كزائر؟",
     },
     answer: {
-      en: "Yes. Search airports and published routes as a guest. Sign in when you want to submit a quote request or track it.",
-      ar: "نعم. يمكنك البحث عن المطارات والمسارات المنشورة كزائر. سجّل الدخول لإرسال طلب عرض سعر أو متابعته.",
+      en: "Yes. Search airports and available routes as a guest. Sign in when you’re ready to book or want to follow your booking.",
+      ar: "نعم. ابحث عن المطارات والمسارات المتاحة كزائر. سجّل الدخول عندما تكون مستعداً للحجز أو لمتابعة حجزك.",
     },
   },
   {
@@ -51,10 +51,10 @@ const flightQuestions = [
     },
   },
   {
-    question: { en: "How can I get a fare for my route?", ar: "كيف أحصل على سعر لرحلتي؟" },
+    question: { en: "How do I book a flight?", ar: "كيف أحجز رحلة طيران؟" },
     answer: {
-      en: "Search your route and select Request flight quote. The desk can check the itinerary and share a quote in Trips.",
-      ar: "ابحث عن مسارك واختر طلب عرض طيران. يمكن للمكتب التحقق من مسار الرحلة ومشاركة عرض في قسم الرحلات.",
+      en: "Choose a fare with online booking, enter the traveller details and review the final total and airline rules. Pay securely to place the booking. If a fare is not bookable online, contact the travel desk for help.",
+      ar: "اختر سعراً متاحاً للحجز عبر الإنترنت، وأدخل بيانات المسافرين، ثم راجع الإجمالي النهائي وشروط شركة الطيران. ادفع بأمان لإتمام الحجز. إذا تعذر حجز سعر عبر الإنترنت، تواصل مع مكتب السفر للمساعدة.",
     },
   },
 ];

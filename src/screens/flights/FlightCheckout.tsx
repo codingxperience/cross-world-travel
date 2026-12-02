@@ -145,7 +145,9 @@ export function FlightCheckout({
       className="mx-auto max-w-2xl"
       footer={offer && accountEmail ? (
         <Button block loading={loading} disabled={!consent} onClick={() => document.querySelector<HTMLFormElement>("#flight-checkout-form")?.requestSubmit()}>
-          {copy("Continue to secure payment", "المتابعة إلى الدفع الآمن")} · {total}
+          {offer.checkoutMode === "live"
+            ? copy("Pay now", "ادفع الآن")
+            : copy("Complete test booking", "إكمال الحجز التجريبي")} · {total}
         </Button>
       ) : undefined}
     >

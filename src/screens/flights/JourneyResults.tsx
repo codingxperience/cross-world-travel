@@ -316,8 +316,8 @@ export function JourneyResults({
                         {offer.checkoutMode ? (
                           <Button size="md" onClick={() => setBookingOffer(offer)}>
                             {offer.checkoutMode === "test"
-                              ? copy("Continue to test checkout", "المتابعة إلى الدفع التجريبي")
-                              : copy("Book this flight", "احجز هذه الرحلة")}
+                              ? copy("Complete test booking", "إكمال الحجز التجريبي")
+                              : copy("Pay now", "ادفع الآن")}
                           </Button>
                         ) : (
                           <span className="flight-offer-unavailable">

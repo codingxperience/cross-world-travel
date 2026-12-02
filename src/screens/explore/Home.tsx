@@ -179,7 +179,7 @@ function PopularRoutes({ live }: { live: boolean }) {
           {route.sample ? <span className="text-end">
             <span className="block text-[11.5px] text-fg-subtle">{t('common.from')}</span>
             <span className="block text-[16px] font-semibold tabular-nums">{money(route.sample.price)}</span>
-          </span> : <span className="text-[12px] font-semibold text-orange-300">{lang === 'ar' ? 'طلب عرض' : 'Request quote'}</span>}
+          </span> : <span className="text-[12px] font-semibold text-orange-300">{lang === 'ar' ? 'ابحث عن الرحلات' : 'Search flights'}</span>}
         </button>
       ))}
     </Card>
@@ -200,9 +200,9 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
   const { notificationsRead, notificationsEnabled } = useAppState()
   const unread = !live && notificationsEnabled && !notificationsRead && SEED_NOTIFICATIONS.some((n) => Date.now() - n.at < 86_400_000)
   const benefits = live ? [
-    { icon: BadgePercent, title: L({ en: 'Personal quotes', ar: 'عروض مخصصة' }), body: L({ en: 'Review your price and inclusions before accepting.', ar: 'راجع السعر وما يشمله العرض قبل قبوله.' }) },
-    { icon: Timer, title: L({ en: 'Request updates', ar: 'تحديثات الطلب' }), body: L({ en: 'Follow each enquiry in your travel file.', ar: 'تابع كل طلب في ملف السفر الخاص بك.' }) },
-    { icon: ShieldCheck, title: L({ en: 'Your travel file', ar: 'ملف السفر' }), body: L({ en: 'Sign in to see your quotes and confirmations.', ar: 'سجّل الدخول لعرض العروض والتأكيدات.' }) },
+    { icon: BadgePercent, title: L({ en: 'Clear fare breakdown', ar: 'تفاصيل سعر واضحة' }), body: L({ en: 'Review the airline fare and service fee before paying.', ar: 'راجع سعر شركة الطيران ورسوم الخدمة قبل الدفع.' }) },
+    { icon: Timer, title: L({ en: 'Book in a few steps', ar: 'احجز بخطوات قليلة' }), body: L({ en: 'Choose a flight, add traveller details and pay securely.', ar: 'اختر الرحلة وأدخل بيانات المسافرين وادفع بأمان.' }) },
+    { icon: ShieldCheck, title: L({ en: 'Booking updates', ar: 'تحديثات الحجز' }), body: L({ en: 'Sign in to follow your booking and confirmation.', ar: 'سجّل الدخول لمتابعة الحجز والتأكيد.' }) },
     { icon: Headset, title: L({ en: 'Talk to the desk', ar: 'تواصل مع المكتب' }), body: L({ en: 'Send a message about your itinerary.', ar: 'أرسل رسالة بخصوص برنامج رحلتك.' }) },
   ] : WHY.map(({ icon, title, body }) => ({ icon, title: t(title), body: t(body) }))
   const [hour] = useState(() => new Date().getHours())
