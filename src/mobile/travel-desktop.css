@@ -510,10 +510,41 @@
 .travel-results-surface .flight-explore-empty,
 .travel-results-surface .flight-explore-results button,
 .travel-results-surface .flight-search-screen > .flight-search-form,
+.travel-results-surface .flight-offer-card,
 .travel-results-surface :is(.hotel-results, .flight-results-list) .rounded-\[24px\] {
   border-color: var(--web-line);
   color: var(--web-blue);
   background: #fff;
+}
+
+.travel-results-surface .flight-checkout-notice {
+  border: 1px solid #f0d28e;
+  border-radius: 15px;
+  padding: 13px 15px;
+  color: #20354b;
+  background: #fff8e6;
+}
+
+.travel-results-surface .flight-checkout-notice p,
+.travel-results-surface .flight-offer-summary-route span,
+.travel-results-surface .flight-offer-summary-meta,
+.travel-results-surface .flight-offer-total,
+.travel-results-surface .flight-offer-details,
+.travel-results-surface .flight-offer-refund,
+.travel-results-surface .flight-offer-refund-badge,
+.travel-results-surface .flight-offer-unavailable,
+.travel-results-surface .flight-results-count {
+  color: var(--web-secondary);
+}
+
+.travel-results-surface .flight-offer-summary-leg {
+  border-color: var(--web-line);
+  background: #f8fafc;
+}
+
+.travel-results-surface .flight-offer-details,
+.travel-results-surface .flight-offer-refund-badge {
+  border-color: var(--web-line);
 }
 
 .travel-results-surface .flight-search-actions label,

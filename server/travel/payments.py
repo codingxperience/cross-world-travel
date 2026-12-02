@@ -73,11 +73,18 @@ def flight_checkout_mode(currency, duffel_test):
     return supplier_checkout_mode(currency, duffel_test)
 
 
+def flight_checkout_unavailable_reason(currency, duffel_test):
+    if not enabled():
+        return "payments"
+    if currency not in settings.FLUTTERWAVE_CURRENCIES:
+        return "currency"
+    if bool(duffel_test) != test_mode():
+        return "mode"
+    return None
+
+
 def supplier_checkout_mode(currency, supplier_test):
-    if (
-        not online_payment_mode(currency)
-        or bool(supplier_test) != test_mode()
-    ):
+    if flight_checkout_unavailable_reason(currency, supplier_test):
         return None
     return "test" if supplier_test else "live"
 

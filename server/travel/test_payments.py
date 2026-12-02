@@ -10,6 +10,7 @@ from django.utils import timezone
 from . import flutterwave
 from .admin import ConfirmationForm
 from .models import Quote, QuotePayment, Trip
+from .payments import flight_checkout_mode, flight_checkout_unavailable_reason
 
 
 CHECKOUT = "https://checkout.flutterwave.com/v3/hosted/pay/testing-only"
@@ -52,6 +53,14 @@ class CheckoutTests(TestCase):
             "/payments/flutterwave/webhook", {"event": "charge.completed", "data": transaction},
             content_type="application/json", headers={"verif-hash": secret},
         )
+
+    def test_flight_checkout_explains_currency_and_supplier_mode_gates(self):
+        self.assertEqual(flight_checkout_mode("USD", True), "test")
+        self.assertIsNone(flight_checkout_unavailable_reason("USD", True))
+        self.assertIsNone(flight_checkout_mode("GBP", True))
+        self.assertEqual(flight_checkout_unavailable_reason("GBP", True), "currency")
+        self.assertIsNone(flight_checkout_mode("USD", False))
+        self.assertEqual(flight_checkout_unavailable_reason("USD", False), "mode")
 
     @patch("travel.flutterwave.call")
     def test_checkout_uses_server_quote_and_reuses_existing_link(self, call):

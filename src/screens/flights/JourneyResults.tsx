@@ -37,6 +37,7 @@ export type LiveOffer = {
   checkoutTotal: string;
   currency: string;
   checkoutMode: "test" | "live" | null;
+  checkoutUnavailableReason: "currency" | "payments" | "mode" | "passengers" | null;
   identityDocumentsRequired: boolean;
   refundBeforeDeparture: boolean | null;
   refundPenaltyAmount: string | null;
@@ -90,6 +91,7 @@ export function JourneyResults({
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
   const [sort, setSort] = useState("departure");
+  const [visibleOfferCount, setVisibleOfferCount] = useState(6);
   const [bookingOffer, setBookingOffer] = useState<LiveOffer | null>(null);
   const copy = (en: string, ar: string) => L({ en, ar });
   const hasDirectCheckout =
@@ -161,6 +163,19 @@ export function JourneyResults({
       active = false;
     };
   }, [query, live, retry, L]);
+  useEffect(() => setVisibleOfferCount(6), [query, sort]);
+  const sortedOffers = [...(offers ?? [])].sort((a, b) =>
+    sort === "fastest"
+      ? a.slices.reduce((minutes, slice) => minutes + slice.duration, 0) -
+        b.slices.reduce((minutes, slice) => minutes + slice.duration, 0)
+      : sort === "cheapest"
+        ? Number(a.price) - Number(b.price)
+        : (a.slices[0]?.departure ?? "").localeCompare(b.slices[0]?.departure ?? ""),
+  );
+  const visibleOffers = sortedOffers.slice(0, visibleOfferCount);
+  const checkoutBlockReason = offers?.find(
+    (offer) => offer.checkoutUnavailableReason,
+  )?.checkoutUnavailableReason;
   return (
     <Screen
       label={t("flights.title")}
@@ -244,100 +259,195 @@ export function JourneyResults({
                 </div>
               )}
               {offers?.length ? (
-                [...offers]
-                  .sort((a, b) =>
-                    sort === "fastest"
-                      ? a.slices.reduce((minutes, slice) => minutes + slice.duration, 0) -
-                        b.slices.reduce((minutes, slice) => minutes + slice.duration, 0)
-                      : sort === "cheapest"
-                        ? Number(a.price) - Number(b.price)
-                        : (a.slices[0]?.departure ?? "").localeCompare(
-                            b.slices[0]?.departure ?? "",
-                          ),
-                  )
-                  .map((offer) => (
-                    <Card key={offer.id} className="my-3 p-4">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <strong>{copy("Flight itinerary", "مسار الرحلة")}</strong>
-                        <strong>
-                          {new Intl.NumberFormat(undefined, {
-                            style: "currency",
-                            currency: offer.currency,
-                          }).format(Number(offer.checkoutMode ? offer.checkoutTotal : offer.price))}
-                        </strong>
-                      </div>
-                      <p className="mb-3 text-xs text-fg-muted">
-                        {copy(
-                          offer.checkoutMode
-                            ? "Total for all travellers · includes service fee · fare may change"
-                            : "Total for all travellers · fare may change",
-                          offer.checkoutMode
-                            ? "الإجمالي لجميع المسافرين · يشمل رسوم الخدمة · قد يتغير السعر"
-                            : "الإجمالي لجميع المسافرين · قد يتغير السعر",
-                        )}
+                <>
+                  {!hasDirectCheckout && checkoutBlockReason && (
+                    <div className="flight-checkout-notice" role="status">
+                      <strong>
+                        {copy("Online booking isn’t available yet", "الحجز الإلكتروني غير متاح بعد")}
+                      </strong>
+                      <p>
+                        {checkoutBlockReason === "currency"
+                          ? copy(
+                              `Online payment is not available for ${offers.find((offer) => offer.checkoutUnavailableReason === "currency")?.currency ?? "this"} fares yet. Contact support for help with this itinerary.`,
+                              "الدفع الإلكتروني غير متاح لهذه العملة بعد. تواصل مع الدعم للمساعدة في هذا المسار.",
+                            )
+                          : checkoutBlockReason === "payments"
+                            ? copy(
+                                "Online payment is temporarily unavailable. Please try again later or contact support.",
+                                "الدفع الإلكتروني غير متاح مؤقتًا. حاول مرة أخرى لاحقًا أو تواصل مع الدعم.",
+                              )
+                            : checkoutBlockReason === "mode"
+                              ? copy(
+                                  "This fare can’t be booked online right now. Please contact support for help.",
+                                  "لا يمكن حجز هذا السعر عبر الإنترنت الآن. تواصل مع الدعم للمساعدة.",
+                                )
+                              : copy(
+                                  "This fare does not match the selected travellers. Edit your search and try again.",
+                                  "هذا السعر لا يتوافق مع المسافرين المحددين. عدّل البحث وحاول مرة أخرى.",
+                                )}
                       </p>
-                      <p className="mb-2 text-xs text-fg-muted">
-                        {offer.refundBeforeDeparture === null
-                          ? copy("Airline refund conditions unavailable · ask the travel desk", "شروط استرداد شركة الطيران غير متاحة · اسأل مكتب السفر")
-                          : offer.refundBeforeDeparture
-                            ? copy("Refunds allowed before departure", "الاسترداد مسموح قبل المغادرة")
-                            : copy("No voluntary refund before departure per airline conditions", "لا يوجد استرداد اختياري قبل المغادرة وفق شروط شركة الطيران")}
-                        {offer.refundBeforeDeparture && offer.refundPenaltyAmount && (
-                          <> · {copy("penalty", "رسوم الإلغاء")}: {new Intl.NumberFormat(undefined, { style: "currency", currency: offer.refundPenaltyCurrency || offer.currency }).format(Number(offer.refundPenaltyAmount))}</>
-                        )}
-                      </p>
-                      {offer.slices.map((slice, index) => (
-                        <div
-                          key={`${slice.from}-${slice.to}-${index}`}
-                          className="border-t border-white/10 py-3"
-                        >
-                          <h3 className="font-semibold">
-                            <bdi>
-                              {slice.from} → {slice.to}
-                            </bdi>{" "}
-                            · {date(slice.date, { day: "numeric", month: "short" })}
-                          </h3>
-                          <p className="mt-1 text-xs text-fg-muted">
-                            {duration(slice.duration)} ·{" "}
-                            {slice.stops === 0
-                              ? t("common.direct")
-                              : `${slice.stops} ${copy("stops", "توقفات")}`}
-                          </p>
-                          {slice.segments.map((segment, segmentIndex) => (
-                            <p
-                              key={`${segment.number}-${segmentIndex}`}
-                              className="mt-1 text-sm text-fg-muted"
-                            >
-                              {segment.airline}
-                              {segment.number ? ` · ${segment.number}` : ""}
-                              {" · "}
-                              {segment.departure.slice(11, 16)} → {segment.arrival.slice(11, 16)}
-                              {segmentIndex < slice.segments.length - 1 && (
-                                <span className="block text-xs">
-                                  {copy("Connection", "توقف")}: {segment.to}
-                                </span>
-                              )}
-                            </p>
-                          ))}
+                    </div>
+                  )}
+                  <p className="flight-results-count" aria-live="polite">
+                    {copy("Showing", "عرض")} {visibleOffers.length} {copy("of", "من")}{" "}
+                    {offers.length} {copy("flights", "رحلات")}
+                  </p>
+                  {visibleOffers.map((offer) => (
+                    <Card key={offer.id} className="flight-offer-card p-4">
+                      <div className="flight-offer-header">
+                        <div className="flight-offer-price-block">
+                          <strong className="flight-offer-price">
+                            {new Intl.NumberFormat(undefined, {
+                              style: "currency",
+                              currency: offer.currency,
+                            }).format(Number(offer.checkoutMode ? offer.checkoutTotal : offer.price))}
+                          </strong>
+                          <span className="flight-offer-total">
+                            {copy(
+                              offer.checkoutMode
+                                ? "Total for all travellers · service fee included"
+                                : "Total for all travellers · fare may change",
+                              offer.checkoutMode
+                                ? "الإجمالي لجميع المسافرين · يشمل رسوم الخدمة"
+                                : "الإجمالي لجميع المسافرين · قد يتغير السعر",
+                            )}
+                          </span>
                         </div>
-                      ))}
-                      {offer.checkoutMode ? (
-                        <Button
-                          block
-                          className="mt-3"
-                          onClick={() => setBookingOffer(offer)}
-                        >
-                          {offer.checkoutMode === "test"
-                            ? copy("Continue to test checkout", "المتابعة إلى الدفع التجريبي")
-                            : copy("Book this flight", "احجز هذه الرحلة")}
-                        </Button>
-                      ) : (
-                        <p className="mt-3 text-xs text-fg-muted">
-                          {copy("Online checkout is unavailable for this fare. Contact the travel desk.", "الدفع الإلكتروني غير متاح لهذا السعر. تواصل مع مكتب السفر.")}
+                        {offer.checkoutMode ? (
+                          <Button size="md" onClick={() => setBookingOffer(offer)}>
+                            {offer.checkoutMode === "test"
+                              ? copy("Continue to test checkout", "المتابعة إلى الدفع التجريبي")
+                              : copy("Book this flight", "احجز هذه الرحلة")}
+                          </Button>
+                        ) : (
+                          <span className="flight-offer-unavailable">
+                            {copy("Online booking unavailable", "الحجز الإلكتروني غير متاح")}
+                          </span>
+                        )}
+                      </div>
+                      <p className="flight-offer-refund-badge">
+                        {offer.refundBeforeDeparture === null
+                          ? copy("Refund rules not provided", "شروط الاسترداد غير متوفرة")
+                          : offer.refundBeforeDeparture
+                            ? copy("Refundable before departure", "قابل للاسترداد قبل المغادرة")
+                            : copy(
+                                "Non-refundable before departure",
+                                "غير قابل للاسترداد قبل المغادرة",
+                              )}
+                      </p>
+                      <div className="flight-offer-summary">
+                        {offer.slices.map((slice, index) => {
+                          const first = slice.segments[0];
+                          const last = slice.segments[slice.segments.length - 1];
+                          return (
+                            <div
+                              key={`${slice.from}-${slice.to}-${index}`}
+                              className="flight-offer-summary-leg"
+                            >
+                              <div className="flight-offer-summary-route">
+                                <strong>
+                                  <bdi>
+                                    {slice.from} → {slice.to}
+                                  </bdi>
+                                </strong>
+                                <span>{date(slice.date, { day: "numeric", month: "short" })}</span>
+                              </div>
+                              <strong className="flight-offer-summary-time">
+                                {first?.departure.slice(11, 16) ?? "—"} →{" "}
+                                {last?.arrival.slice(11, 16) ?? "—"}
+                              </strong>
+                              <span className="flight-offer-summary-meta">
+                                {duration(slice.duration)} ·{" "}
+                                {slice.stops === 0
+                                  ? t("common.direct")
+                                  : `${slice.stops} ${copy("stops", "توقفات")}`}
+                                {first?.airline ? ` · ${first.airline}` : ""}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <details className="flight-offer-details">
+                        <summary>
+                          {copy("Flight details and fare conditions", "تفاصيل الرحلة وشروط السعر")}
+                        </summary>
+                        <p className="mb-2 text-xs text-fg-muted">
+                          {offer.refundBeforeDeparture === null
+                            ? copy(
+                                "The airline did not provide refund conditions for this fare. Review the airline’s rules before booking.",
+                                "لم تقدم شركة الطيران شروط الاسترداد لهذا السعر. راجع شروط شركة الطيران قبل الحجز.",
+                              )
+                            : offer.refundBeforeDeparture
+                              ? copy(
+                                  "Refunds allowed before departure",
+                                  "الاسترداد مسموح قبل المغادرة",
+                                )
+                              : copy(
+                                  "No voluntary refund before departure per airline conditions",
+                                  "لا يوجد استرداد اختياري قبل المغادرة وفق شروط شركة الطيران",
+                                )}
+                          {offer.refundBeforeDeparture && offer.refundPenaltyAmount && (
+                            <>
+                              {" "}
+                              · {copy("penalty", "رسوم الإلغاء")}:{" "}
+                              {new Intl.NumberFormat(undefined, {
+                                style: "currency",
+                                currency: offer.refundPenaltyCurrency || offer.currency,
+                              }).format(Number(offer.refundPenaltyAmount))}
+                            </>
+                          )}
                         </p>
-                      )}
+                        {offer.slices.map((slice, index) => (
+                          <div
+                            key={`${slice.from}-${slice.to}-${index}`}
+                            className="border-t border-white/10 py-3"
+                          >
+                            <h3 className="font-semibold">
+                              <bdi>
+                                {slice.from} → {slice.to}
+                              </bdi>{" "}
+                              · {date(slice.date, { day: "numeric", month: "short" })}
+                            </h3>
+                            <p className="mt-1 text-xs text-fg-muted">
+                              {duration(slice.duration)} ·{" "}
+                              {slice.stops === 0
+                                ? t("common.direct")
+                                : `${slice.stops} ${copy("stops", "توقفات")}`}
+                            </p>
+                            {slice.segments.map((segment, segmentIndex) => (
+                              <p
+                                key={`${segment.number}-${segmentIndex}`}
+                                className="mt-1 text-sm text-fg-muted"
+                              >
+                                {segment.airline}
+                                {segment.number ? ` · ${segment.number}` : ""}
+                                {" · "}
+                                {segment.departure.slice(11, 16)} → {segment.arrival.slice(11, 16)}
+                                {segmentIndex < slice.segments.length - 1 && (
+                                  <span className="block text-xs">
+                                    {copy("Connection", "توقف")}: {segment.to}
+                                  </span>
+                                )}
+                              </p>
+                            ))}
+                          </div>
+                        ))}
+                      </details>
                     </Card>
-                  ))
+                  ))}
+                  {visibleOfferCount < offers.length && (
+                    <Button
+                      block
+                      variant="secondary"
+                      onClick={() => setVisibleOfferCount((count) => count + 6)}
+                    >
+                      {copy(
+                        `Show ${Math.min(6, offers.length - visibleOfferCount)} more flights`,
+                        `عرض ${Math.min(6, offers.length - visibleOfferCount)} رحلات أخرى`,
+                      )}
+                    </Button>
+                  )}
+                </>
               ) : (
                 <p className="my-3 text-sm text-fg-muted">
                   {copy(
@@ -402,7 +512,7 @@ export function JourneyResults({
               </section>
             ))
           )}
-          {onEnquire && !hasDirectCheckout && (
+          {onEnquire && (!live || (provider !== "duffel" && provider !== null)) && (
             <Button block onClick={() => onEnquire(query)}>
               {copy("Request flight quote", "طلب عرض طيران")}
             </Button>

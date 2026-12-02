@@ -9,7 +9,7 @@ from django.utils import timezone
 from .api import Invalid, endpoint, fields
 from .approval import client_rules
 from .models import ApprovalCountry, PublishedFlight
-from .payments import flight_checkout_mode, flight_service_fee
+from .payments import flight_checkout_mode, flight_checkout_unavailable_reason, flight_service_fee
 from .security import allowance, remote
 
 CABINS = ("economy", "premium", "business", "first")
@@ -275,6 +275,9 @@ def duffel_offers(query):
             "checkoutMode": flight_checkout_mode(
                 currency, settings.DUFFEL_ACCESS_TOKEN.startswith("duffel_test_")
             ) if len(passengers) == sum((query["adults"], query["children"], query["infants"])) else None,
+            "checkoutUnavailableReason": flight_checkout_unavailable_reason(
+                currency, settings.DUFFEL_ACCESS_TOKEN.startswith("duffel_test_")
+            ) if len(passengers) == sum((query["adults"], query["children"], query["infants"])) else "passengers",
             "slices": slices,
         })
     return results

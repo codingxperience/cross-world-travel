@@ -301,6 +301,156 @@
   background: #121f35;
 }
 
+.flight-results-count {
+  margin-block: 2px 0;
+  color: var(--color-fg-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.flight-checkout-notice {
+  display: grid;
+  gap: 5px;
+  padding: 13px 15px;
+  border: 1px solid rgb(255 173 129 / 28%);
+  border-radius: 15px;
+  color: var(--color-fg);
+  background: rgb(255 173 129 / 8%);
+  font-size: 0.85rem;
+}
+
+.flight-checkout-notice p {
+  color: var(--color-fg-muted);
+  line-height: 1.5;
+}
+
+.flight-offer-card {
+  display: grid;
+  gap: 12px;
+  border-radius: 19px;
+}
+
+.flight-offer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.flight-offer-price-block {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.flight-offer-price {
+  font-size: 1.18rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.flight-offer-refund-badge {
+  width: fit-content;
+  padding: 4px 9px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 999px;
+  color: var(--color-fg-muted);
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.flight-offer-summary {
+  display: grid;
+  gap: 8px;
+}
+
+.flight-offer-summary-leg {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(140px, 0.75fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 5px 16px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 13px;
+  background: rgb(255 255 255 / 2%);
+}
+
+.flight-offer-summary-route {
+  display: grid;
+  gap: 2px;
+}
+
+.flight-offer-summary-route span,
+.flight-offer-summary-meta,
+.flight-offer-total,
+.flight-offer-details,
+.flight-offer-refund {
+  color: var(--color-fg-muted);
+  font-size: 0.77rem;
+}
+
+.flight-offer-summary-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.flight-offer-summary-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flight-offer-details {
+  border-top: 1px solid rgb(255 255 255 / 9%);
+}
+
+.flight-offer-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.flight-offer-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.flight-offer-details summary::after {
+  width: 8px;
+  height: 8px;
+  margin-inline-start: auto;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: "";
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.flight-offer-details[open] summary::after {
+  transform: rotate(225deg) translate(-2px, -1px);
+}
+
+.flight-offer-segments {
+  display: grid;
+  gap: 3px;
+  padding: 10px 0;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+  line-height: 1.5;
+}
+
+.flight-offer-refund {
+  padding-block: 8px 2px;
+  line-height: 1.5;
+}
+
+.flight-offer-unavailable {
+  align-self: center;
+  color: var(--color-fg-muted);
+  font-size: 0.78rem;
+}
+
 .flight-explore-heading {
   display: flex;
   align-items: center;
@@ -490,6 +640,32 @@
 
   .travel-web .hotel-results-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .flight-offer-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .flight-offer-header > button {
+    width: 100%;
+  }
+
+  .flight-offer-summary-leg {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+
+  .flight-offer-summary-time {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .flight-offer-summary-meta {
+    grid-column: 1 / -1;
+    white-space: normal;
   }
 }
 
