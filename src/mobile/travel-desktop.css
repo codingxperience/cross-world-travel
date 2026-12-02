@@ -53,7 +53,7 @@
   color: #173856;
   white-space: nowrap;
   font-weight: 780;
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   line-height: 1;
   letter-spacing: -0.035em;
 }
@@ -260,6 +260,10 @@
   font-family: var(--web-display);
   font-weight: 400;
   text-wrap: balance;
+}
+.travel-booking-desk h1 .travel-hero-word {
+  display: inline-block;
+  transform-origin: center;
 }
 .travel-booking-desk h1 {
   font-size: clamp(3rem, 4.8vw, 5rem);

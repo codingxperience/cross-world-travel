@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, MapPin, Plus } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Localized } from "@/lib/i18n";
 import { useI18n } from "@/state/store";
 import { Img } from "@/ui/Img";
@@ -13,9 +14,48 @@ export type PlaceCard = {
   code?: string;
 };
 
+function RotatingAccent({
+  words,
+  tail,
+}: {
+  words: Localized[];
+  tail: Localized;
+}) {
+  const { lang, L } = useI18n();
+  const reduceMotion = useReducedMotion();
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (reduceMotion !== false || words.length < 2) return;
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % words.length);
+    }, 3800);
+    return () => window.clearInterval(timer);
+  }, [reduceMotion, words.length]);
+
+  return (
+    <em className="travel-hero-accent" aria-live="off">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={index}
+          className="travel-hero-word"
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+        >
+          {L(words[index])}
+        </motion.span>
+      </AnimatePresence>
+      {L(tail)}
+    </em>
+  );
+}
+
 export function BookingDesk({
   title,
   accent,
+  rotatingAccent,
   description,
   feature,
   open,
@@ -23,6 +63,7 @@ export function BookingDesk({
 }: {
   title: Localized;
   accent: Localized;
+  rotatingAccent?: { words: Localized[]; tail: Localized };
   description: Localized;
   feature: PlaceCard;
   open: OpenPage;
@@ -33,7 +74,12 @@ export function BookingDesk({
     <div className="travel-booking-desk">
       <div className="travel-booking-content">
         <h1>
-          {L(title)} <em>{L(accent)}</em>
+          {L(title)}{" "}
+          {rotatingAccent ? (
+            <RotatingAccent words={rotatingAccent.words} tail={rotatingAccent.tail} />
+          ) : (
+            <em>{L(accent)}</em>
+          )}
         </h1>
         <p>{L(description)}</p>
         <div className="travel-web-search-panel">{children}</div>

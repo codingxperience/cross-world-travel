@@ -19,6 +19,12 @@ const flightPlaces: PlaceCard[] = ["cairo", "istanbul", "marrakech", "capetown"]
   };
 });
 
+const flightHeroWords = [
+  { en: "fly", ar: "ستسافر" },
+  { en: "wander", ar: "ستتجول" },
+  { en: "explore", ar: "ستستكشف" },
+];
+
 const stayPlaces: PlaceCard[] = HOTEL_CITIES.map((city) => {
   const areas = HOTELS.filter((hotel) => hotel.cityId === city.id).slice(0, 2);
   return {
@@ -108,6 +114,10 @@ export function DesktopFlights({
         <BookingDesk
           title={{ en: "Where will you", ar: "إلى أين" }}
           accent={{ en: "fly next?", ar: "ستسافر؟" }}
+          rotatingAccent={{
+            words: flightHeroWords,
+            tail: { en: " next?", ar: "؟" },
+          }}
           description={{
             en: "Choose your airports and dates. Our travel desk can help you build the rest of your itinerary.",
             ar: "اختر المطارات وتواريخ السفر. يساعدك مكتب السفر في ترتيب بقية تفاصيل رحلتك.",

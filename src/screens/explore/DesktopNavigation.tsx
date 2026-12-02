@@ -124,7 +124,7 @@ export function DesktopMasthead({
           className="travel-masthead-brand"
           aria-label={L({ en: "Cross World Travel home", ar: "الصفحة الرئيسية لكروس وورلد للسفر" })}
         >
-          <LogoMark tone="light" className="w-11 shrink-0" />
+          <LogoMark tone="light" className="w-14 shrink-0" />
           <span>
             {L({ en: "Cross World", ar: "كروس وورلد" })}
             <small>{L({ en: "Travel & Tourism", ar: "للسفر والسياحة" })}</small>
