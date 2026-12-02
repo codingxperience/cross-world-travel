@@ -6,7 +6,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig, TooManyFieldsSent, TooManyFilesSent
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from .api import Invalid, endpoint, fields, text
@@ -30,6 +30,29 @@ from .payments import add_online_payment, online_payment_mode, quote_payment, su
 from .request_status import Stage, history as status_history, reference as request_reference
 from .search import flight_search
 from .security import allowance
+
+
+def egypt_approval_currency_available():
+    """Allow a rolling release to serve the existing USD schema until migrated."""
+    try:
+        with connection.cursor() as cursor:
+            columns = connection.introspection.get_table_description(
+                cursor, EgyptApprovalPrice._meta.db_table
+            )
+        return any(column.name == "currency" for column in columns)
+    except Exception:
+        return False
+
+
+def egypt_approval_prices():
+    if egypt_approval_currency_available():
+        return {
+            currency: price
+            for currency in ("GBP", "USD")
+            if (price := EgyptApprovalPrice.objects.filter(currency=currency).first())
+        }
+    legacy_price = EgyptApprovalPrice.objects.only("id", "amount", "published").order_by("-id").first()
+    return {"USD": legacy_price} if legacy_price else {}
 
 
 def owned(request, trip_id, lock=False):
@@ -205,8 +228,15 @@ def save_trip(request, data, ticket=None, application=None, passport=None):
                     )
                 FlightTicket.objects.create(trip=trip, **ticket)
             if created and application:
-                profile, price_id, guardian = application
-                price = EgyptApprovalPrice.objects.first()
+                profile, price_id, guardian, currency = application
+                has_currency = egypt_approval_currency_available()
+                if not has_currency and currency != "USD":
+                    raise Invalid("GBP pricing is not available until the travel desk publishes it.", 409)
+                price = (
+                    EgyptApprovalPrice.objects.filter(currency=currency).first()
+                    if has_currency
+                    else EgyptApprovalPrice.objects.only("id", "amount", "published").order_by("-id").first()
+                )
                 if (price.pk if price else None) != price_id:
                     raise Invalid("The service fee changed. Review the current price before submitting.", 409)
                 record = EgyptApprovalApplication.objects.create(trip=trip, **profile)
@@ -214,7 +244,7 @@ def save_trip(request, data, ticket=None, application=None, passport=None):
                     EgyptApprovalGuardian.objects.create(application=record, **guardian)
                 if price:
                     quote = trip.quotes.create(
-                        amount=price.amount, currency="USD", valid_until=timezone.localdate() + timedelta(days=1),
+                        amount=price.amount, currency=price.currency, valid_until=timezone.localdate() + timedelta(days=1),
                         details="Egypt security approval service fee.",
                     )
                     add_online_payment(quote)
@@ -453,10 +483,15 @@ def create_approval(request, data):
 
 @endpoint("GET")
 def approval_price(request, data):
-    price = EgyptApprovalPrice.objects.first()
-    return {
-        "price": {
-            "id": price.pk, "amount": str(price.amount), "currency": "USD",
-            "checkout": None if request.native else online_payment_mode("USD"),
-        } if price else None,
-    }
+    prices = {}
+    for currency, price in egypt_approval_prices().items():
+        if price:
+            prices[currency] = {
+                "id": price.pk,
+                "amount": str(price.amount),
+                "currency": currency,
+                "checkout": None if request.native else online_payment_mode(currency),
+            }
+    # Keep the original single-price response for clients that haven't updated
+    # yet; current clients use the explicit per-currency map.
+    return {"price": prices.get("USD") or prices.get("GBP"), "prices": prices}

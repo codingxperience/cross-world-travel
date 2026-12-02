@@ -7,7 +7,7 @@ import type { TKey } from '@/lib/i18n'
 import { PHOTOS } from '@/lib/images'
 import type { EgyptApprovalPrice } from '@/mobile/api'
 import { useLoad } from '@/mobile/Requests'
-import { useI18n, useLiveApp, useNav } from '@/state/store'
+import { useAppState, useI18n, useLiveApp, useNav } from '@/state/store'
 import { Button, IconButton } from '@/ui/Button'
 import { CountryFlag } from '@/ui/CountryFlag'
 import { Flag } from '@/ui/Flag'
@@ -28,12 +28,13 @@ const DOCUMENTS: TKey[] = ['egypt.doc1', 'egypt.doc2', 'egypt.doc3']
 export function EgyptScreen({ web = false }: { web?: boolean }) {
   const live = useLiveApp()
   const { t, money, isRtl, L, lang } = useI18n()
+  const { currency } = useAppState()
   const { countries, failed, retry } = useApprovalCountries(live)
-  const { data } = useLoad<{ price: EgyptApprovalPrice | null }>(live ? 'approval-price' : null)
+  const { data } = useLoad<{ prices: Partial<Record<'USD' | 'GBP', EgyptApprovalPrice>> }>(live ? 'approval-price' : null)
   const [nationality, setNationality] = useState('')
   const { pop, push } = useNav()
-  const price = data?.price
-  const displayPrice = new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', currencyDisplay: 'code' })
+  const price = data?.prices[currency] ?? data?.prices.USD ?? data?.prices.GBP
+  const displayPrice = price && new Intl.NumberFormat(lang, { style: 'currency', currency: price.currency, currencyDisplay: 'code' })
 
   return (
     <Screen
@@ -45,7 +46,7 @@ export function EgyptScreen({ web = false }: { web?: boolean }) {
             <p className="text-[12px] text-fg-subtle">{t('egypt.fee')}</p>
             <p className="flex items-baseline gap-2">
               {live ? price
-                ? <bdi className="text-[22px] font-semibold tabular-nums">{displayPrice.format(Number(price.amount))}</bdi>
+                ? <bdi className="text-[22px] font-semibold tabular-nums">{displayPrice?.format(Number(price.amount))}</bdi>
                 : <span className="text-sm text-fg-muted">{L({ en: 'Quote from the travel desk', ar: 'عرض سعر من مكتب السفر' })}</span>
                 : <>
                     <span className="text-[22px] font-semibold tabular-nums">{money(EGYPT_APPROVAL.fee)}</span>

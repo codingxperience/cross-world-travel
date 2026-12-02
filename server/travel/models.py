@@ -404,13 +404,18 @@ class EgyptApprovalGuardian(models.Model):
 
 
 class EgyptApprovalPrice(models.Model):
+    class Currency(models.TextChoices):
+        USD = "USD", "USD ($)"
+        GBP = "GBP", "GBP (£)"
+
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.USD)
     published = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-id"]
-        verbose_name = "Egypt approval price (USD)"
-        verbose_name_plural = "Egypt approval prices (USD)"
+        ordering = ["currency", "-id"]
+        verbose_name = "Egypt approval price"
+        verbose_name_plural = "Egypt approval prices"
         constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="egypt_price_positive")]
 
 

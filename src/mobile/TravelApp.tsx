@@ -170,6 +170,7 @@ function Traveller() {
     if (date) query.set("date", date);
     if (groupSize) query.set("people", String(groupSize));
     if (options.rooms) query.set("rooms", String(options.rooms));
+    query.set("draft", crypto.randomUUID());
     move("new?" + query, { flightSearch: options.flightSearch });
   }
   useEffect(() => {
@@ -563,6 +564,7 @@ function Traveller() {
               service={service}
               rooms={Number(params.get("rooms")) || 1}
               flightSearch={history.state?.flightSearch}
+              draftId={params.get("draft") || undefined}
               place={params.get("place") || ""}
               date={params.get("date") || undefined}
               groupSize={Number(params.get("people")) || undefined}

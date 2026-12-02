@@ -58,7 +58,8 @@ export type Detail = Trip & {
   }[];
 };
 export type DeskStage = "reviewing" | "waiting" | "documents" | "review" | "approved" | "declined";
-export type EgyptApprovalPrice = { id: number; amount: string; currency: "USD"; checkout: "live" | "test" | null };
+export type EgyptApprovalPrice = { id: number; amount: string; currency: "USD" | "GBP"; checkout: "live" | "test" | null };
+export type EgyptApprovalPrices = { prices: Partial<Record<EgyptApprovalPrice["currency"], EgyptApprovalPrice>> };
 export type QuotePayment = {
   reference: string;
   status: "ready" | "preparing" | "open" | "pending" | "review" | "paid";

@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => {
             "apple-touch-icon.png",
             "brand/cross-world-share-card-v1.png",
             "brand/giza.jpg",
+            "brand/auth/airplane-clouds.mp4",
+            "brand/auth/airplane-clouds-poster.jpg",
             "brand/splash/cross-world-intro.mp4",
             "brand/splash/cross-world-still.webp",
           ]) {

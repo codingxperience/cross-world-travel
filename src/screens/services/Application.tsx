@@ -7,7 +7,7 @@ import { EGYPT_APPROVAL, getVisaCountry, NATIONALITIES } from '@/data/visas'
 import { cn } from '@/lib/cn'
 import { fromToday } from '@/lib/dates'
 import type { TKey } from '@/lib/i18n'
-import { api, ApiError, type Detail, type EgyptApprovalPrice, type Trip } from '@/mobile/api'
+import { api, ApiError, type Detail, type EgyptApprovalPrices, type Trip } from '@/mobile/api'
 import { mediaFeedback, prepareBrowserPhoto } from '@/mobile/media'
 import { useLoad } from '@/mobile/Requests'
 import { useAppState, useDispatch, useI18n, useNav } from '@/state/store'
@@ -73,7 +73,7 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
 export function ApplicationScreen({ service, countryId, live }: { service: 'egypt' | 'visa'; countryId: string; live?: LiveApplication }) {
   const { t, tp, L, money, date, lang } = useI18n()
   const { pop, reset } = useNav()
-  const { cards, defaultCardId } = useAppState()
+  const { cards, defaultCardId, currency } = useAppState()
   const dispatch = useDispatch()
   const isEgypt = service === 'egypt'
   const docs = isEgypt ? [...DOCS.filter(doc => doc.key !== 'residence'), { key: 'ticket' as const, label: 'egypt.doc3' as const, icon: FileText, file: 'flight-ticket.jpg' }] : DOCS
@@ -94,6 +94,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const [passport, setPassport] = useState(live ? '' : 'P04521873')
   const [dob, setDob] = useState(live ? '' : '12/04/1990')
   const [travelDate, setTravelDate] = useState(live ? '' : isEgypt ? CAIRO_QUERY.depart : fromToday(30))
+  const [approvalCurrency, setApprovalCurrency] = useState<'USD' | 'GBP'>(currency)
   const [purpose, setPurpose] = useState<TKey | null>(live ? null : 'purpose.tourism')
   const [uploads, setUploads] = useState<Partial<Record<DocKey, Upload>>>({})
   const [datesOpen, setDatesOpen] = useState(false)
@@ -104,12 +105,15 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const [notice, setNotice] = useState('')
   const [clientId] = useState(() => live ? crypto.randomUUID() : '')
   const { data: priceData, error: priceError, refresh: refreshPrice } =
-    useLoad<{ price: EgyptApprovalPrice | null }>(live && step === 2 ? 'approval-price' : null)
+    useLoad<EgyptApprovalPrices>(live && step === 2 && isEgypt ? 'approval-price' : null)
   const timers = useRef<number[]>([])
 
   useEffect(() => () => timers.current.forEach((timer) => window.clearInterval(timer)), [])
 
   const card = cards.find((c) => c.id === defaultCardId) ?? cards[0]
+  const availablePrices = priceData?.prices ?? {}
+  const price = availablePrices[approvalCurrency] ?? availablePrices[currency] ?? availablePrices.GBP ?? availablePrices.USD
+  const activeCurrency = price?.currency ?? approvalCurrency
   const serviceTitle = isEgypt ? t('egypt.title') : `${L(country?.name ?? { en: '', ar: '' })} · ${L(visaCountry?.type ?? { en: '', ar: '' })}`
   const uploadedCount = docs.filter((doc) => live ? documents[doc.key] : uploads[doc.key]?.done).length
   const rules = live?.rules
@@ -139,9 +143,8 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const passportHint = nationality === 'SD'
     ? L({ en: 'Enter the leading letter and eight digits from the passport.', ar: 'أدخل الحرف الأول والأرقام الثمانية كما تظهر في جواز السفر.' })
     : L({ en: 'Use the 6 to 12 letters or digits printed on your passport, including at least one digit.', ar: 'أدخل من ٦ إلى ١٢ حرفًا أو رقمًا كما تظهر في جواز السفر، بما في ذلك رقم واحد على الأقل.' })
-  const price = priceData?.price
   const displayedFee = price
-    ? new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', currencyDisplay: 'code' }).format(Number(price.amount))
+    ? new Intl.NumberFormat(lang, { style: 'currency', currency: price.currency, currencyDisplay: 'code' }).format(Number(price.amount))
     : null
 
   function chooseApplicant(child: boolean) {
@@ -178,18 +181,18 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   }
 
   async function submitLive() {
-    if (!priceData || submitting || !readyToSubmit || !docsValid || !purpose) return
+    if (!priceData || !price || submitting || !readyToSubmit || !docsValid || !purpose) return
     setSubmitting(true)
     setNotice('')
     const upload = new FormData()
     upload.set('details', JSON.stringify({
       clientId, service: 'approval', destination: L(EGYPT_APPROVAL.name),
-      departure: travelDate, travellers: 1, preferredCurrency: 'USD',
+      departure: travelDate, travellers: 1, preferredCurrency: activeCurrency,
     }))
     upload.set('nationality', nationality)
     upload.set('applicant', JSON.stringify({
       fullName: fullName.trim(), passport: passportInput.toUpperCase(), birthDate: dob,
-      purpose: PURPOSE_VALUES[PURPOSES.indexOf(purpose)], priceId: priceData.price?.id ?? null,
+      purpose: PURPOSE_VALUES[PURPOSES.indexOf(purpose)], priceId: price?.id ?? null,
     }))
     if (forChild) {
       upload.set('guardian', JSON.stringify({
@@ -207,7 +210,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
       const result = await api<Trip & { reference: string }>('approval', upload)
       const submittedAt = Date.parse(result.created)
       setCreated({ id: result.id, ref: result.reference, applicant: fullName, service, countryId,
-        status: 'submitted', fee: Number(priceData.price?.amount ?? 0), submittedAt, updatedAt: submittedAt, travelDate, isNew: true })
+        status: 'submitted', fee: Number(price?.amount ?? 0), submittedAt, updatedAt: submittedAt, travelDate, isNew: true })
       setStep(3)
       if (price?.checkout) {
         const route = 'trips/' + result.id
@@ -281,7 +284,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   }
 
   const stepTitles: TKey[] = ['app.details', 'app.documents', 'app.review']
-  const canContinue = step === 0 ? detailsValid : step === 1 ? docsValid : !live || Boolean(priceData && !priceError && readyToSubmit && docsValid)
+  const canContinue = step === 0 ? detailsValid : step === 1 ? docsValid : !live || Boolean(priceData && price && !priceError && readyToSubmit && docsValid)
   const plainReview = L({ en: 'Review application', ar: 'مراجعة الطلب' })
   const noticeView = notice && <p className="mb-3 text-[13px] text-danger" role="alert">{notice}</p>
 
@@ -525,6 +528,20 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
               )}
               {live ? (
                 <Card className="p-4" aria-live="polite">
+                  {isEgypt && Object.keys(availablePrices).length > 1 && (
+                    <label className="mb-4 block text-[13px] font-medium text-fg-muted">
+                      {L({ en: 'Payment currency', ar: 'عملة الدفع' })}
+                      <select
+                        className="mt-2 w-full rounded-xl border border-white/10 bg-ink-850 p-3 text-fg"
+                        value={activeCurrency}
+                        onChange={(event) => setApprovalCurrency(event.target.value as 'USD' | 'GBP')}
+                      >
+                        {(['GBP', 'USD'] as const).filter((code) => availablePrices[code]).map((code) => (
+                          <option key={code} value={code}>{code === 'GBP' ? 'GBP (£)' : 'USD ($)'}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[15px] font-semibold">{t('app.fee')}</span>
                     {displayedFee && <bdi className="text-[20px] font-semibold tabular-nums">{displayedFee}</bdi>}

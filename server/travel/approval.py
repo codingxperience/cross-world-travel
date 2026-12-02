@@ -157,7 +157,8 @@ def validate_approval(request):
     )
     if (
         trip["service"] != "approval" or trip["destination"] not in ("Egypt", "مصر")
-        or type(trip["travellers"]) is not int or trip["travellers"] != 1 or trip["preferredCurrency"] != "USD"
+        or type(trip["travellers"]) is not int or trip["travellers"] != 1
+        or trip["preferredCurrency"] not in ("USD", "GBP")
     ):
         raise Invalid("Submit one applicant per Egypt security approval request.")
     key = trip["clientId"]
@@ -207,4 +208,4 @@ def validate_approval(request):
     return trip, {"nationality": country, "image": images["ticket"], "digest": hashes["ticket"]}, ({
         "applicant": name, "passport_number": number, "birth_date": birth, "purpose": purpose,
         "passport_scan": images["passport"], "personal_photo": images["photo"], "digest": profile_digest,
-    }, price_id, guardian)
+    }, price_id, guardian, trip["preferredCurrency"])

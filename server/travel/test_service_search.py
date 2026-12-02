@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 from io import BytesIO
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
@@ -116,6 +117,41 @@ class ServiceSearchTests(TestCase):
         )
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["flightSearch"], self.query)
+
+    def test_egypt_approval_prices_are_published_per_currency(self):
+        older_usd = EgyptApprovalPrice.objects.create(amount="90.00", currency="USD")
+        gbp = EgyptApprovalPrice.objects.create(amount="72.50", currency="GBP")
+        current_usd = EgyptApprovalPrice.objects.create(amount="95.00", currency="USD")
+
+        response = self.client.get("/api/approval-price")
+
+        self.assertEqual(response.status_code, 200)
+        prices = response.json()["prices"]
+        self.assertEqual(prices["USD"], {
+            "id": current_usd.pk,
+            "amount": "95.00",
+            "currency": "USD",
+            "checkout": None,
+        })
+        self.assertEqual(prices["GBP"], {
+            "id": gbp.pk,
+            "amount": "72.50",
+            "currency": "GBP",
+            "checkout": None,
+        })
+        self.assertNotEqual(prices["USD"]["id"], older_usd.pk)
+        self.assertEqual(response.json()["price"]["id"], current_usd.pk)
+
+    @patch("travel.trips.egypt_approval_currency_available", return_value=False)
+    def test_egypt_approval_price_supports_the_pre_migration_schema(self, _currency_field):
+        current = EgyptApprovalPrice.objects.create(amount="90.00", currency="USD")
+
+        response = self.client.get("/api/approval-price")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["prices"]["USD"]["id"], current.pk)
+        self.assertEqual(response.json()["prices"]["USD"]["currency"], "USD")
+        self.assertIsNone(response.json()["prices"].get("GBP"))
 
     def test_guest_explore_requires_matching_published_return_and_cabin(self):
         return_day = self.day + timedelta(days=7)
@@ -274,7 +310,7 @@ class ServiceSearchTests(TestCase):
         self.client.force_login(self.user)
         for invalid in (
             {"departure": "2025-W10-2"}, {"departure": str(timezone.localdate() - timedelta(days=1))},
-            {"travellers": 2}, {"destination": "Other destination"}, {"preferredCurrency": "GBP"},
+            {"travellers": 2}, {"destination": "Other destination"}, {"preferredCurrency": "EUR"},
             {"clientId": "not-a-uuid"},
         ):
             with self.subTest(details=invalid):
@@ -300,9 +336,11 @@ class ServiceSearchTests(TestCase):
         admin = Client()
         admin.force_login(desk)
         price_url = "/staff/travel/egyptapprovalprice/add/"
-        self.assertEqual(admin.post(price_url, {"amount": "88.25", "_save": "Save"}).status_code, 302)
+        self.assertEqual(admin.post(price_url, {"amount": "88.25", "currency": "USD", "_save": "Save"}).status_code, 302)
+        self.assertEqual(admin.post(price_url, {"amount": "72.50", "currency": "GBP", "_save": "Save"}).status_code, 302)
         first = self.client.get("/api/approval-price").json()["price"]
         self.assertEqual(first["amount"], "88.25")
+        self.assertEqual(self.client.get("/api/approval-price").json()["prices"]["GBP"]["amount"], "72.50")
 
         self.client.force_login(self.user)
 
@@ -313,7 +351,7 @@ class ServiceSearchTests(TestCase):
             )
 
         self.assertEqual(apply(first["id"], ("passport", "photo")).status_code, 400)
-        self.assertEqual(admin.post(price_url, {"amount": "97.40", "_save": "Save"}).status_code, 302)
+        self.assertEqual(admin.post(price_url, {"amount": "97.40", "currency": "USD", "_save": "Save"}).status_code, 302)
         self.assertEqual(apply(first["id"]).status_code, 409)
         self.assertEqual(Trip.objects.count(), 0)
         self.assertEqual(FlightTicket.objects.count(), 0)

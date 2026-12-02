@@ -62,6 +62,7 @@ export function RequestForm({
   groupSize,
   rooms,
   flightSearch,
+  draftId: initialDraftId,
   onOpen,
 }: {
   service: Service;
@@ -70,16 +71,78 @@ export function RequestForm({
   groupSize?: number;
   rooms: number;
   flightSearch?: Journey;
+  draftId?: string;
   onOpen: (id: string) => void;
 }) {
+  const draftId = useState(() => initialDraftId || crypto.randomUUID())[0];
+  const draftStorageKey = `cross-world-travel-request-v1:${draftId}`;
+  const [restored] = useState(() => {
+    try {
+      const prefix = "cross-world-travel-request-v1:";
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (!key?.startsWith(prefix)) continue;
+        const saved = JSON.parse(localStorage.getItem(key) || "null") as Record<string, unknown> | null;
+        if (!saved || typeof saved.updatedAt !== "number" || Date.now() - saved.updatedAt > 30 * 24 * 60 * 60 * 1000) {
+          localStorage.removeItem(key);
+        }
+      }
+      const value = JSON.parse(localStorage.getItem(draftStorageKey) || "null") as Record<string, unknown> | null;
+      if (!value || typeof value.updatedAt !== "number") return null;
+      return value;
+    } catch {
+      return null;
+    }
+  });
+  const allowedServices: Service[] = ["flight", "hotel", "holiday", "visa", "umrah", "egypt"];
   const t = useText(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [key] = useState(() => crypto.randomUUID());
+    [key] = useState(() => typeof restored?.clientId === "string" ? restored.clientId : crypto.randomUUID());
   const { currency } = useAppState();
-  const [selected, setSelected] = useState(service),
-    [people, setPeople] = useState(groupSize ?? 1),
-    [roomCount, setRoomCount] = useState(rooms);
+  const savedService = typeof restored?.service === "string" && allowedServices.includes(restored.service as Service)
+    ? restored.service as Service
+    : service;
+  const restoredJourney = restored?.flightSearch as Journey | undefined;
+  const activeFlightSearch = flightSearch ?? (restoredJourney && Array.isArray(restoredJourney.legs)
+    && restoredJourney.legs.length > 0 && restoredJourney.legs.every((leg) =>
+      leg && typeof leg.from === "string" && typeof leg.to === "string" && typeof leg.date === "string")
+    ? restoredJourney
+    : undefined);
+  const [selected, setSelected] = useState(savedService),
+    [people, setPeople] = useState(typeof restored?.travellers === "number" && restored.travellers >= 1 && restored.travellers <= 9 ? restored.travellers : groupSize ?? 1),
+    [roomCount, setRoomCount] = useState(typeof restored?.rooms === "number" && restored.rooms >= 1 && restored.rooms <= 9 ? restored.rooms : rooms),
+    [destination, setDestination] = useState(typeof restored?.destination === "string" ? restored.destination : place),
+    [departure, setDeparture] = useState(typeof restored?.departure === "string" ? restored.departure : date ?? ""),
+    [preferredCurrency, setPreferredCurrency] = useState(restored?.currency === "USD" || restored?.currency === "GBP" ? restored.currency : currency),
+    [phone, setPhone] = useState(typeof restored?.phone === "string" ? restored.phone : "");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(draftStorageKey, JSON.stringify({
+        clientId: key,
+        service: selected,
+        destination,
+        departure,
+        travellers: people,
+        rooms: roomCount,
+        currency: preferredCurrency,
+        phone,
+        flightSearch: activeFlightSearch,
+        updatedAt: Date.now(),
+      }));
+    } catch {
+      // Keep the request usable if browser storage is unavailable.
+    }
+  }, [draftStorageKey, key, selected, destination, departure, people, roomCount, preferredCurrency, phone, activeFlightSearch]);
+
+  useEffect(() => {
+    if (initialDraftId || !location.hash.startsWith("#new")) return;
+    const [route, queryString = ""] = location.hash.slice(1).split("?");
+    const query = new URLSearchParams(queryString);
+    query.set("draft", draftId);
+    history.replaceState(history.state, "", `${location.pathname}${location.search}#${route}?${query}`);
+  }, [draftId, initialDraftId]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -90,13 +153,13 @@ export function RequestForm({
       const details = {
         clientId: key,
         service: selected,
-        destination: form.get("destination"),
-        departure: form.get("departure"),
+        destination: destination.trim(),
+        departure,
         travellers: people,
-        preferredCurrency: form.get("currency"),
-        phone: form.get("phone") || "",
+        preferredCurrency,
+        phone,
         ...(selected === "hotel" ? { rooms: roomCount } : {}),
-        ...(selected === "flight" && flightSearch ? { flightSearch } : {}),
+        ...(selected === "flight" && activeFlightSearch ? { flightSearch: activeFlightSearch } : {}),
       };
       const source = form.get("passport");
       let item: Trip;
@@ -113,6 +176,7 @@ export function RequestForm({
       } else {
         item = await api<Trip>("trips/create", details);
       }
+      try { localStorage.removeItem(draftStorageKey); } catch { /* no-op */ }
       onOpen(item.id);
     } catch (e) {
       setError((e as Error).message);
@@ -127,8 +191,14 @@ export function RequestForm({
         <h1>{t("Plan a journey", "خطط لرحلتك")}</h1>
         <p>
           {t(
-            "Tell the desk where and when you want to travel. Review your quote in My requests, then pay through Flutterwave if checkout is available.",
-            "أخبر المكتب بوجهتك وموعد سفرك. راجع عرض السعر في طلباتي، ثم ادفع عبر Flutterwave إذا كان الدفع متاحاً.",
+          "Share the basics. We’ll save this request on your device as you go, so you can pick it up again if you’re interrupted.",
+          "أدخل التفاصيل الأساسية. سنحفظ طلبك على جهازك أثناء الكتابة لتتمكن من المتابعة إذا انقطع العمل.",
+          )}
+        </p>
+        <p className="travel-request-draft-note">
+          {t(
+            "Saved on this device until you submit or 30 days pass. If you leave the page, add your passport photo again.",
+            "يُحفظ هذا الطلب على جهازك حتى إرساله أو مرور 30 يومًا. أعد إرفاق صورة جواز السفر إذا غادرت الصفحة.",
           )}
         </p>
       </div>
@@ -137,7 +207,7 @@ export function RequestForm({
           {t("Service", "الخدمة")}
           <select
             name="service"
-            disabled={!!flightSearch}
+            disabled={!!activeFlightSearch}
             value={selected}
             onChange={(e) => setSelected(e.target.value as Service)}
           >
@@ -154,7 +224,8 @@ export function RequestForm({
           {t("Destination or route", "الوجهة أو المسار")}
           <input
             name="destination"
-            defaultValue={place}
+            value={destination}
+            onChange={(e) => setDestination(e.target.value)}
             required
             minLength={2}
             maxLength={120}
@@ -167,8 +238,9 @@ export function RequestForm({
             <input
               type="date"
               name="departure"
-              readOnly={!!flightSearch}
-              defaultValue={date}
+              readOnly={!!activeFlightSearch}
+              value={departure}
+              onChange={(e) => setDeparture(e.target.value)}
               min={today()}
               required
             />
@@ -177,7 +249,7 @@ export function RequestForm({
             {t("Travellers", "المسافرون")}
             <select
               name="travellers"
-              disabled={!!flightSearch}
+              disabled={!!activeFlightSearch}
               value={people}
               onChange={(e) => {
                 const n = Number(e.target.value);
@@ -201,9 +273,9 @@ export function RequestForm({
             </select>
           </label>
         )}
-        {flightSearch && (
+        {activeFlightSearch && (
           <ol>
-            {flightSearch.legs.map((l, i) => (
+            {activeFlightSearch.legs.map((l, i) => (
               <li key={i}>
                 <bdi>
                   {l.from} → {l.to} · {l.date}
@@ -212,7 +284,7 @@ export function RequestForm({
             ))}
           </ol>
         )}
-        <InternationalPhone />
+        <InternationalPhone initialValue={phone || undefined} onChange={setPhone} />
         <label>
           {t("Passport photo (optional)", "صورة جواز السفر (اختياري)")}
           <input type="file" name="passport" accept="image/jpeg,image/png" disabled={busy} />
@@ -220,7 +292,7 @@ export function RequestForm({
         </label>
         <label>
           {t("Preferred quote currency", "عملة العرض المفضلة")}
-          <select name="currency" defaultValue={currency}>
+          <select name="currency" value={preferredCurrency} onChange={(e) => setPreferredCurrency(e.target.value as "GBP" | "USD")}>
             <option value="GBP">GBP (£)</option>
             <option value="USD">USD ($)</option>
           </select>

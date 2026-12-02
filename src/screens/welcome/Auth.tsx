@@ -15,6 +15,51 @@ import { EASE_IOS, EASE_OUT, FLIP_RTL } from '@/ui/motion'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+function AuthScenicVideo() {
+  const video = useRef<HTMLVideoElement>(null)
+  const [motionAllowed, setMotionAllowed] = useState(
+    () => typeof window === 'undefined' || (window.innerWidth >= 768 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+  )
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setMotionAllowed(window.innerWidth >= 768 && !preference.matches)
+    update()
+    preference.addEventListener('change', update)
+    window.addEventListener('resize', update)
+    return () => {
+      preference.removeEventListener('change', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+
+  useEffect(() => {
+    const element = video.current
+    if (!element) return
+    if (motionAllowed) void element.play().catch(() => {})
+    else {
+      element.pause()
+      element.currentTime = 0
+    }
+  }, [motionAllowed])
+
+  return (
+    <video
+      ref={video}
+      muted
+      autoPlay={motionAllowed}
+      loop={motionAllowed}
+      playsInline
+      preload={motionAllowed ? 'metadata' : 'none'}
+      poster="/brand/auth/airplane-clouds-poster.jpg"
+      tabIndex={-1}
+      aria-hidden="true"
+    >
+      <source src="/brand/auth/airplane-clouds.mp4" type="video/mp4" />
+    </video>
+  )
+}
+
 export function AuthLayout({ title, subtitle, onBack, children, trailing }: { title: string; subtitle: string; onBack: () => void; children: ReactNode; trailing?: ReactNode }) {
   const { t, L } = useI18n()
   return (
@@ -40,6 +85,10 @@ export function AuthLayout({ title, subtitle, onBack, children, trailing }: { ti
             <div className="mt-8">{children}</div>
           </div>
           <aside data-auth-aside aria-label={L({ en: 'Cross World Travel account', ar: 'حساب كروس وورلد ترافل' })}>
+            <div className="auth-aside-image" aria-hidden="true">
+              <AuthScenicVideo />
+              <span className="auth-aside-photo-shade" />
+            </div>
             <div className="auth-aside-mark"><LogoMark className="h-10 w-auto" title={t('brand.full')} /></div>
             <p className="auth-aside-kicker">{L({ en: 'YOUR TRAVEL DESK', ar: 'مكتب سفرك' })}</p>
             <h2>{L({ en: 'Your next journey starts here.', ar: 'رحلتك القادمة تبدأ من هنا.' })}</h2>

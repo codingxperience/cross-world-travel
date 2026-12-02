@@ -88,7 +88,7 @@ export function ProfileScreen({ account, web = false }: { account?: AccountActio
         ))}
       </Card>}
 
-      <Group title={t('profile.travel')} className="wide-profile-group">
+      <Group title={t('profile.travel')} className="wide-profile-group wide-profile-travel">
         {account && <>
           <ListRow icon={<UserRound />} title={account.email ? L({ en: 'Manage account', ar: 'إدارة الحساب' }) : L({ en: 'Sign in', ar: 'تسجيل الدخول' })} trailing={<Chevron />} onClick={() => account.open('account')} />
           <ListRow icon={<FileText />} title={L({ en: 'My requests', ar: 'طلباتي' })} trailing={<Chevron />} onClick={() => account.open('requests')} />
@@ -152,14 +152,14 @@ export function ProfileScreen({ account, web = false }: { account?: AccountActio
         </div>
       </Group>
 
-      <Group title={t('profile.help')} className="wide-profile-group">
+      <Group title={t('profile.help')} className="wide-profile-group wide-profile-help">
         <ListRow icon={<MessageCircle />} title={t('profile.chat')} trailing={<Chevron />} onClick={() => setTab('support')} />
         <ListRow icon={<Phone />} title={t('profile.callUs')} subtitle={<span dir="ltr">{CONTACT.phone}</span>} trailing={<Chevron />} href={CONTACT.phoneHref} />
         <ListRow icon={<Mail />} title={t('profile.emailUs')} subtitle={CONTACT.email} trailing={<Chevron />} href={CONTACT.emailHref} />
         <ListRow icon={<Globe />} title={t('profile.website')} subtitle={CONTACT.website} trailing={<Chevron />} href={CONTACT.websiteHref} />
       </Group>
 
-      {account && <Group title={L({ en: 'Account information', ar: 'معلومات الحساب' })} className="wide-profile-group">
+      {account && <Group title={L({ en: 'Account information', ar: 'معلومات الحساب' })} className="wide-profile-group wide-profile-account">
         <ListRow title={L({ en: 'Privacy', ar: 'الخصوصية' })} trailing={<Chevron />} onClick={() => account.open('privacy')} />
         <ListRow title={L({ en: 'Terms of use', ar: 'شروط الاستخدام' })} trailing={<Chevron />} onClick={() => account.open('terms')} />
       </Group>}

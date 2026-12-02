@@ -9,6 +9,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
+from . import trips
 from .api import Invalid
 from .media import message_media_response, read_approval_pdf
 from .models import (
@@ -92,18 +93,35 @@ class QuoteAdmin(ImmutableAdmin):
 
 @admin.register(EgyptApprovalPrice)
 class EgyptApprovalPriceAdmin(ImmutableAdmin):
-    list_display = ["current_fee", "published"]
-    fields = ["amount"]
+    list_display = ["current_fee", "currency", "published"]
+    fields = ["amount", "currency"]
     list_display_links = None
 
-    @admin.display(description="Service fee (USD)")
+    def get_list_display(self, request):
+        if trips.egypt_approval_currency_available():
+            return self.list_display
+        return ["current_fee", "published"]
+
+    def get_fields(self, request, obj=None):
+        if trips.egypt_approval_currency_available():
+            return self.fields
+        return ["amount"]
+
+    def get_queryset(self, request):
+        rows = super().get_queryset(request)
+        return rows if trips.egypt_approval_currency_available() else rows.defer("currency")
+
+    def has_add_permission(self, request):
+        return trips.egypt_approval_currency_available() and super().has_add_permission(request)
+
+    @admin.display(description="Service fee")
     def current_fee(self, obj):
-        return obj.amount
+        return f"{obj.amount} {obj.currency if trips.egypt_approval_currency_available() else 'USD'}"
 
     def get_form(self, request, obj=None, **kwargs):
         form = super().get_form(request, obj, **kwargs)
         if "amount" in form.base_fields:
-            form.base_fields["amount"].help_text = "Publish the current fee in USD. The newest price applies to new applications."
+            form.base_fields["amount"].help_text = "Publish a fee for the selected currency. Add a separate price for each currency. The newest price for that currency applies to new applications."
         return form
 
 

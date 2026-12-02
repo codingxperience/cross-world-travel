@@ -149,6 +149,8 @@
 src/assets/**/*.webp -filter -diff -merge -text
 src/assets/**/*.woff2 -filter -diff -merge -text
 public/brand/giza.jpg -filter -diff -merge -text
+public/brand/auth/airplane-clouds.mp4 -filter -diff -merge -text
+public/brand/auth/airplane-clouds-poster.jpg -filter -diff -merge -text
 android/app/src/main/res/**/*.png -filter -diff -merge -text
 android/gradle/wrapper/gradle-wrapper.jar -filter -diff -merge -text
 ios/App/App/Assets.xcassets/**/*.png -filter -diff -merge -text
