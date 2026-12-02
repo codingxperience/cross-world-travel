@@ -24,6 +24,7 @@ from .emailing import smtp_is_configured
 from .models import (
     Confirmation,
     DeviceSession,
+    DuffelFlightBooking,
     EmailDelivery,
     EmailLink,
     Message,
@@ -370,6 +371,7 @@ def delete_account(request, data):
                 ).delete()
         EmailLink.objects.filter(email=request.actor.email).delete()
         EmailDelivery.objects.filter(email=request.actor.email).delete()
+        DuffelFlightBooking.objects.filter(owner=request.actor).update(passenger_data="", phone="")
         request.actor.delete()
         if not request.native:
             logout(request)

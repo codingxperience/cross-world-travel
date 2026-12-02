@@ -2,11 +2,11 @@ import { PHOTOS } from '@/lib/images'
 import type { Localized } from '@/lib/i18n'
 import type { Hotel } from './types'
 
-export const HOTEL_CITIES: { id: string; name: Localized; destinationId: string }[] = [
-  { id: 'cairo', name: { en: 'Cairo', ar: 'القاهرة' }, destinationId: 'cairo' },
-  { id: 'makkah', name: { en: 'Makkah', ar: 'مكة المكرمة' }, destinationId: 'makkah' },
-  { id: 'dubai', name: { en: 'Dubai', ar: 'دبي' }, destinationId: 'dubai' },
-  { id: 'istanbul', name: { en: 'Istanbul', ar: 'إسطنبول' }, destinationId: 'istanbul' },
+export const HOTEL_CITIES: { id: string; name: Localized; destinationId: string; latitude: number; longitude: number }[] = [
+  { id: 'cairo', name: { en: 'Cairo', ar: 'القاهرة' }, destinationId: 'cairo', latitude: 30.0444, longitude: 31.2357 },
+  { id: 'makkah', name: { en: 'Makkah', ar: 'مكة المكرمة' }, destinationId: 'makkah', latitude: 21.3891, longitude: 39.8579 },
+  { id: 'dubai', name: { en: 'Dubai', ar: 'دبي' }, destinationId: 'dubai', latitude: 25.2048, longitude: 55.2708 },
+  { id: 'istanbul', name: { en: 'Istanbul', ar: 'إسطنبول' }, destinationId: 'istanbul', latitude: 41.0082, longitude: 28.9784 },
 ]
 
 export const HOTEL_OPTIONS = [

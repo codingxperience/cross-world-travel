@@ -16,8 +16,8 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
           <h2>{t("Quotes and payments", "العروض والمدفوعات")}</h2>
           <p>
             {t(
-              "Review the total, currency, inclusions, expiry, cancellation and refund terms before accepting your quote. If online payment is offered, you pay the quoted total on Flutterwave. The travel desk confirms your booking after the supplier confirms availability. Contact the desk about payment, cancellation or a refund.",
-              "راجع المبلغ الإجمالي والعملة والتفاصيل والصلاحية وشروط الإلغاء والاسترداد قبل قبول العرض. عند توفر الدفع الإلكتروني، تدفع المبلغ المحدد عبر Flutterwave. يؤكد مكتب السفر حجزك بعد تأكيد التوفر من المورد. تواصل مع المكتب بخصوص الدفع أو الإلغاء أو الاسترداد.",
+              "Review the total, currency, inclusions, expiry, cancellation and refund terms before accepting a quote. For direct flight checkout, the total includes the airline fare and a separately shown Cross World service fee. Payment is collected through Flutterwave; the airline booking is confirmed only after Duffel confirms the order. Cancellation requests are checked against the specific fare's rules before submission. Contact the travel desk about the airline refund and the service-fee treatment. Do not pay again while a payment or booking is being reconciled.",
+              "راجع المبلغ الإجمالي والعملة والتفاصيل والصلاحية وشروط الإلغاء والاسترداد قبل قبول العرض. يشمل الدفع المباشر للرحلات سعر شركة الطيران ورسوم خدمة كروس وورلد المعروضة بشكل منفصل. يتم تحصيل الدفع عبر Flutterwave، ولا يتأكد حجز شركة الطيران إلا بعد تأكيد الطلب من Duffel. تُراجع طلبات الإلغاء وفق شروط السعر المحدد قبل تقديمها. تواصل مع مكتب السفر بشأن استرداد شركة الطيران وكيفية التعامل مع رسوم الخدمة. لا تدفع مرة أخرى أثناء مطابقة الدفع أو الحجز.",
             )}
           </p>
         </>
@@ -70,8 +70,8 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
           <h2>{t("Online payments", "الدفع الإلكتروني")}</h2>
           <p>
             {t(
-              "For online checkout, we send Flutterwave your email, the quote total and currency, and a payment reference. You enter payment details on Flutterwave's checkout page. Cross World stores the amount, currency, payment reference, provider transaction ID and payment status for support and reconciliation.",
-              "عند الدفع الإلكتروني، نرسل إلى Flutterwave بريدك الإلكتروني ومبلغ العرض وعملته ومرجع الدفع. تُدخل معلومات الدفع في صفحة Flutterwave. تحتفظ كروس وورلد بالمبلغ والعملة ومرجع الدفع ومعرّف المعاملة وحالتها لأغراض الدعم والمطابقة المالية.",
+              "For online checkout, we send Flutterwave your email, the amount and currency, and a payment reference. You enter payment details on Flutterwave's checkout page. Cross World stores the amount, supplier fare, service fee, currency, payment reference, provider transaction ID and payment status for support and reconciliation. For a direct flight booking, passenger names, dates of birth, gender, email, phone and any passport identity data required by the supplier are encrypted while the booking is in progress and sent to Duffel and the airline. After a confirmed order, the encrypted passenger form is erased from this app; the travel file contact phone and booking/payment ledger remain for support. Deleting your account erases pending passenger details and contact phone; financial records remain detached from the account for reconciliation.",
+              "عند الدفع الإلكتروني، نرسل إلى Flutterwave بريدك الإلكتروني والمبلغ والعملة ومرجع الدفع. تُدخل معلومات الدفع في صفحة Flutterwave. تحتفظ كروس وورلد بالمبلغ وسعر شركة الطيران ورسوم الخدمة والعملة ومرجع الدفع ومعرّف المعاملة وحالتها لأغراض الدعم والمطابقة المالية. في حجز الرحلات المباشر، تُشفّر أسماء المسافرين وتواريخ ميلادهم وجنسهم وبريدهم وهاتفهم وأي بيانات جواز سفر يطلبها المورد أثناء معالجة الحجز، ثم تُرسل إلى Duffel وشركة الطيران. بعد تأكيد الطلب، تُحذف استمارة بيانات المسافرين المشفرة من هذا التطبيق؛ ويظل هاتف التواصل في ملف السفر وسجل الحجز والدفع للدعم. يؤدي حذف الحساب إلى حذف بيانات المسافرين المعلقة وهاتف التواصل؛ وتبقى السجلات المالية منفصلة عن الحساب للمطابقة.",
             )}
           </p>
           <h2>{t("Keeping and deleting data", "الاحتفاظ بالبيانات وحذفها")}</h2>

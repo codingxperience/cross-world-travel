@@ -6,6 +6,7 @@ import { useI18n, useLiveApp, useNav } from "@/state/store";
 import { Screen, ScreenHeader } from "@/ui/Screen";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Misc";
+import { FlightCheckout } from "./FlightCheckout";
 
 export type Leg = { from: string; to: string; date: string };
 export type Journey = {
@@ -29,10 +30,18 @@ type Option = {
   id?: string;
   price?: number;
 };
-type LiveOffer = {
+export type LiveOffer = {
   id: string;
   price: string;
+  serviceFee: string;
+  checkoutTotal: string;
   currency: string;
+  checkoutMode: "test" | "live" | null;
+  identityDocumentsRequired: boolean;
+  refundBeforeDeparture: boolean | null;
+  refundPenaltyAmount: string | null;
+  refundPenaltyCurrency: string | null;
+  passengers: { id: string; age: number | null; type: string }[];
   slices: {
     from: string;
     to: string;
@@ -81,7 +90,10 @@ export function JourneyResults({
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
   const [sort, setSort] = useState("departure");
+  const [bookingOffer, setBookingOffer] = useState<LiveOffer | null>(null);
   const copy = (en: string, ar: string) => L({ en, ar });
+  const hasDirectCheckout =
+    live && provider === "duffel" && offers?.some((offer) => offer.checkoutMode !== null);
   const legacy = (leg: Leg): FlightQuery => ({
     tripType: query.mode === "return" ? "return" : "oneway",
     from: leg.from,
@@ -225,8 +237,8 @@ export function JourneyResults({
                   <strong>{copy("Duffel test offers", "عروض Duffel التجريبية")}</strong>
                   <p className="mt-1 text-sm">
                     {copy(
-                      "Duffel test mode: fares are simulated, and booking is disabled.",
-                      "وضع Duffel التجريبي: الأسعار محاكاة والحجز غير متاح.",
+                      "Sandbox only: checkout and airline orders are simulated. No real money or tickets.",
+                      "بيئة تجريبية فقط: الدفع وحجوزات الطيران محاكاة. لا أموال أو تذاكر حقيقية.",
                     )}
                   </p>
                 </div>
@@ -251,13 +263,27 @@ export function JourneyResults({
                           {new Intl.NumberFormat(undefined, {
                             style: "currency",
                             currency: offer.currency,
-                          }).format(Number(offer.price))}
+                          }).format(Number(offer.checkoutMode ? offer.checkoutTotal : offer.price))}
                         </strong>
                       </div>
                       <p className="mb-3 text-xs text-fg-muted">
                         {copy(
-                          "Total for all travellers · fare may change",
-                          "الإجمالي لجميع المسافرين · قد يتغير السعر",
+                          offer.checkoutMode
+                            ? "Total for all travellers · includes service fee · fare may change"
+                            : "Total for all travellers · fare may change",
+                          offer.checkoutMode
+                            ? "الإجمالي لجميع المسافرين · يشمل رسوم الخدمة · قد يتغير السعر"
+                            : "الإجمالي لجميع المسافرين · قد يتغير السعر",
+                        )}
+                      </p>
+                      <p className="mb-2 text-xs text-fg-muted">
+                        {offer.refundBeforeDeparture === null
+                          ? copy("Airline refund conditions unavailable · ask the travel desk", "شروط استرداد شركة الطيران غير متاحة · اسأل مكتب السفر")
+                          : offer.refundBeforeDeparture
+                            ? copy("Refunds allowed before departure", "الاسترداد مسموح قبل المغادرة")
+                            : copy("No voluntary refund before departure per airline conditions", "لا يوجد استرداد اختياري قبل المغادرة وفق شروط شركة الطيران")}
+                        {offer.refundBeforeDeparture && offer.refundPenaltyAmount && (
+                          <> · {copy("penalty", "رسوم الإلغاء")}: {new Intl.NumberFormat(undefined, { style: "currency", currency: offer.refundPenaltyCurrency || offer.currency }).format(Number(offer.refundPenaltyAmount))}</>
                         )}
                       </p>
                       {offer.slices.map((slice, index) => (
@@ -295,6 +321,21 @@ export function JourneyResults({
                           ))}
                         </div>
                       ))}
+                      {offer.checkoutMode ? (
+                        <Button
+                          block
+                          className="mt-3"
+                          onClick={() => setBookingOffer(offer)}
+                        >
+                          {offer.checkoutMode === "test"
+                            ? copy("Continue to test checkout", "المتابعة إلى الدفع التجريبي")
+                            : copy("Book this flight", "احجز هذه الرحلة")}
+                        </Button>
+                      ) : (
+                        <p className="mt-3 text-xs text-fg-muted">
+                          {copy("Online checkout is unavailable for this fare. Contact the travel desk.", "الدفع الإلكتروني غير متاح لهذا السعر. تواصل مع مكتب السفر.")}
+                        </p>
+                      )}
                     </Card>
                   ))
               ) : (
@@ -361,7 +402,7 @@ export function JourneyResults({
               </section>
             ))
           )}
-          {onEnquire && (
+          {onEnquire && !hasDirectCheckout && (
             <Button block onClick={() => onEnquire(query)}>
               {copy("Request flight quote", "طلب عرض طيران")}
             </Button>
@@ -370,6 +411,12 @@ export function JourneyResults({
             {t("flights.edit")}
           </Button>
         </div>
+        <FlightCheckout
+          open={bookingOffer !== null}
+          offer={bookingOffer}
+          journey={query}
+          onClose={() => setBookingOffer(null)}
+        />
       </div>
     </Screen>
   );

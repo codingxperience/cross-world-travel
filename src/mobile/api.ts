@@ -66,6 +66,55 @@ export type QuotePayment = {
   test: boolean;
   available: boolean;
 };
+export type StaySuggestion = {
+  id: string;
+  name: string;
+  city: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+};
+export type StaySearch = {
+  destination: string;
+  location: { latitude: number; longitude: number };
+  checkIn: string;
+  checkOut: string;
+  adults: number;
+  rooms: number;
+};
+export type StayResult = {
+  id: string;
+  accommodationId: string;
+  name: string;
+  type: string | null;
+  city: string;
+  country: string;
+  address: string;
+  description: string;
+  image: string;
+  rating: number | null;
+  reviewCount: number | null;
+  amount: string;
+  currency: string;
+  dueAtAccommodationAmount: string | null;
+  dueAtAccommodationCurrency: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  destination: string;
+};
+export type StayRate = {
+  id: string;
+  roomName: string;
+  rateName: string;
+  description: string;
+  boardType: string;
+  amount: string;
+  currency: string;
+  dueAtAccommodationAmount: string | null;
+  dueAtAccommodationCurrency: string;
+  cancellation: { refundAmount: string; currency: string; before: string }[];
+  benefits: string[];
+};
 export class ApiError extends Error {
   constructor(
     message: string,

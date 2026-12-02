@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -22,6 +23,12 @@ FLUTTERWAVE_SECRET_KEY = os.environ.get("FLUTTERWAVE_SECRET_KEY", "").strip()
 FLUTTERWAVE_WEBHOOK_SECRET = os.environ.get("FLUTTERWAVE_WEBHOOK_SECRET", "").strip()
 FLUTTERWAVE_ENABLED = os.environ.get("FLUTTERWAVE_ENABLED") == "1"
 DUFFEL_ACCESS_TOKEN = os.environ.get("DUFFEL_ACCESS_TOKEN", "").strip()
+try:
+    FLIGHT_SERVICE_FEE_PERCENT = Decimal(os.environ.get("FLIGHT_SERVICE_FEE_PERCENT", "5").strip())
+except InvalidOperation as error:
+    raise ImproperlyConfigured("FLIGHT_SERVICE_FEE_PERCENT must be a number from 0 to 100.") from error
+if not FLIGHT_SERVICE_FEE_PERCENT.is_finite() or not Decimal("0") <= FLIGHT_SERVICE_FEE_PERCENT <= Decimal("100"):
+    raise ImproperlyConfigured("FLIGHT_SERVICE_FEE_PERCENT must be a number from 0 to 100.")
 FLUTTERWAVE_CURRENCIES = frozenset(
     code.strip().upper() for code in os.environ.get("FLUTTERWAVE_CURRENCIES", "USD").split(",")
     if code.strip()

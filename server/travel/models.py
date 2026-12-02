@@ -31,7 +31,7 @@ class DeviceSession(models.Model):
 class TravellerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE)
     full_name = models.CharField(max_length=150)
-    phone = models.CharField(max_length=16)
+    phone = models.CharField(max_length=16, blank=True)
     terms_accepted_at = models.DateTimeField()
 
 
@@ -151,6 +151,130 @@ class QuotePayment(models.Model):
     @property
     def reference(self):
         return f"cwt-{self.pk.hex}"
+
+
+class DuffelFlightBooking(models.Model):
+    class Status(models.TextChoices):
+        READY = "ready", "Ready for payment"
+        PREPARING = "preparing", "Preparing checkout"
+        OPEN = "open", "Checkout open"
+        PENDING = "pending", "Payment pending"
+        PAID = "paid", "Payment received"
+        BOOKING = "booking", "Placing airline order"
+        BOOKED = "booked", "Order confirmed"
+        REVIEW = "review", "Needs staff review"
+        EXPIRED = "expired", "Checkout expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    client_id = models.UUIDField()
+    trip = models.OneToOneField(
+        Trip, null=True, on_delete=models.SET_NULL, related_name="flight_booking"
+    )
+    offer_id = models.CharField(max_length=64)
+    amount = models.DecimalField(max_digits=14, decimal_places=4)
+    supplier_amount = models.DecimalField(max_digits=14, decimal_places=4)
+    service_fee = models.DecimalField(max_digits=14, decimal_places=4)
+    currency = models.CharField(max_length=3)
+    phone = models.CharField(max_length=16, blank=True)
+    passenger_data = models.TextField()
+    journey = models.JSONField()
+    test = models.BooleanField(default=False, editable=False)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.READY)
+    checkout_url = models.URLField(max_length=500, blank=True)
+    provider_id = models.PositiveBigIntegerField(null=True, blank=True)
+    duffel_order_id = models.CharField(max_length=64, blank=True)
+    booking_reference = models.CharField(max_length=32, blank=True)
+    supplier = models.CharField(max_length=120, blank=True)
+    itinerary = models.TextField(max_length=4000, blank=True)
+    failure_reason = models.CharField(max_length=100, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    started = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    booking_started = models.DateTimeField(null=True, blank=True)
+    booked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="duffel_flight_payment_positive"),
+            models.UniqueConstraint(
+                fields=["owner", "client_id"], name="duffel_flight_owner_retry"
+            ),
+            models.UniqueConstraint(
+                fields=["test", "provider_id"], name="duffel_flight_provider_transaction"
+            ),
+        ]
+
+    @property
+    def reference(self):
+        return f"cwtf-{self.pk.hex}"
+
+
+class DuffelStayBooking(models.Model):
+    class Status(models.TextChoices):
+        PREPARING = "preparing", "Preparing checkout"
+        OPEN = "open", "Checkout open"
+        PENDING = "pending", "Payment pending"
+        PAID = "paid", "Payment received"
+        BOOKING = "booking", "Placing stay booking"
+        BOOKED = "booked", "Booking confirmed"
+        REVIEW = "review", "Needs staff review"
+        EXPIRED = "expired", "Checkout expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    client_id = models.UUIDField()
+    trip = models.OneToOneField(
+        Trip, null=True, on_delete=models.SET_NULL, related_name="stay_booking"
+    )
+    search_result_id = models.CharField(max_length=64)
+    rate_id = models.CharField(max_length=64)
+    quote_id = models.CharField(max_length=64)
+    accommodation = models.CharField(max_length=180)
+    destination = models.CharField(max_length=120)
+    check_in = models.DateField()
+    check_out = models.DateField()
+    adults = models.PositiveSmallIntegerField()
+    rooms = models.PositiveSmallIntegerField()
+    amount = models.DecimalField(max_digits=14, decimal_places=4)
+    due_at_accommodation_amount = models.DecimalField(
+        max_digits=14, decimal_places=4, null=True, blank=True
+    )
+    due_at_accommodation_currency = models.CharField(max_length=3, blank=True)
+    check_in_information = models.JSONField(default=dict, blank=True)
+    key_collection_instructions = models.TextField(blank=True, max_length=2000)
+    currency = models.CharField(max_length=3)
+    phone = models.CharField(max_length=16)
+    guest_data = models.TextField()
+    test = models.BooleanField(default=False, editable=False)
+    status = models.CharField(max_length=10, choices=Status.choices)
+    checkout_url = models.URLField(max_length=500, blank=True)
+    provider_id = models.PositiveBigIntegerField(null=True, blank=True)
+    duffel_booking_id = models.CharField(max_length=64, blank=True)
+    booking_reference = models.CharField(max_length=64, blank=True)
+    failure_reason = models.CharField(max_length=100, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    started = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    booking_started = models.DateTimeField(null=True, blank=True)
+    booked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="duffel_stay_payment_positive"),
+            models.UniqueConstraint(
+                fields=["owner", "client_id"], name="duffel_stay_owner_retry"
+            ),
+            models.UniqueConstraint(
+                fields=["test", "provider_id"], name="duffel_stay_provider_transaction"
+            ),
+        ]
+
+    @property
+    def reference(self):
+        return f"cwts-{self.pk.hex}"
 
 
 class Message(models.Model):

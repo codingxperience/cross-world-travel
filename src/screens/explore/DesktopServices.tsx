@@ -63,15 +63,15 @@ const hotelQuestions = [
   {
     question: { en: "How do I request a hotel?", ar: "كيف أطلب حجز فندق؟" },
     answer: {
-      en: "Choose a city, dates and room count. Open a stay from the results and send an enquiry. The desk will check availability for your dates.",
-      ar: "اختر المدينة والتواريخ وعدد الغرف. افتح أحد خيارات الإقامة وأرسل استفساراً ليتحقق المكتب من التوافر في تواريخك.",
+      en: "Search live hostel availability, choose a room rate, enter the lead guest for each room and continue to secure payment. We confirm the reservation with the accommodation provider after payment.",
+      ar: "ابحث عن النزل المتاحة مباشرة، واختر سعر الغرفة، وأدخل بيانات الضيف الأساسي لكل غرفة، ثم تابع إلى الدفع الآمن. نؤكد الحجز مع مزود الإقامة بعد الدفع.",
     },
   },
   {
     question: { en: "Can I request several rooms together?", ar: "هل يمكنني طلب عدة غرف معاً؟" },
     answer: {
-      en: "Yes. Set the adult and room counts in the guest picker. The travel desk receives both with your enquiry.",
-      ar: "نعم. حدد عدد البالغين والغرف في قائمة الضيوف ليصل العددان إلى مكتب السفر مع استفسارك.",
+      en: "Yes. Set the adult and room counts before searching. The available rates are matched to your dates and group size.",
+      ar: "نعم. حدد عدد البالغين والغرف قبل البحث. تتم مطابقة الأسعار المتاحة مع تواريخك وعدد الضيوف.",
     },
   },
   {
@@ -80,8 +80,8 @@ const hotelQuestions = [
       ar: "أين أجد السعر أو أعدّل طلبي؟",
     },
     answer: {
-      en: "Open the hotel request in Trips to see your quote and message the desk about changes.",
-      ar: "افتح طلب الفندق في قسم الرحلات لعرض السعر ومراسلة المكتب بشأن أي تعديل.",
+      en: "Your booking status and confirmed provider reference appear in Trips. The amount due at the property is shown separately before you pay.",
+      ar: "تظهر حالة الحجز ومرجع المزود المؤكد في قسم الرحلات. ويُعرض المبلغ المستحق في مكان الإقامة بشكل منفصل قبل الدفع.",
     },
   },
 ];
@@ -160,8 +160,8 @@ export function DesktopHotels({
           title={{ en: "Find a place", ar: "أين تحب" }}
           accent={{ en: "to stay.", ar: "أن تقيم؟" }}
           description={{
-            en: "Pick a city, your dates and the rooms you need. We’ll check availability and send you a quote.",
-            ar: "اختر المدينة والتواريخ وعدد الغرف. سنتحقق من التوافر ونرسل لك عرض سعر.",
+            en: "Search available hostels worldwide, compare room rates and book online in a few clear steps.",
+            ar: "ابحث عن النزل المتاحة حول العالم، وقارن أسعار الغرف، واحجز عبر الإنترنت بخطوات واضحة.",
           }}
           feature={{
             page: "hotels?city=istanbul",
@@ -174,7 +174,7 @@ export function DesktopHotels({
           <HotelSearchForm initial={initial ?? makeHotelSearch(cityId)} onSearch={search} />
         </BookingDesk>
         <Places
-          title={{ en: "Explore stays by city", ar: "استكشف الإقامات حسب المدينة" }}
+          title={{ en: "Popular hostel destinations", ar: "وجهات النزل الشائعة" }}
           places={stayPlaces}
           open={open}
         />

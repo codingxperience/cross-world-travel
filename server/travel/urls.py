@@ -5,7 +5,18 @@ from django.urls import include, path
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 
-from . import api, cron, google_sign_in, payments, profile, search, trips
+from . import (
+    api,
+    cron,
+    flight_booking,
+    google_sign_in,
+    payments,
+    profile,
+    schema_rollout,
+    search,
+    stays,
+    trips,
+)
 from .deployment import redirect_legacy_page
 
 
@@ -27,6 +38,13 @@ def shell(request):
 endpoints = [
     ("flight-search", search.flights),
     ("flight-explore", search.flight_explore),
+    ("flight-bookings/start", flight_booking.start),
+    ("flight-bookings/<uuid:booking_id>/check", flight_booking.check),
+    ("stays/suggestions", stays.suggestions),
+    ("stays/search", stays.search),
+    ("stays/rates", stays.rates),
+    ("stays/bookings/start", stays.start),
+    ("stays/bookings/<uuid:booking_id>/check", stays.check),
     ("approval-countries", search.approval_countries),
     ("approval-price", trips.approval_price),
     ("approval", trips.create_approval),
@@ -64,9 +82,13 @@ urlpatterns = [
     path("auth/google/callback", google_sign_in.callback),
     path("auth/google/finish", google_sign_in.finish),
     path("payments/flutterwave/return/<uuid:trip_id>", payments.return_to_trip, name="flutterwave-return"),
+    path("payments/flutterwave/flight-return/<uuid:booking_id>", flight_booking.return_to_booking, name="flutterwave-flight-return"),
+    path("payments/flutterwave/stay-return/<uuid:booking_id>", stays.return_to_stay, name="flutterwave-stay-return"),
     path("payments/flutterwave/webhook", payments.webhook),
     path("internal/cron/mail", cron.mail),
     path("internal/cron/prune", cron.prune),
+    path("internal/cron/schema", schema_rollout.apply_schema),
+    path("internal/schema-ready", schema_rollout.schema_ready),
     path("staff/", admin.site.urls),
     path("api/", include(web)),
     path("mobile/", include(device)),

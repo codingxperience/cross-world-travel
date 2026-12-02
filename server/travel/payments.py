@@ -3,7 +3,7 @@ import json
 import logging
 import re
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -67,6 +67,32 @@ def online_payment_mode(currency):
     if not enabled() or currency not in settings.FLUTTERWAVE_CURRENCIES:
         return None
     return "test" if test_mode() else "live"
+
+
+def flight_checkout_mode(currency, duffel_test):
+    return supplier_checkout_mode(currency, duffel_test)
+
+
+def supplier_checkout_mode(currency, supplier_test):
+    if (
+        not online_payment_mode(currency)
+        or bool(supplier_test) != test_mode()
+    ):
+        return None
+    return "test" if supplier_test else "live"
+
+
+def flight_service_fee(amount, currency):
+    zero_decimal = {"BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "XAF", "XOF", "XPF"}
+    three_decimal = {"BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"}
+    places = 0 if currency in zero_decimal else 3 if currency in three_decimal else 2
+    quantum = Decimal("1").scaleb(-places)
+    fee = (amount * settings.FLIGHT_SERVICE_FEE_PERCENT / Decimal("100")).quantize(
+        quantum, rounding=ROUND_HALF_UP
+    )
+    if settings.FLIGHT_SERVICE_FEE_PERCENT > 0 and fee == 0:
+        return quantum
+    return fee
 
 
 @endpoint("POST", private=True)
@@ -236,7 +262,17 @@ def webhook(request):
         return HttpResponse(status=200)
     ref = data.get("tx_ref")
     provider_id = transaction_id(data.get("id"))
-    if not provider_id or not isinstance(ref, str) or not re.fullmatch(r"cwt-[a-f0-9]{32}", ref):
+    if not provider_id or not isinstance(ref, str):
+        return HttpResponse(status=200)
+    if re.fullmatch(r"cwtf-[a-f0-9]{32}", ref):
+        from .flight_booking import handle_webhook
+
+        return HttpResponse(status=handle_webhook(ref, provider_id))
+    if re.fullmatch(r"cwts-[a-f0-9]{32}", ref):
+        from .stays import handle_webhook
+
+        return HttpResponse(status=handle_webhook(ref, provider_id))
+    if not re.fullmatch(r"cwt-[a-f0-9]{32}", ref):
         return HttpResponse(status=200)
     payment = QuotePayment.objects.filter(pk=UUID(hex=ref[4:])).first()
     if payment is None or payment.test != test_mode():
@@ -246,3 +282,14 @@ def webhook(request):
     except flutterwave.Unavailable:
         return HttpResponse(status=503)
     return HttpResponse(status=503 if result in ("pending", "unconfirmed") else 200)
+
+
+@require_GET
+def flutterwave_flight_return(request, booking_id):
+    transaction_id_value = transaction_id(request.GET.get("transaction_id"))
+    fragment = f"flight-booking/{booking_id}"
+    if transaction_id_value:
+        fragment += "?" + urlencode({"transaction": transaction_id_value})
+    response = HttpResponseRedirect(f"{settings.PUBLIC_ORIGIN}/#{fragment}")
+    response["Cache-Control"] = "no-store"
+    return response

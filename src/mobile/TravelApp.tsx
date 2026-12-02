@@ -18,9 +18,11 @@ import { HomeScreen } from "@/screens/explore/Home";
 import { SearchScreen } from "@/screens/explore/Search";
 import type { Journey } from "@/screens/flights/JourneyResults";
 import { FlightSearchScreen, type FlightSelection } from "@/screens/flights/FlightSearch";
+import { FlightBookingStatus } from "@/screens/flights/FlightBookingStatus";
 import { ProfileScreen } from "@/screens/profile/Profile";
 import { SavedScreen } from "@/screens/profile/Saved";
 import { HotelsScreen, type HotelSearch } from "@/screens/services/Hotels";
+import { StayBookingStatus } from "@/screens/services/StayBookingStatus";
 import { HolidaysScreen } from "@/screens/services/Holidays";
 import { EgyptScreen } from "@/screens/services/Egypt";
 import { ApplicationScreen } from "@/screens/services/Application";
@@ -238,7 +240,7 @@ function Traveller() {
     localStorage.setItem("travel-language", lang);
   }, [ar, lang]);
   const tab: Tab =
-    page === "requests" || kind === "trip"
+    page === "requests" || kind === "trip" || kind === "flight-booking" || kind === "stay-booking"
       ? "trips"
       : page === "profile" ||
           page === "account" ||
@@ -324,7 +326,7 @@ function Traveller() {
     openServices: (open: boolean) => dispatch({ type: "SET_SERVICES_OPEN", open }),
   };
   const restricted =
-    ["new", "approval", "requests", "trip", "account", "signup", "delete"].includes(kind) ||
+    ["new", "approval", "requests", "trip", "flight-booking", "stay-booking", "account", "signup", "delete"].includes(kind) ||
     (page === "support" && params.has("signin"));
   const destination = kind === "destination" && DESTINATIONS.find((d) => d.id === arg);
   const deskPage = (children: ReactNode) => (
@@ -437,6 +439,22 @@ function Traveller() {
     if (page === "visa") return <VisaScreen />;
     if (page === "egypt") return <EgyptScreen web={wide} />;
     if (page === "saved") return <SavedScreen />;
+    if (kind === "flight-booking" && email) return (
+      <FlightBookingStatus
+        id={arg}
+        transactionId={params.get("transaction") || ""}
+        onBack={() => move("requests")}
+        onTrip={(tripId) => move(`trip/${tripId}`)}
+      />
+    );
+    if (kind === "stay-booking" && email) return (
+      <StayBookingStatus
+        id={arg}
+        transactionId={params.get("transaction") || ""}
+        onBack={() => move("requests")}
+        onTrip={(tripId) => move(`trip/${tripId}`)}
+      />
+    );
     if (page === "profile") return <ProfileScreen web={wide} account={{ email, fullName, open: move }} />;
     if (page === "support")
       return (

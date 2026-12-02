@@ -15,6 +15,8 @@ from .models import (
     ApprovalCountry,
     Attachment,
     Confirmation,
+    DuffelFlightBooking,
+    DuffelStayBooking,
     EgyptApprovalApplication,
     EgyptApprovalPrice,
     FlightTicket,
@@ -129,6 +131,94 @@ class PaymentAdmin(ImmutableAdmin):
 
     def has_module_permission(self, request):
         return self.has_view_permission(request)
+
+
+@admin.register(DuffelFlightBooking)
+class DuffelFlightBookingAdmin(ImmutableAdmin):
+    list_display = ["reference", "traveller", "route", "customer_total", "supplier_cost", "agency_fee", "currency", "test", "status", "provider_id", "duffel_order_id", "booking_reference", "created"]
+    list_filter = ["test", "status", "currency"]
+    readonly_fields = [
+        "reference", "traveller", "trip", "offer_id", "amount", "supplier_amount", "service_fee", "currency", "test",
+        "status", "provider_id", "duffel_order_id", "booking_reference", "supplier",
+        "itinerary", "failure_reason", "created", "started", "paid_at", "booked_at",
+    ]
+    fields = readonly_fields
+    search_fields = ["=id", "=provider_id", "owner__email", "trip__destination", "booking_reference", "duffel_order_id"]
+    list_select_related = ["owner", "trip"]
+
+    @admin.display(description="Reference")
+    def reference(self, booking):
+        return booking.reference
+
+    @admin.display(description="Traveller")
+    def traveller(self, booking):
+        return booking.owner.email if booking.owner_id else "Account deleted"
+
+    @admin.display(description="Route")
+    def route(self, booking):
+        legs = booking.journey.get("legs", []) if isinstance(booking.journey, dict) else []
+        if legs:
+            return " → ".join([legs[0].get("from", ""), legs[-1].get("to", "")])
+        return booking.trip.destination if booking.trip_id else "—"
+
+    @admin.display(description="Customer total", ordering="amount")
+    def customer_total(self, booking):
+        return booking.amount
+
+    @admin.display(description="Duffel fare", ordering="supplier_amount")
+    def supplier_cost(self, booking):
+        return booking.supplier_amount
+
+    @admin.display(description="CWT fee", ordering="service_fee")
+    def agency_fee(self, booking):
+        return booking.service_fee
+
+    def get_search_results(self, request, queryset, search_term):
+        return super().get_search_results(request, queryset, search_term.removeprefix("cwtf-"))
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(DuffelStayBooking)
+class DuffelStayBookingAdmin(ImmutableAdmin):
+    list_display = ["reference", "traveller", "accommodation", "customer_total", "due_at_property", "currency", "test", "status", "provider_id", "duffel_booking_id", "booking_reference", "created"]
+    list_filter = ["test", "status", "currency"]
+    readonly_fields = [
+        "reference", "traveller", "trip", "search_result_id", "rate_id", "quote_id",
+        "accommodation", "destination", "check_in", "check_out", "adults", "rooms",
+        "amount", "due_at_accommodation_amount", "due_at_accommodation_currency", "currency",
+        "check_in_information", "key_collection_instructions",
+        "test", "status", "provider_id", "duffel_booking_id", "booking_reference",
+        "failure_reason", "created", "started", "paid_at", "booked_at",
+    ]
+    fields = readonly_fields
+    search_fields = ["=id", "=provider_id", "owner__email", "trip__destination", "accommodation", "booking_reference", "duffel_booking_id"]
+    list_select_related = ["owner", "trip"]
+
+    @admin.display(description="Payment reference")
+    def reference(self, booking):
+        return booking.reference
+
+    @admin.display(description="Traveller")
+    def traveller(self, booking):
+        return booking.owner.email if booking.owner_id else "Account deleted"
+
+    @admin.display(description="Customer total", ordering="amount")
+    def customer_total(self, booking):
+        return booking.amount
+
+    @admin.display(description="Due at property", ordering="due_at_accommodation_amount")
+    def due_at_property(self, booking):
+        if booking.due_at_accommodation_amount is None:
+            return "Not provided"
+        return f"{booking.due_at_accommodation_currency} {booking.due_at_accommodation_amount}"
+
+    def get_search_results(self, request, queryset, search_term):
+        return super().get_search_results(request, queryset, search_term.removeprefix("cwts-"))
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(Message)

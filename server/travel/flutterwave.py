@@ -46,7 +46,7 @@ def call(path, *, payload=None, params=None):
     raise Unavailable(f"HTTP {response.status_code}, {rejection_reason(body)}")
 
 
-def checkout(payment, email, return_url):
+def checkout(payment, email, return_url, *, description="Travel desk quote"):
     result = call("payments", payload={
         "tx_ref": payment.reference,
         "amount": str(payment.amount),
@@ -55,7 +55,7 @@ def checkout(payment, email, return_url):
         "customer": {"email": email},
         "customizations": {
             "title": "Cross World Travel",
-            "description": "Travel desk quote",
+            "description": description[:160],
             "logo": settings.PUBLIC_ORIGIN + "/favicon.png",
         },
         "configurations": {"session_duration": 20, "max_retry_attempt": 3},

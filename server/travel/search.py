@@ -1,5 +1,6 @@
 import re
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 import requests
 from django.conf import settings
@@ -8,6 +9,7 @@ from django.utils import timezone
 from .api import Invalid, endpoint, fields
 from .approval import client_rules
 from .models import ApprovalCountry, PublishedFlight
+from .payments import flight_checkout_mode, flight_service_fee
 from .security import allowance, remote
 
 CABINS = ("economy", "premium", "business", "first")
@@ -224,6 +226,23 @@ def duffel_offers(query):
             continue
         amount = offer.get("total_amount")
         currency = offer.get("total_currency")
+        passenger_rows = offer.get("passengers", [])
+        passengers = []
+        if isinstance(passenger_rows, list):
+            for passenger in passenger_rows:
+                if not isinstance(passenger, dict):
+                    passengers = []
+                    break
+                passenger_id = passenger.get("id")
+                if not isinstance(passenger_id, str) or not re.fullmatch(r"pas_[A-Za-z0-9_-]{5,60}", passenger_id):
+                    passengers = []
+                    break
+                age = passenger.get("age")
+                passengers.append({
+                    "id": passenger_id,
+                    "age": age if type(age) is int and 0 <= age <= 17 else None,
+                    "type": passenger.get("type") if isinstance(passenger.get("type"), str) else "adult",
+                })
         if (
             not isinstance(amount, str)
             or not re.fullmatch(r"\d+(?:\.\d+)?", amount)
@@ -231,10 +250,31 @@ def duffel_offers(query):
             or not re.fullmatch(r"[A-Z]{3}", currency)
         ):
             continue
+        base_amount = Decimal(amount)
+        service_fee = flight_service_fee(base_amount, currency)
+        conditions = offer.get("conditions")
+        refund = conditions.get("refund_before_departure") if isinstance(conditions, dict) else None
+        refund_allowed = refund.get("allowed") if isinstance(refund, dict) and type(refund.get("allowed")) is bool else None
+        penalty_amount = refund.get("penalty_amount") if isinstance(refund, dict) else None
+        penalty_currency = refund.get("penalty_currency") if isinstance(refund, dict) else None
+        if not isinstance(penalty_amount, str) or not re.fullmatch(r"\d+(?:\.\d{1,4})?", penalty_amount):
+            penalty_amount = None
+        if not isinstance(penalty_currency, str) or not re.fullmatch(r"[A-Z]{3}", penalty_currency):
+            penalty_currency = None
         results.append({
             "id": offer.get("id") or "",
             "price": amount,
+            "serviceFee": str(service_fee),
+            "checkoutTotal": str(base_amount + service_fee),
             "currency": currency,
+            "passengers": passengers,
+            "identityDocumentsRequired": offer.get("passenger_identity_documents_required") is True,
+            "refundBeforeDeparture": refund_allowed,
+            "refundPenaltyAmount": penalty_amount,
+            "refundPenaltyCurrency": penalty_currency,
+            "checkoutMode": flight_checkout_mode(
+                currency, settings.DUFFEL_ACCESS_TOKEN.startswith("duffel_test_")
+            ) if len(passengers) == sum((query["adults"], query["children"], query["infants"])) else None,
             "slices": slices,
         })
     return results
