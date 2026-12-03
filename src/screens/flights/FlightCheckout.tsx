@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Plane } from "lucide-react";
 import { ApiError, api, loadSession } from "@/mobile/api";
 import { useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
 import { Sheet } from "@/ui/Overlay";
+import { cabinKey } from "./parts";
 import type { Journey } from "./JourneyResults";
 
 type Offer = {
@@ -17,6 +19,14 @@ type Offer = {
   refundBeforeDeparture: boolean | null;
   refundPenaltyAmount: string | null;
   refundPenaltyCurrency: string | null;
+  slices: {
+    from: string;
+    to: string;
+    date: string;
+    duration: number;
+    stops: number;
+    segments: { airline: string; number: string; departure: string; arrival: string }[];
+  }[];
 };
 type Passenger = {
   id: string;
@@ -48,7 +58,7 @@ export function FlightCheckout({
   offer: Offer | null;
   journey: Journey;
 }) {
-  const { L } = useI18n();
+  const { L, t } = useI18n();
   const copy = (en: string, ar: string) => L({ en, ar });
   const [accountEmail, setAccountEmail] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -141,8 +151,8 @@ export function FlightCheckout({
       open={open}
       onClose={onClose}
       label={copy("Flight checkout", "الدفع مقابل الرحلة")}
-      title={copy("Traveller details", "بيانات المسافرين")}
-      className="mx-auto max-w-2xl"
+      title={copy("Review flight and traveller details", "مراجعة الرحلة وبيانات المسافرين")}
+      className="mx-auto max-w-2xl flight-checkout-sheet"
       footer={offer && accountEmail ? (
         <Button block loading={loading} disabled={!consent} onClick={() => document.querySelector<HTMLFormElement>("#flight-checkout-form")?.requestSubmit()}>
           {offer.checkoutMode === "live"
@@ -166,7 +176,48 @@ export function FlightCheckout({
               <p className="mt-1">{copy("This is a sandbox booking. No real money will be collected and no real ticket will be issued.", "هذا حجز تجريبي. لن يتم تحصيل أموال حقيقية ولن تصدر تذكرة حقيقية.")}</p>
             </div>
           )}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+          <section className="flight-checkout-itinerary" aria-labelledby="checkout-itinerary-title">
+            <div className="flight-checkout-section-heading">
+              <div>
+                <span>{copy("ITINERARY", "خط الرحلة")}</span>
+                <h3 id="checkout-itinerary-title">{copy("Review your flight", "راجع رحلتك")}</h3>
+              </div>
+              <span className="flight-checkout-cabin">{t(cabinKey(journey.cabin))}</span>
+            </div>
+            {offer.slices.map((slice, index) => {
+              const first = slice.segments[0];
+              const last = slice.segments[slice.segments.length - 1];
+              return (
+                <div className="flight-checkout-route" key={`${slice.from}-${slice.to}-${index}`}>
+                  <div className="flight-checkout-route-heading">
+                    <strong><bdi>{slice.from} → {slice.to}</bdi></strong>
+                    <span>{new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${slice.date}T12:00:00`))}</span>
+                  </div>
+                  <div className="flight-checkout-route-times">
+                    <div><strong>{first?.departure.slice(11, 16) ?? "—"}</strong><span>{slice.from}</span></div>
+                    <div className="flight-checkout-duration">
+                      <span>{Math.floor(slice.duration / 60)}h {slice.duration % 60}m</span>
+                      <Plane aria-hidden="true" size={14} />
+                      <small>{slice.stops === 0 ? copy("Direct", "مباشر") : `${slice.stops} ${copy("stops", "توقفات")}`}</small>
+                    </div>
+                    <div><strong>{last?.arrival.slice(11, 16) ?? "—"}</strong><span>{slice.to}</span></div>
+                  </div>
+                  <div className="flight-checkout-carriers">
+                    {slice.segments.map((segment, segmentIndex) => (
+                      <span key={`${segment.number}-${segmentIndex}`}>{segment.airline}{segment.number ? ` · ${segment.number}` : ""}</span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+          <div className="flight-checkout-price-card">
+            <div className="flight-checkout-section-heading">
+              <div>
+                <span>{copy("PRICE BREAKDOWN", "تفاصيل السعر")}</span>
+                <h3>{copy("Amount due", "المبلغ المستحق")}</h3>
+              </div>
+            </div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between gap-4"><span>{copy("Airline fare", "سعر شركة الطيران")}</span><span>{flightFare}</span></div>
               <div className="flex justify-between gap-4"><span>{copy("Cross World service fee", "رسوم خدمة كروس وورلد")}</span><span>{serviceFee}</span></div>
@@ -175,8 +226,13 @@ export function FlightCheckout({
             <p className="mt-1 text-xs text-fg-muted">
               {copy("The fare will be refreshed before checkout. If it changes, you’ll be asked to review the new amount.", "سيتم تحديث السعر قبل الدفع. إذا تغير، سنطلب منك مراجعة المبلغ الجديد.")}
             </p>
+            {offer.checkoutMode === "live" && (
+              <p className="flight-checkout-payment-note">
+                {copy("You’ll continue to Flutterwave to complete payment securely.", "ستنتقل إلى Flutterwave لإكمال الدفع بأمان.")}
+              </p>
+            )}
           </div>
-          <div className="rounded-2xl border border-white/10 p-4 text-sm">
+          <div className="flight-checkout-cancellation text-sm">
             <strong>{copy("Cancellation and refund terms", "شروط الإلغاء والاسترداد")}</strong>
             <p className="mt-1 text-fg-muted">
               {offer.refundBeforeDeparture === null

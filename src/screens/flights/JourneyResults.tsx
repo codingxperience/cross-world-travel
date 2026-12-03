@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Plane } from "lucide-react";
 import { searchFlights } from "@/data/flights";
 import type { Cabin, FlightQuery } from "@/data/types";
 import { api } from "@/mobile/api";
@@ -7,6 +8,7 @@ import { Screen, ScreenHeader } from "@/ui/Screen";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Misc";
 import { FlightCheckout } from "./FlightCheckout";
+import { cabinKey } from "./parts";
 
 export type Leg = { from: string; to: string; date: string };
 export type Journey = {
@@ -54,12 +56,41 @@ export type LiveOffer = {
       from: string;
       to: string;
       airline: string;
+      airlineCode?: string;
+      airlineLogo?: string;
       number: string;
       departure: string;
       arrival: string;
     }[];
   }[];
 };
+
+type FlightSort = "best" | "cheapest" | "fastest";
+
+function sortPublishedOptions(options: Option[], sort: FlightSort) {
+  const prices = options.map((option) => option.price).filter((price): price is number => Number.isFinite(price));
+  const minMax = (value: number, min: number, max: number) => max === min ? 0 : (value - min) / (max - min);
+  const priceRange = prices.length ? [Math.min(...prices), Math.max(...prices)] : [0, 0];
+  const durationRange = [Math.min(...options.map((option) => option.duration)), Math.max(...options.map((option) => option.duration))];
+  const stopsRange = [Math.min(...options.map((option) => option.stops)), Math.max(...options.map((option) => option.stops))];
+  const score = (option: Option) =>
+    (option.price === undefined ? 0.5 : minMax(option.price, priceRange[0], priceRange[1])) * 0.5 +
+    minMax(option.duration, durationRange[0], durationRange[1]) * 0.35 +
+    minMax(option.stops, stopsRange[0], stopsRange[1]) * 0.15;
+  return [...options].sort((a, b) =>
+    sort === "fastest" ? a.duration - b.duration || (a.price ?? 0) - (b.price ?? 0)
+      : sort === "cheapest" ? (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY) || a.duration - b.duration
+        : score(a) - score(b) || (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY) || a.duration - b.duration || a.departure.localeCompare(b.departure),
+  );
+}
+
+const offerTotal = (offer: LiveOffer) =>
+  Number(offer.checkoutMode ? offer.checkoutTotal : offer.price);
+const offerDuration = (offer: LiveOffer) =>
+  offer.slices.reduce((total, slice) => total + slice.duration, 0);
+const offerStops = (offer: LiveOffer) =>
+  offer.slices.reduce((total, slice) => total + slice.stops, 0);
+const formatFlightTime = (value?: string) => value?.slice(11, 16) ?? "—";
 type SearchResponse = {
   provider: "duffel" | "published";
   mode?: "test" | "live";
@@ -90,10 +121,19 @@ export function JourneyResults({
     [providerMode, setProviderMode] = useState<SearchResponse["mode"]>(),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
-  const [sort, setSort] = useState("departure");
+  const [sort, setSort] = useState<FlightSort>("best");
   const [visibleOfferCount, setVisibleOfferCount] = useState(6);
   const [bookingOffer, setBookingOffer] = useState<LiveOffer | null>(null);
+  const [airlineFilters, setAirlineFilters] = useState<string[]>([]);
+  const [maxPrice, setMaxPrice] = useState<number | null>(null);
+  const [arrivalWindow, setArrivalWindow] = useState<Journey["window"]>("any");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const copy = (en: string, ar: string) => L({ en, ar });
+  const travellerSummary = [
+    `${query.adults} ${copy(query.adults === 1 ? "adult" : "adults", "بالغ")}`,
+    ...(query.children ? [`${query.children} ${copy(query.children === 1 ? "child" : "children", "أطفال")}`] : []),
+    ...(query.infants ? [`${query.infants} ${copy(query.infants === 1 ? "infant" : "infants", "رضع")}`] : []),
+  ].join(" · ");
   const hasDirectCheckout =
     live && provider === "duffel" && offers?.some((offer) => offer.checkoutMode !== null);
   const legacy = (leg: Leg): FlightQuery => ({
@@ -163,16 +203,71 @@ export function JourneyResults({
       active = false;
     };
   }, [query, live, retry, L]);
-  useEffect(() => setVisibleOfferCount(6), [query, sort]);
-  const sortedOffers = [...(offers ?? [])].sort((a, b) =>
-    sort === "fastest"
-      ? a.slices.reduce((minutes, slice) => minutes + slice.duration, 0) -
-        b.slices.reduce((minutes, slice) => minutes + slice.duration, 0)
-      : sort === "cheapest"
-        ? Number(a.price) - Number(b.price)
-        : (a.slices[0]?.departure ?? "").localeCompare(b.slices[0]?.departure ?? ""),
+  useEffect(() => setVisibleOfferCount(6), [query, sort, airlineFilters, maxPrice, arrivalWindow]);
+  const allOffers = offers ?? [];
+  const availablePrices = allOffers.map(offerTotal).filter(Number.isFinite);
+  const priceFloor = availablePrices.length ? Math.floor(Math.min(...availablePrices)) : 0;
+  const priceCeiling = availablePrices.length ? Math.ceil(Math.max(...availablePrices)) : 0;
+  const airlines = [...new Map(allOffers.flatMap((offer) =>
+    offer.slices.flatMap((slice) => slice.segments.map((segment) => {
+      const code = segment.airlineCode || segment.number.match(/^[A-Z0-9]{2,3}/i)?.[0] || "";
+      return code ? [code.toUpperCase(), segment.airline] as const : null;
+    })),
+  ).filter((entry): entry is readonly [string, string] => entry !== null)).entries()]
+    .map(([code, name]) => ({ code, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const filteredOffers = allOffers.filter((offer) => {
+    const matchesAirline = !airlineFilters.length || offer.slices.some((slice) =>
+      slice.segments.some((segment) =>
+        airlineFilters.includes((segment.airlineCode || segment.number.match(/^[A-Z0-9]{2,3}/i)?.[0] || "").toUpperCase()),
+      ),
+    );
+    const firstSlice = offer.slices[0];
+    const arrival = firstSlice?.segments[firstSlice.segments.length - 1]?.arrival ?? "";
+    const arrivalHour = Number(arrival.slice(11, 13));
+    const matchesArrival = arrivalWindow === "any" ||
+      (arrivalWindow === "morning" && arrivalHour < 12) ||
+      (arrivalWindow === "afternoon" && arrivalHour >= 12 && arrivalHour < 18) ||
+      (arrivalWindow === "evening" && arrivalHour >= 18);
+    return matchesAirline && matchesArrival && (maxPrice === null || offerTotal(offer) <= maxPrice);
+  });
+  const minMax = (value: number, min: number, max: number) => max === min ? 0 : (value - min) / (max - min);
+  const values = filteredOffers.map((offer) => ({
+    price: offerTotal(offer),
+    duration: offerDuration(offer),
+    stops: offerStops(offer),
+  }));
+  const valueRanges = {
+    price: [Math.min(...values.map((entry) => entry.price)), Math.max(...values.map((entry) => entry.price))],
+    duration: [Math.min(...values.map((entry) => entry.duration)), Math.max(...values.map((entry) => entry.duration))],
+    stops: [Math.min(...values.map((entry) => entry.stops)), Math.max(...values.map((entry) => entry.stops))],
+  };
+  const bestScore = (offer: LiveOffer) => {
+    const priceRange = valueRanges.price;
+    const durationRange = valueRanges.duration;
+    const stopRange = valueRanges.stops;
+    return minMax(offerTotal(offer), priceRange[0], priceRange[1]) * 0.5 +
+      minMax(offerDuration(offer), durationRange[0], durationRange[1]) * 0.35 +
+      minMax(offerStops(offer), stopRange[0], stopRange[1]) * 0.15;
+  };
+  const bestOfferId = filteredOffers.length
+    ? [...filteredOffers].sort((a, b) => bestScore(a) - bestScore(b) || offerTotal(a) - offerTotal(b))[0].id
+    : "";
+  const cheapestOfferId = filteredOffers.length
+    ? [...filteredOffers].sort((a, b) => offerTotal(a) - offerTotal(b))[0].id
+    : "";
+  const fastestOfferId = filteredOffers.length
+    ? [...filteredOffers].sort((a, b) => offerDuration(a) - offerDuration(b))[0].id
+    : "";
+  const sortedOffers = [...filteredOffers].sort((a, b) =>
+    sort === "fastest" ? offerDuration(a) - offerDuration(b) || offerTotal(a) - offerTotal(b)
+      : sort === "cheapest" ? offerTotal(a) - offerTotal(b) || offerDuration(a) - offerDuration(b)
+        : bestScore(a) - bestScore(b) || offerTotal(a) - offerTotal(b),
   );
   const visibleOffers = sortedOffers.slice(0, visibleOfferCount);
+  const activeFilterCount = Number(query.stops !== "any") + Number(query.window !== "any") +
+    Number(airlineFilters.length > 0) + Number(arrivalWindow !== "any") +
+    Number(maxPrice !== null && maxPrice < priceCeiling);
   const checkoutBlockReason = offers?.find(
     (offer) => offer.checkoutUnavailableReason,
   )?.checkoutUnavailableReason;
@@ -184,12 +279,48 @@ export function JourneyResults({
       surfaceClassName={surfaceClassName}
       bottomInset={35}
     >
-      <h1 className="heading text-3xl">{copy("Flight options", "خيارات الرحلات")}</h1>
+      <div className="flight-results-heading">
+        <div>
+          <p className="flight-results-eyebrow">{copy("YOUR SEARCH", "بحثك")}</p>
+          <h1 className="heading text-3xl">{copy("Flight options", "خيارات الرحلات")}</h1>
+        </div>
+        <div className="flight-search-summary">
+          <div className="flight-search-summary-route">
+            <span>{copy("Route", "المسار")}</span>
+            <strong>
+              {query.legs.map((leg) => <bdi key={`${leg.from}-${leg.to}`}>{leg.from} → {leg.to}</bdi>)}
+            </strong>
+          </div>
+          <div>
+            <span>{copy("Travel dates", "تواريخ السفر")}</span>
+            <strong>{query.legs.map((leg) => date(leg.date, { day: "numeric", month: "short" })).join(" · ")}</strong>
+          </div>
+          <div>
+            <span>{copy("Travellers and cabin", "المسافرون والدرجة")}</span>
+            <strong>{travellerSummary} · {t(cabinKey(query.cabin))}</strong>
+          </div>
+          <Button variant="secondary" size="sm" onClick={edit}>{copy("Edit search", "تعديل البحث")}</Button>
+        </div>
+      </div>
       <div className="flight-results-grid">
         <aside
-          className="flight-results-filters"
+          className={`flight-results-filters${mobileFiltersOpen ? " is-open" : ""}`}
           aria-label={copy("Flight filters", "تصفية الرحلات")}
         >
+          <div className="flight-filter-heading">
+            <div>
+              <strong>{copy("Filters", "التصفية")}</strong>
+              {activeFilterCount > 0 && <span className="flight-filter-count">{activeFilterCount}</span>}
+            </div>
+            {activeFilterCount > 0 && (
+              <button type="button" onClick={() => {
+                setQuery({ ...query, stops: "any", window: "any" });
+                setAirlineFilters([]);
+                setMaxPrice(null);
+                setArrivalWindow("any");
+              }}>{copy("Clear all", "مسح الكل")}</button>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm">
               {copy("Stops", "التوقفات")}
@@ -219,22 +350,72 @@ export function JourneyResults({
               </select>
             </label>
           </div>
-          <label className="block text-sm">
-            {copy("Sort by", "ترتيب حسب")}
-            <select
-              className="ms-2 rounded-xl bg-ink-800 p-2"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              <option value="departure">{copy("Departure time", "وقت المغادرة")}</option>
-              <option value="fastest">{t("flights.sort.fastest")}</option>
-              {(!live || provider === "duffel") && (
-                <option value="cheapest">{t("flights.sort.cheapest")}</option>
-              )}
+          <label className="text-sm">
+            {copy("Arrival time", "وقت الوصول")}
+            <select className="mt-1 w-full rounded-xl bg-ink-800 p-2" value={arrivalWindow}
+              onChange={(event) => setArrivalWindow(event.target.value as Journey["window"])}>
+              <option value="any">{copy("Any time", "أي وقت")}</option>
+              <option value="morning">00:00–11:59</option>
+              <option value="afternoon">12:00–17:59</option>
+              <option value="evening">18:00–23:59</option>
             </select>
           </label>
+          {live && provider === "duffel" && airlines.length > 0 && (
+            <fieldset className="flight-filter-airlines">
+              <legend>{copy("Airlines", "شركات الطيران")}</legend>
+              <div className="flight-filter-airline-list">
+                {airlines.map((airline) => (
+                  <label key={airline.code}>
+                    <input type="checkbox" checked={airlineFilters.includes(airline.code)}
+                      onChange={() => setAirlineFilters((current) => current.includes(airline.code)
+                        ? current.filter((code) => code !== airline.code)
+                        : [...current, airline.code])} />
+                    <span className="flight-airline-code">{airline.code}</span>
+                    <span className="flight-filter-airline-name">{airline.name}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {live && provider === "duffel" && priceCeiling > priceFloor && (
+            <label className="flight-filter-price">
+              <span>{copy("Maximum price", "الحد الأقصى للسعر")}</span>
+              <strong>{maxPrice === null || maxPrice >= priceCeiling
+                ? copy("Any price", "أي سعر")
+                : new Intl.NumberFormat(undefined, { style: "currency", currency: allOffers[0]?.currency || "USD", maximumFractionDigits: 0 }).format(maxPrice)}</strong>
+              <input type="range" min={priceFloor} max={priceCeiling} step="1"
+                value={maxPrice ?? priceCeiling}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setMaxPrice(value >= priceCeiling ? null : value);
+                }} />
+              <span className="flight-filter-price-range"><span>{new Intl.NumberFormat(undefined, { style: "currency", currency: allOffers[0]?.currency || "USD", maximumFractionDigits: 0 }).format(priceFloor)}</span><span>{new Intl.NumberFormat(undefined, { style: "currency", currency: allOffers[0]?.currency || "USD", maximumFractionDigits: 0 }).format(priceCeiling)}</span></span>
+            </label>
+          )}
         </aside>
         <div className="flight-results-list">
+          {(offers?.length || (!live && groups)) && (
+            <div className="flight-results-toolbar">
+              <div>
+                <span className="flight-results-eyebrow">{copy("SORT FLIGHTS", "ترتيب الرحلات")}</span>
+                {live && provider === "duffel" && <strong>{filteredOffers.length} {copy("options", "خيارات")}</strong>}
+              </div>
+              <button type="button" className="flight-mobile-filter-trigger"
+                aria-expanded={mobileFiltersOpen} onClick={() => setMobileFiltersOpen((open) => !open)}>
+                {copy("Filters", "التصفية")}{activeFilterCount > 0 && <span>{activeFilterCount}</span>}
+              </button>
+              <div className="flight-sort-options" role="group" aria-label={copy("Sort flights", "ترتيب الرحلات")}>
+                {(["best", "cheapest", "fastest"] as FlightSort[]).map((value) => (
+                  <button key={value} type="button" aria-pressed={sort === value}
+                    className={sort === value ? "is-active" : ""} onClick={() => setSort(value)}>
+                    {value === "best" ? copy("Best value", "أفضل قيمة")
+                      : value === "cheapest" ? copy("Cheapest", "الأرخص")
+                        : copy("Fastest", "الأسرع")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {error ? (
             <div role="alert">
               {copy("The flight list could not be loaded.", "تعذر تحميل الرحلات.")}{" "}
@@ -290,82 +471,86 @@ export function JourneyResults({
                   )}
                   <p className="flight-results-count" aria-live="polite">
                     {copy("Showing", "عرض")} {visibleOffers.length} {copy("of", "من")}{" "}
-                    {offers.length} {copy("flights", "رحلات")}
+                    {filteredOffers.length} {copy("matching flights", "رحلات مطابقة")}
+                    {filteredOffers.length !== offers.length && ` · ${copy("filtered from", "من أصل")} ${offers.length}`}
                   </p>
                   {visibleOffers.map((offer) => (
                     <Card key={offer.id} className="flight-offer-card p-4">
-                      <div className="flight-offer-header">
-                        <div className="flight-offer-price-block">
-                          <strong className="flight-offer-price">
-                            {new Intl.NumberFormat(undefined, {
-                              style: "currency",
-                              currency: offer.currency,
-                            }).format(Number(offer.checkoutMode ? offer.checkoutTotal : offer.price))}
-                          </strong>
-                          <span className="flight-offer-total">
-                            {copy(
-                              offer.checkoutMode
-                                ? "Total for all travellers · service fee included"
-                                : "Total for all travellers · fare may change",
-                              offer.checkoutMode
-                                ? "الإجمالي لجميع المسافرين · يشمل رسوم الخدمة"
-                                : "الإجمالي لجميع المسافرين · قد يتغير السعر",
+                      <div className="flight-offer-topline">
+                        <div className="flight-offer-airline">
+                          <span className="flight-airline-logo" aria-hidden="true">
+                            {offer.slices[0]?.segments[0]?.airlineLogo?.startsWith("https://") && (
+                              <img src={offer.slices[0]?.segments[0]?.airlineLogo} alt="" loading="lazy"
+                                referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />
                             )}
+                            <span>{offer.slices[0]?.segments[0]?.airlineCode || offer.slices[0]?.segments[0]?.number.match(/^[A-Z0-9]{2,3}/i)?.[0] || "✈"}</span>
                           </span>
+                          <div>
+                            <strong>{[...new Set(offer.slices.flatMap((slice) => slice.segments.map((segment) => segment.airline)))].join(" · ") || copy("Airline", "شركة الطيران")}</strong>
+                            <span>{offer.slices[0]?.segments.map((segment) => segment.number).filter(Boolean).join(" · ")}</span>
+                          </div>
                         </div>
-                        {offer.checkoutMode ? (
-                          <Button size="md" onClick={() => setBookingOffer(offer)}>
-                            {offer.checkoutMode === "test"
-                              ? copy("Complete test booking", "إكمال الحجز التجريبي")
-                              : copy("Pay now", "ادفع الآن")}
-                          </Button>
-                        ) : (
-                          <span className="flight-offer-unavailable">
-                            {copy("Online booking unavailable", "الحجز الإلكتروني غير متاح")}
-                          </span>
-                        )}
+                        <div className="flight-offer-awards" aria-label={copy("Flight highlights", "مميزات الرحلة")}>
+                          {offer.id === bestOfferId && <span className="flight-award flight-award-best">{copy("Best value", "أفضل قيمة")}</span>}
+                          {offer.id === cheapestOfferId && <span className="flight-award flight-award-cheap">{copy("Lowest price", "أقل سعر")}</span>}
+                          {offer.id === fastestOfferId && <span className="flight-award flight-award-fast">{copy("Shortest trip", "أقصر رحلة")}</span>}
+                        </div>
                       </div>
-                      <p className="flight-offer-refund-badge">
-                        {offer.refundBeforeDeparture === null
-                          ? copy("Refund rules not provided", "شروط الاسترداد غير متوفرة")
-                          : offer.refundBeforeDeparture
-                            ? copy("Refundable before departure", "قابل للاسترداد قبل المغادرة")
-                            : copy(
-                                "Non-refundable before departure",
-                                "غير قابل للاسترداد قبل المغادرة",
-                              )}
-                      </p>
-                      <div className="flight-offer-summary">
-                        {offer.slices.map((slice, index) => {
-                          const first = slice.segments[0];
-                          const last = slice.segments[slice.segments.length - 1];
-                          return (
-                            <div
-                              key={`${slice.from}-${slice.to}-${index}`}
-                              className="flight-offer-summary-leg"
-                            >
-                              <div className="flight-offer-summary-route">
-                                <strong>
-                                  <bdi>
-                                    {slice.from} → {slice.to}
-                                  </bdi>
-                                </strong>
-                                <span>{date(slice.date, { day: "numeric", month: "short" })}</span>
+                      <div className="flight-offer-card-body">
+                        <div className="flight-offer-summary">
+                          {offer.slices.map((slice, index) => {
+                            const first = slice.segments[0];
+                            const last = slice.segments[slice.segments.length - 1];
+                            return (
+                              <div key={`${slice.from}-${slice.to}-${index}`} className="flight-offer-summary-leg">
+                                <div className="flight-offer-point">
+                                  <strong className="flight-offer-summary-time">{formatFlightTime(first?.departure)}</strong>
+                                  <bdi>{slice.from}</bdi>
+                                  <span>{date(slice.date, { day: "numeric", month: "short" })}</span>
+                                </div>
+                                <div className="flight-offer-route-track">
+                                  <span>{duration(slice.duration)}</span>
+                                  <div aria-hidden="true"><Plane className="flight-offer-plane" size={14} /></div>
+                                  <small>{slice.stops === 0 ? t("common.direct") : `${slice.stops} ${copy("stops", "توقفات")}`}</small>
+                                </div>
+                                <div className="flight-offer-point flight-offer-arrival">
+                                  <strong className="flight-offer-summary-time">{formatFlightTime(last?.arrival)}</strong>
+                                  <bdi>{slice.to}</bdi>
+                                  <span>{date(last?.arrival?.slice(0, 10) || slice.date, { day: "numeric", month: "short" })}</span>
+                                </div>
                               </div>
-                              <strong className="flight-offer-summary-time">
-                                {first?.departure.slice(11, 16) ?? "—"} →{" "}
-                                {last?.arrival.slice(11, 16) ?? "—"}
-                              </strong>
-                              <span className="flight-offer-summary-meta">
-                                {duration(slice.duration)} ·{" "}
-                                {slice.stops === 0
-                                  ? t("common.direct")
-                                  : `${slice.stops} ${copy("stops", "توقفات")}`}
-                                {first?.airline ? ` · ${first.airline}` : ""}
-                              </span>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
+                        </div>
+                        <aside className="flight-offer-fare">
+                          <div className="flight-offer-price-block">
+                            <strong className="flight-offer-price">
+                              {new Intl.NumberFormat(undefined, { style: "currency", currency: offer.currency }).format(offerTotal(offer))}
+                            </strong>
+                            <span className="flight-offer-total">
+                              {copy(offer.checkoutMode ? "Total for all travellers · service fee included" : "Total for all travellers · fare may change",
+                                offer.checkoutMode ? "الإجمالي لجميع المسافرين · يشمل رسوم الخدمة" : "الإجمالي لجميع المسافرين · قد يتغير السعر")}
+                            </span>
+                          </div>
+                          {offer.checkoutMode ? (
+                            <Button size="md" onClick={() => setBookingOffer(offer)}>{copy("Review flight", "مراجعة الرحلة")}</Button>
+                          ) : (
+                            <span className="flight-offer-unavailable">{copy("Online booking unavailable", "الحجز الإلكتروني غير متاح")}</span>
+                          )}
+                        </aside>
+                      </div>
+                      <div className="flight-offer-policy">
+                        <span className="flight-offer-refund-badge">
+                          {offer.refundBeforeDeparture === null ? copy("Refund rules not provided", "شروط الاسترداد غير متوفرة")
+                            : offer.refundBeforeDeparture ? copy("Refundable before departure", "قابل للاسترداد قبل المغادرة")
+                              : copy("Non-refundable before departure", "غير قابل للاسترداد قبل المغادرة")}
+                        </span>
+                        {offer.slices.some((slice) => slice.stops > 0) && (
+                          <span>{offer.slices.filter((slice) => slice.stops > 0).map((slice) => {
+                            const connections = slice.segments.slice(0, -1).map((segment) => segment.to).filter(Boolean);
+                            return connections.length ? `${copy("Change at", "تغيير في")} ${connections.join(" · ")}` : `${slice.stops} ${copy("stops", "توقفات")}`;
+                          }).join(" · ")}</span>
+                        )}
                       </div>
                       <details className="flight-offer-details">
                         <summary>
@@ -422,7 +607,7 @@ export function JourneyResults({
                                 {segment.airline}
                                 {segment.number ? ` · ${segment.number}` : ""}
                                 {" · "}
-                                {segment.departure.slice(11, 16)} → {segment.arrival.slice(11, 16)}
+                                {formatFlightTime(segment.departure)} → {formatFlightTime(segment.arrival)}
                                 {segmentIndex < slice.segments.length - 1 && (
                                   <span className="block text-xs">
                                     {copy("Connection", "توقف")}: {segment.to}
@@ -435,15 +620,24 @@ export function JourneyResults({
                       </details>
                     </Card>
                   ))}
-                  {visibleOfferCount < offers.length && (
+                  {filteredOffers.length === 0 && (
+                    <div className="flight-filter-empty" role="status">
+                      <strong>{copy("No flights match these filters", "لا توجد رحلات تطابق عوامل التصفية")}</strong>
+                      <span>{copy("Try removing an airline or increasing the maximum price.", "جرّب إزالة شركة طيران أو زيادة الحد الأقصى للسعر.")}</span>
+                      <button type="button" onClick={() => { setAirlineFilters([]); setMaxPrice(null); setArrivalWindow("any"); setQuery({ ...query, stops: "any", window: "any" }); }}>
+                        {copy("Clear filters", "مسح عوامل التصفية")}
+                      </button>
+                    </div>
+                  )}
+                  {visibleOfferCount < filteredOffers.length && (
                     <Button
                       block
                       variant="secondary"
                       onClick={() => setVisibleOfferCount((count) => count + 6)}
                     >
                       {copy(
-                        `Show ${Math.min(6, offers.length - visibleOfferCount)} more flights`,
-                        `عرض ${Math.min(6, offers.length - visibleOfferCount)} رحلات أخرى`,
+                        `Show ${Math.min(6, filteredOffers.length - visibleOfferCount)} more flights`,
+                        `عرض ${Math.min(6, filteredOffers.length - visibleOfferCount)} رحلات أخرى`,
                       )}
                     </Button>
                   )}
@@ -469,14 +663,7 @@ export function JourneyResults({
                   · {date(leg.date, { day: "numeric", month: "short" })}
                 </h3>
                 {groups[i]?.length ? (
-                  [...groups[i]]
-                    .sort((a, b) =>
-                      sort === "fastest"
-                        ? a.duration - b.duration
-                        : sort === "cheapest"
-                          ? (a.price ?? 0) - (b.price ?? 0)
-                          : a.departure.localeCompare(b.departure),
-                    )
+                  sortPublishedOptions(groups[i], sort)
                     .map((f, n) => (
                       <Card key={n} className="my-2 p-4">
                         <strong>

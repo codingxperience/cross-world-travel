@@ -196,6 +196,8 @@ def duffel_offers(query):
                     "from": origin.get("iata_code", "") if isinstance(origin, dict) else "",
                     "to": destination.get("iata_code", "") if isinstance(destination, dict) else "",
                     "airline": carrier.get("name", "Airline") if isinstance(carrier, dict) else "Airline",
+                    "airlineCode": carrier.get("iata_code", "") if isinstance(carrier, dict) else "",
+                    "airlineLogo": carrier.get("logo_symbol_url", "") if isinstance(carrier, dict) else "",
                     "number": segment.get("marketing_carrier_flight_number") or "",
                     "departure": departing,
                     "arrival": arriving,

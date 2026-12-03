@@ -794,6 +794,8 @@
 }
 
 .travel-results-surface .flight-results-filters,
+.travel-results-surface .flight-search-summary,
+.travel-results-surface .flight-results-toolbar,
 .travel-results-surface .flight-explore-heading,
 .travel-results-surface .flight-explore-empty,
 .travel-results-surface .flight-explore-results button,
@@ -828,6 +830,63 @@
 .travel-results-surface .flight-offer-summary-leg {
   border-color: var(--web-line);
   background: #f8fafc;
+}
+
+.travel-results-surface .flight-search-summary {
+  border-color: var(--web-line);
+  background: #fff;
+}
+
+.travel-results-surface .flight-search-summary > div > span,
+.travel-results-surface .flight-results-toolbar > div:first-child > strong,
+.travel-results-surface .flight-filter-heading,
+.travel-results-surface .flight-mobile-filter-trigger,
+.travel-results-surface .flight-offer-airline > div > span,
+.travel-results-surface .flight-offer-point > span,
+.travel-results-surface .flight-filter-airline-name,
+.travel-results-surface .flight-filter-price-range,
+.travel-results-surface .flight-offer-route-track,
+.travel-results-surface .flight-offer-policy,
+.travel-results-surface .flight-filter-empty > span {
+  color: var(--web-secondary);
+}
+
+.travel-results-surface .flight-results-eyebrow {
+  color: #6a7f99;
+}
+
+.travel-results-surface .flight-mobile-filter-trigger,
+.travel-results-surface .flight-filter-empty {
+  border-color: var(--web-line);
+  color: var(--web-blue);
+}
+
+.travel-results-surface .flight-sort-options {
+  border-color: var(--web-line);
+  background: #f3f6fa;
+}
+
+.travel-results-surface .flight-sort-options button.is-active {
+  color: #fff;
+  background: #173c69;
+}
+
+.travel-results-surface .flight-offer-fare {
+  border-color: var(--web-line);
+}
+
+.travel-results-surface .flight-offer-plane {
+  background: #f8fafc;
+}
+
+.travel-results-surface .flight-offer-refund-badge {
+  border-color: var(--web-line);
+  color: var(--web-secondary);
+}
+
+.travel-results-surface .flight-filter-airlines,
+.travel-results-surface .flight-filter-price {
+  border-color: var(--web-line);
 }
 
 .travel-results-surface .flight-offer-details,
