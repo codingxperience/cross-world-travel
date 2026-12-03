@@ -91,6 +91,40 @@ const offerDuration = (offer: LiveOffer) =>
 const offerStops = (offer: LiveOffer) =>
   offer.slices.reduce((total, slice) => total + slice.stops, 0);
 const formatFlightTime = (value?: string) => value?.slice(11, 16) ?? "—";
+const airlineLogo = (segment: LiveOffer["slices"][number]["segments"][number]) => {
+  const code = segment.airlineCode?.trim().toUpperCase();
+  const fallback = code
+    ? `https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/${encodeURIComponent(code)}.svg`
+    : "";
+  const provided = segment.airlineLogo?.startsWith("https://assets.duffel.com/")
+    ? segment.airlineLogo
+    : "";
+  return {
+    src: provided || fallback,
+    fallback: provided && fallback && provided !== fallback ? fallback : "",
+  };
+};
+type AirlineSegment = LiveOffer["slices"][number]["segments"][number];
+function AirlineMark({ segment }: { segment?: AirlineSegment }) {
+  if (!segment) return <span>✈</span>;
+  const logo = airlineLogo(segment);
+  const code = segment.airlineCode || segment.number.match(/^[A-Z0-9]{2,3}/i)?.[0] || "✈";
+  return <>
+    {logo.src && (
+      <img src={logo.src} data-fallback-src={logo.fallback} alt="" loading="lazy"
+        referrerPolicy="no-referrer" onError={(event) => {
+          const fallback = event.currentTarget.dataset.fallbackSrc;
+          if (fallback && event.currentTarget.src !== fallback) {
+            event.currentTarget.src = fallback;
+            event.currentTarget.dataset.fallbackSrc = "";
+          } else {
+            event.currentTarget.hidden = true;
+          }
+        }} />
+    )}
+    <span>{code}</span>
+  </>;
+}
 type SearchResponse = {
   provider: "duffel" | "published";
   mode?: "test" | "live";
@@ -479,11 +513,7 @@ export function JourneyResults({
                       <div className="flight-offer-topline">
                         <div className="flight-offer-airline">
                           <span className="flight-airline-logo" aria-hidden="true">
-                            {offer.slices[0]?.segments[0]?.airlineLogo?.startsWith("https://") && (
-                              <img src={offer.slices[0]?.segments[0]?.airlineLogo} alt="" loading="lazy"
-                                referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />
-                            )}
-                            <span>{offer.slices[0]?.segments[0]?.airlineCode || offer.slices[0]?.segments[0]?.number.match(/^[A-Z0-9]{2,3}/i)?.[0] || "✈"}</span>
+                            <AirlineMark segment={offer.slices[0]?.segments[0]} />
                           </span>
                           <div>
                             <strong>{[...new Set(offer.slices.flatMap((slice) => slice.segments.map((segment) => segment.airline)))].join(" · ") || copy("Airline", "شركة الطيران")}</strong>
