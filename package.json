@@ -19,7 +19,7 @@
     "@capacitor/ios": "^8.6.2",
     "country-flag-icons": "1.6.20",
     "libphonenumber-js": "1.13.17",
-    "lucide-react": "^1.72.0",
+    "lucide-react": "^1.81.0",
     "motion": "^14.14.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
