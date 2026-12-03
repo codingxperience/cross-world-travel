@@ -151,7 +151,7 @@ export function FlightCheckout({
       open={open}
       onClose={onClose}
       label={copy("Flight checkout", "الدفع مقابل الرحلة")}
-      title={copy("Review flight and traveller details", "مراجعة الرحلة وبيانات المسافرين")}
+      title={copy("Complete your booking", "أكمل حجزك")}
       className="mx-auto max-w-2xl flight-checkout-sheet"
       footer={offer && accountEmail ? (
         <Button block loading={loading} disabled={!consent} onClick={() => document.querySelector<HTMLFormElement>("#flight-checkout-form")?.requestSubmit()}>
@@ -180,7 +180,7 @@ export function FlightCheckout({
             <div className="flight-checkout-section-heading">
               <div>
                 <span>{copy("ITINERARY", "خط الرحلة")}</span>
-                <h3 id="checkout-itinerary-title">{copy("Review your flight", "راجع رحلتك")}</h3>
+                <h3 id="checkout-itinerary-title">{copy("Your selected flight", "رحلتك المختارة")}</h3>
               </div>
               <span className="flight-checkout-cabin">{t(cabinKey(journey.cabin))}</span>
             </div>

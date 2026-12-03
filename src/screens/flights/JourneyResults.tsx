@@ -563,7 +563,7 @@ export function JourneyResults({
                             </span>
                           </div>
                           {offer.checkoutMode ? (
-                            <Button size="md" onClick={() => setBookingOffer(offer)}>{copy("Review flight", "مراجعة الرحلة")}</Button>
+                            <Button size="md" onClick={() => setBookingOffer(offer)}>{copy("Book now", "احجز الآن")}</Button>
                           ) : (
                             <span className="flight-offer-unavailable">{copy("Online booking unavailable", "الحجز الإلكتروني غير متاح")}</span>
                           )}
