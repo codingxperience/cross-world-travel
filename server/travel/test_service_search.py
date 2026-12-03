@@ -4,11 +4,12 @@ from io import BytesIO
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.contrib import admin as django_admin
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import Group
 from django.core.management import call_command
-from django.test import Client, TestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.utils import timezone
 from PIL import Image, ImageDraw
 
@@ -375,3 +376,22 @@ class ServiceSearchTests(TestCase):
         self.assertNotIn("TEST6042", json.dumps(detail))
         self.assertEqual(detail["quote"]["amount"], "97.40")
         self.assertTrue(detail["quote"]["payment"]["test"])
+
+    @patch("travel.admin.trips.egypt_approval_currency_available", return_value=False)
+    def test_egypt_price_admin_uses_legacy_sort_when_currency_column_is_missing(self, _currency_field):
+        request = RequestFactory().get("/staff/travel/egyptapprovalprice/")
+        price_admin = django_admin.site._registry[EgyptApprovalPrice]
+        queryset = price_admin.get_queryset(request)
+        self.assertEqual(queryset.query.order_by, ("-id",))
+
+        call_command("setup_desk")
+        staff = get_user_model().objects.create_user("legacy-admin", is_staff=True, is_superuser=True)
+        admin_client = Client()
+        admin_client.force_login(staff)
+        response = admin_client.get("/staff/travel/egyptapprovalprice/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "GBP pricing is paused until the database upgrade is applied. The existing USD fee remains active.",
+        )

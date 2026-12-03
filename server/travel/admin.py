@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from django import forms
 from django.conf import settings
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.http import Http404, HttpResponse
 from django.urls import path, reverse
 from django.utils import timezone
@@ -109,7 +109,20 @@ class EgyptApprovalPriceAdmin(ImmutableAdmin):
 
     def get_queryset(self, request):
         rows = super().get_queryset(request)
-        return rows if trips.egypt_approval_currency_available() else rows.defer("currency")
+        if trips.egypt_approval_currency_available():
+            return rows
+        # The rolling release may run against the old USD-only table. Deferring
+        # the new field is not enough: Meta.ordering still mentions currency.
+        return rows.defer("currency").order_by("-id")
+
+    def changelist_view(self, request, extra_context=None):
+        if not trips.egypt_approval_currency_available():
+            self.message_user(
+                request,
+                "GBP pricing is paused until the database upgrade is applied. The existing USD fee remains active.",
+                level=messages.WARNING,
+            )
+        return super().changelist_view(request, extra_context)
 
     def has_add_permission(self, request):
         return trips.egypt_approval_currency_available() and super().has_add_permission(request)
