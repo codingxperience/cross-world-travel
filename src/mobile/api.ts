@@ -25,6 +25,9 @@ export type Trip = {
   preferredCurrency?: string;
   flightSearch?: Partial<import("@/screens/flights/JourneyResults").Journey>;
   created: string;
+  /** Present on list results: the desk has issued a quote or recorded a supplier confirmation. */
+  quoted?: boolean;
+  confirmed?: boolean;
 };
 export type Detail = Trip & {
   reference: string;
@@ -32,6 +35,17 @@ export type Detail = Trip & {
   passportLast4?: string;
   statusHistory: { id: number; stage: DeskStage; at: string; note: string }[];
   confirmation: null | { supplier: string; reference: string; itinerary: string; created: string };
+  flightBooking?: null | { airline: string; reference: string };
+  stayBooking?: null | {
+    accommodation: string;
+    checkIn: string;
+    checkOut: string;
+    checkInAfter: string | null;
+    checkInBefore: string | null;
+    checkOutBefore: string | null;
+    keyCollection: string | null;
+    reference: string | null;
+  };
   attachmentRequested: boolean;
   attached: boolean;
   passportPhotoReceived?: boolean;
@@ -58,6 +72,42 @@ export type Detail = Trip & {
   }[];
 };
 export type DeskStage = "reviewing" | "waiting" | "documents" | "review" | "approved" | "declined";
+export type AccountDetails = {
+  fullName: string;
+  email: string;
+  phone: string;
+  memberSince: string;
+  passwordSignIn: boolean;
+  googleSignIn: boolean;
+};
+export type PaymentRecord = {
+  reference: string;
+  kind: "quote" | "flight" | "stay";
+  description: string;
+  service: Service;
+  amount: string;
+  currency: string;
+  status: "paid" | "pending" | "review";
+  test: boolean;
+  at: string;
+  tripId: string | null;
+};
+export type TravelOffer = {
+  id: number;
+  title: string;
+  titleAr: string | null;
+  summary: string;
+  summaryAr: string | null;
+  label: string | null;
+  labelAr: string | null;
+  destination: string;
+  service: Exclude<Service, "approval">;
+  image: string | null;
+  priceFrom: string | null;
+  currency: "GBP" | "USD";
+  validUntil: string | null;
+};
+export type AppRating = { rating: number; comment: string; updated: string };
 export type EgyptApprovalPrice = { id: number; amount: string; currency: "USD" | "GBP"; checkout: "live" | "test" | null };
 export type EgyptApprovalPrices = { prices: Partial<Record<EgyptApprovalPrice["currency"], EgyptApprovalPrice>> };
 export type QuotePayment = {
@@ -159,6 +209,16 @@ function responseMessage(status: number, message?: string) {
       "اختر كلمة مرور مختلفة عن عنوان بريدك الإلكتروني.",
     "Check your email and password.": "تحقق من بريدك الإلكتروني وكلمة المرور.",
     "Check your current password.": "تحقق من كلمة المرور الحالية.",
+    "Choose a new password that is different from your current one.":
+      "اختر كلمة مرور جديدة مختلفة عن كلمة مرورك الحالية.",
+    "This account signs in with Google. Request a password email to add a password.":
+      "يسجّل هذا الحساب الدخول عبر Google. اطلب رسالة بريد إلكتروني لإضافة كلمة مرور.",
+    "Choose a rating from one to five stars.": "اختر تقييماً من نجمة إلى خمس نجوم.",
+    "Keep your comment under 1,000 characters.": "اجعل تعليقك أقل من ١٠٠٠ حرف.",
+    "Too many attempts. Try again later.": "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.",
+    "Request unavailable.": "الطلب غير متاح.",
+    "Message limit reached. Try again later.": "بلغت الحد الأقصى للرسائل. حاول مجدداً لاحقاً.",
+    "Check the text and try again.": "تحقق من النص وأعد المحاولة.",
     "Account email is unavailable during testing.":
       "خدمات البريد الإلكتروني للحساب غير متاحة أثناء الاختبار.",
     "Email registration is currently unavailable.": "التسجيل بالبريد الإلكتروني غير متاح حالياً.",

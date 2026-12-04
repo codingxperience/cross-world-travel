@@ -19,7 +19,6 @@ import { SearchScreen } from "@/screens/explore/Search";
 import type { Journey } from "@/screens/flights/JourneyResults";
 import { FlightSearchScreen, type FlightSelection } from "@/screens/flights/FlightSearch";
 import { FlightBookingStatus } from "@/screens/flights/FlightBookingStatus";
-import { ProfileScreen } from "@/screens/profile/Profile";
 import { SavedScreen } from "@/screens/profile/Saved";
 import { HotelsScreen, type HotelSearch } from "@/screens/services/Hotels";
 import { StayBookingStatus } from "@/screens/services/StayBookingStatus";
@@ -37,11 +36,16 @@ import { ListRow, Card } from "@/ui/Misc";
 import { IconButton } from "@/ui/Button";
 import { BackToTopButton } from "@/ui/BackToTop";
 import { ToastHost } from "@/ui/Toast";
+import { About } from "./About";
 import { Account } from "./Account";
+import { AccountSettings } from "./AccountSettings";
+import { Offers } from "./Offers";
+import { PaymentMethods } from "./PaymentMethods";
+import { TravellerProfile } from "./Profile";
 import { TravelSupport } from "./TravelSupport";
 import { Policy } from "./Policy";
 import { RequestDetail, RequestForm, RequestList } from "./Requests";
-import { api, clearSession, loadSession, remember, type Service, type Session } from "./api";
+import { api, clearSession, loadSession, remember, type Detail, type Service, type Session, type TravelOffer } from "./api";
 import {
   googleReturnView,
   listenForGoogle,
@@ -173,6 +177,12 @@ function Traveller() {
     query.set("draft", crypto.randomUUID());
     move("new?" + query, { flightSearch: options.flightSearch });
   }
+  function requestOffer(offer: TravelOffer) {
+    plan(offer.service, `${offer.destination} · ${offer.title}`.slice(0, 120));
+  }
+  function planAgain(trip: Detail) {
+    plan(trip.service, trip.destination, undefined, trip.travellers, { rooms: trip.rooms ?? undefined });
+  }
   useEffect(() => {
     let active = true;
     const revision = sessionRevision.current;
@@ -280,7 +290,10 @@ function Traveller() {
           page === "account" ||
           page === "signup" ||
           page === "delete" ||
-          page === "saved"
+          page === "saved" ||
+          page === "offers" ||
+          page === "payments" ||
+          page === "about"
         ? "profile"
         : page === "support"
           ? "support"
@@ -391,6 +404,16 @@ function Traveller() {
         />
       );
     }
+    if ((page === "account" || page === "signup") && email && !token && loaded && !connection) {
+      return (
+        <AccountSettings
+          onDetailsChange={(details) => setFullName(details.fullName || null)}
+          onSignOut={signOut}
+          onDelete={() => move("delete")}
+          openPrivacy={() => move("privacy")}
+        />
+      );
+    }
     if (
       restricted &&
       loaded &&
@@ -490,7 +513,12 @@ function Traveller() {
         onTrip={(tripId) => move(`trip/${tripId}`)}
       />
     );
-    if (page === "profile") return <ProfileScreen web={wide} account={{ email, fullName, open: move }} />;
+    if (page === "profile")
+      return <TravellerProfile web={wide} loading={!loaded} email={email} fullName={fullName} open={move} onSignOut={signOut} />;
+    if (page === "offers") return <Offers onRequest={requestOffer} openHolidays={() => move("holidays")} />;
+    if (page === "payments")
+      return <PaymentMethods signedIn={loaded ? Boolean(email) : null} signIn={() => move("account")} openTrip={open} />;
+    if (page === "about") return <About open={move} />;
     if (page === "support")
       return (
         <TravelSupport
@@ -515,6 +543,7 @@ function Traveller() {
           paymentReturn={params.get("payment") === "return" ? params.get("transaction") || "" : undefined}
           back={() => move("requests")}
           openConversation={() => move("support?" + new URLSearchParams({ request: arg }))}
+          rebook={planAgain}
           wrap={deskPage}
         />
       );

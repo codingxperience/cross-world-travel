@@ -32,7 +32,9 @@ class TravellerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE)
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=16, blank=True)
-    terms_accepted_at = models.DateTimeField()
+    # Empty for accounts created through Google, which accept the terms on the sign-in screen
+    # rather than through the registration checkbox.
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
 
 
 class ProfilePhoto(models.Model):
@@ -439,3 +441,90 @@ class PublishedFlight(models.Model):
     class Meta:
         indexes = [models.Index(fields=["origin", "destination", "date", "published"])]
         ordering = ["departure", "pk"]
+
+
+class TravelOffer(models.Model):
+    SERVICES = [choice for choice in Trip.SERVICES if choice[0] != "approval"]
+    # Destination artwork bundled with the app (src/data/destinations.ts).
+    IMAGES = [
+        ("", "Cross World pattern"),
+        ("cairo", "Cairo & Giza"),
+        ("makkah", "Makkah"),
+        ("madinah", "Madinah"),
+        ("zanzibar", "Zanzibar"),
+        ("istanbul", "Istanbul"),
+        ("dubai", "Dubai"),
+        ("marrakech", "Marrakech"),
+        ("capetown", "Cape Town"),
+        ("sharm", "Sharm El Sheikh"),
+        ("nile", "Luxor & Aswan"),
+        ("maldives", "Maldives"),
+    ]
+    CURRENCIES = [("GBP", "GBP (£)"), ("USD", "USD ($)")]
+
+    title = models.CharField(max_length=80)
+    title_ar = models.CharField("Arabic title", max_length=80, blank=True)
+    summary = models.CharField(max_length=240)
+    summary_ar = models.CharField("Arabic summary", max_length=240, blank=True)
+    label = models.CharField(
+        max_length=24, blank=True, help_text="Optional short tag, for example “Early booking”."
+    )
+    label_ar = models.CharField("Arabic label", max_length=24, blank=True)
+    destination = models.CharField(
+        max_length=80, help_text="Shown on the offer and copied into the traveller’s request."
+    )
+    service = models.CharField(max_length=12, choices=SERVICES, default="holiday")
+    image = models.CharField(max_length=16, choices=IMAGES, blank=True)
+    price_from = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="Guide price per person. Leave empty to show “Price on request”.",
+    )
+    currency = models.CharField(max_length=3, choices=CURRENCIES, default="GBP")
+    valid_until = models.DateField(
+        null=True, blank=True, help_text="The offer is hidden from travellers after this date."
+    )
+    position = models.PositiveSmallIntegerField(default=0, help_text="Lower numbers appear first.")
+    published = models.BooleanField(default=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["position", "-created", "id"]
+        indexes = [models.Index(fields=["published", "position"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(price_from__isnull=True) | Q(price_from__gt=0),
+                name="travel_offer_price_positive",
+            )
+        ]
+
+    def __str__(self):
+        return self.title
+
+
+class AppRating(models.Model):
+    class Platform(models.TextChoices):
+        WEB = "web", "Web"
+        ANDROID = "android", "Android"
+        IOS = "ios", "iOS"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE)
+    rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    comment = models.TextField(max_length=1000, blank=True)
+    platform = models.CharField(max_length=7, choices=Platform.choices)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated"]
+        verbose_name = "app rating"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(rating__gte=1, rating__lte=5), name="app_rating_range"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.rating}/5"

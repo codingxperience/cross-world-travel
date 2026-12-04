@@ -13,6 +13,7 @@ from . import trips
 from .api import Invalid
 from .media import message_media_response, read_approval_pdf
 from .models import (
+    AppRating,
     ApprovalCountry,
     Attachment,
     Confirmation,
@@ -26,6 +27,7 @@ from .models import (
     PublishedFlight,
     Quote,
     QuotePayment,
+    TravelOffer,
     Trip,
     TripPassportPhoto,
     TripStatusUpdate,
@@ -627,3 +629,50 @@ class FlightAdmin(admin.ModelAdmin):
         "published",
     ]
     list_filter = ["published", "cabin", "date"]
+
+
+@admin.register(TravelOffer)
+class TravelOfferAdmin(admin.ModelAdmin):
+    list_display = ["title", "destination", "service", "guide_price", "valid_until", "published", "position"]
+    list_editable = ["published", "position"]
+    list_filter = ["published", "service"]
+    search_fields = ["title", "destination"]
+    fieldsets = [
+        (None, {"fields": ["title", "summary", "label", "destination", "service", "image"]}),
+        (
+            "Arabic",
+            {
+                "fields": ["title_ar", "summary_ar", "label_ar"],
+                "description": "Optional. Arabic-speaking travellers see the English text when these are empty.",
+            },
+        ),
+        ("Price and visibility", {"fields": ["price_from", "currency", "valid_until", "position", "published"]}),
+    ]
+
+    @admin.display(description="Guide price", ordering="price_from")
+    def guide_price(self, offer):
+        return f"{offer.currency} {offer.price_from}" if offer.price_from is not None else "On request"
+
+
+@admin.register(AppRating)
+class AppRatingAdmin(ImmutableAdmin):
+    list_display = ["traveller", "stars", "platform", "updated", "short_comment"]
+    list_filter = ["rating", "platform"]
+    search_fields = ["user__email", "comment"]
+    list_select_related = ["user"]
+    fields = readonly_fields = ["traveller", "rating", "comment", "platform", "updated"]
+
+    @admin.display(description="Traveller", ordering="user__email")
+    def traveller(self, rating):
+        return rating.user.email
+
+    @admin.display(description="Rating", ordering="rating")
+    def stars(self, rating):
+        return "★" * rating.rating + "☆" * (5 - rating.rating)
+
+    @admin.display(description="Comment")
+    def short_comment(self, rating):
+        return rating.comment if len(rating.comment) <= 80 else rating.comment[:79] + "…"
+
+    def has_add_permission(self, request):
+        return False

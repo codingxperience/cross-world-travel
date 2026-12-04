@@ -5,22 +5,29 @@ import {
   parsePhoneNumberFromString,
   type CountryCode,
 } from "libphonenumber-js/min";
-import { useI18n } from "@/state/store";
+import { useAppState, useI18n } from "@/state/store";
 import { Flag } from "@/ui/Flag";
 
 export function InternationalPhone({
   required = false,
   onChange,
   initialValue,
+  label,
 }: {
   required?: boolean;
   onChange?: (phone: string) => void;
   initialValue?: string;
+  label?: string;
 }) {
   const { lang, L } = useI18n();
+  const { region: preferredRegion } = useAppState();
   const phoneId = useId();
   const [initial] = useState(() => initialValue && parsePhoneNumberFromString(initialValue));
-  const [region, setRegion] = useState<CountryCode>(initial ? (initial.country ?? "GB") : "GB");
+  const [region, setRegion] = useState<CountryCode>(() => {
+    if (initial) return initial.country ?? "GB";
+    // Default to the region chosen in Profile, falling back to the agency's home country.
+    return getCountries().find((code) => code === preferredRegion) ?? "GB";
+  });
   const [national, setNational] = useState(initial ? initial.nationalNumber : "");
   const countries = useMemo(() => {
     const names = new Intl.DisplayNames([lang], { type: "region" });
@@ -44,9 +51,10 @@ export function InternationalPhone({
   return (
     <div className="space-y-2">
       <label htmlFor={phoneId} className="block text-[13px] font-medium text-fg-muted">
-        {required
-          ? L({ en: "Mobile number", ar: "رقم الجوال" })
-          : L({ en: "Contact phone (optional)", ar: "هاتف التواصل (اختياري)" })}
+        {label ??
+          (required
+            ? L({ en: "Mobile number", ar: "رقم الجوال" })
+            : L({ en: "Contact phone (optional)", ar: "هاتف التواصل (اختياري)" }))}
       </label>
       <div
         dir="ltr"

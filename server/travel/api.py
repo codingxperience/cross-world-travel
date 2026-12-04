@@ -78,6 +78,23 @@ def traveller_name(user):
     )
 
 
+PASSWORD_PROBLEMS = {
+    "password_too_short": "Use at least 12 characters for your password.",
+    "password_too_common": "Choose a less common password.",
+    "password_entirely_numeric": "Add letters to your password so it is not all numbers.",
+    "password_too_similar": "Choose a password that is different from your email address.",
+}
+
+
+def check_new_password(password, user):
+    """Validate a chosen password and report the first problem in traveller-facing words."""
+    try:
+        validate_password(password, user)
+    except ValidationError as error:
+        first = error.error_list[0]
+        raise Invalid(PASSWORD_PROBLEMS.get(first.code, first.messages[0])) from error
+
+
 def endpoint(method, private=False, upload=False):
     def decorate(fn):
         @require_http_methods([method])
@@ -236,17 +253,7 @@ def activate_invite(request, data):
             raise Invalid(unavailable)
 
         user = User(username=address, email=address)
-        try:
-            validate_password(password, user)
-        except ValidationError as error:
-            first = error.error_list[0]
-            messages = {
-                "password_too_short": "Use at least 12 characters for your password.",
-                "password_too_common": "Choose a less common password.",
-                "password_entirely_numeric": "Add letters to your password so it is not all numbers.",
-                "password_too_similar": "Choose a password that is different from your email address.",
-            }
-            raise Invalid(messages.get(first.code, first.messages[0])) from error
+        check_new_password(password, user)
         user.set_password(password)
         user, created = User.objects.get_or_create(
             username=address, defaults={"email": address, "password": user.password}

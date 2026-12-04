@@ -1,4 +1,3 @@
-import { DESTINATIONS } from "@/data/destinations";
 import { TAB_BAR_SPACE } from "@/navigation/BottomNav";
 import { useAppState, useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
@@ -16,7 +15,9 @@ import { ApprovalPdfLink } from "./ApprovalPdfLink";
 import { mediaFeedback, prepareBrowserPhoto } from "./media";
 import { Locale, services, shortDate, today, useText } from "./ui";
 import { QuotePanel } from "./QuotePanel";
-import { approvalStatus, progressFor, RequestStatusTimeline } from "./RequestStatus";
+import { BookingDetail } from "./BookingDetail";
+import { approvalStatus } from "./RequestStatus";
+import { SERVICE_ICONS, tripPhoto } from "./tripPhoto";
 
 export function useLoad<T>(route: string | null, retain = false) {
   const [data, setData] = useState<T | null>(null),
@@ -372,10 +373,18 @@ export function RequestList({
               </p>
             )}
             {data.trips.map((trip) => {
-              const name = trip.destination.trim().toLowerCase();
-              const destination = DESTINATIONS.find((place) =>
-                [place.id, place.name.en.toLowerCase(), place.name.ar].includes(name),
+              const photo = tripPhoto(trip);
+              const Watermark = SERVICE_ICONS[trip.service];
+              const firstFlight = trip.flightSearch?.legs?.[0]?.date ?? trip.departure;
+              const daysAway = Math.round(
+                (Date.parse(firstFlight + "T00:00:00Z") - Date.parse(today() + "T00:00:00Z")) / 86_400_000,
               );
+              const checkInOpen = trip.service === "flight" && trip.confirmed && daysAway >= 0 && daysAway <= 1;
+              const stage = trip.confirmed
+                ? { tone: "successOnImage" as const, label: t("Confirmed", "مؤكد") }
+                : trip.quoted
+                  ? { tone: "warningOnImage" as const, label: t("Quote ready", "العرض جاهز") }
+                  : { tone: "glass" as const, label: t("In progress", "قيد المعالجة") };
               return (
                 <button
                   type="button"
@@ -383,21 +392,31 @@ export function RequestList({
                   key={trip.id}
                   onClick={() => onOpen(trip.id)}
                 >
-                  {destination && (
-                    <Img
-                      id={destination.image}
-                      alt=""
-                      width={350}
-                      height={226}
-                      className="absolute inset-0 size-full"
-                    />
+                  {photo ? (
+                    <Img id={photo} alt="" width={350} height={226} className="absolute inset-0 size-full" />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 bg-[radial-gradient(110%_90%_at_95%_0%,rgba(243,99,36,0.42),transparent_55%),radial-gradient(100%_100%_at_0%_100%,rgba(22,69,137,0.95),transparent_70%),#0b1730]"
+                    >
+                      <Watermark className="absolute end-7 top-1/2 size-28 -translate-y-1/2 text-white/[0.09]" strokeWidth={1} />
+                    </span>
                   )}
                   <span
                     aria-hidden
                     className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,11,23,0.55)_0%,rgba(5,11,23,0.05)_38%,rgba(5,11,23,0.92)_100%)]"
                   />
-                  <div className="absolute inset-x-4 top-4 wide-trip-type-wrap">
+                  <div className="absolute inset-x-4 top-4 flex flex-wrap items-center gap-2 wide-trip-type-wrap">
                     <span className="wide-trip-type"><Badge tone="glass">{t(...services[trip.service])}</Badge></span>
+                    {period === "upcoming" && (
+                      <span className="ms-auto flex gap-2">
+                        {checkInOpen ? (
+                          <Badge tone="successOnImage" dot>{t("Check-in open", "تسجيل الوصول مفتوح")}</Badge>
+                        ) : (
+                          <Badge tone={stage.tone} dot>{stage.label}</Badge>
+                        )}
+                      </span>
+                    )}
                   </div>
                   <div className="absolute inset-x-4 bottom-4 wide-trip-copy">
                     <p dir="auto" className="heading text-[22px] leading-[1.1] text-white">
@@ -439,6 +458,7 @@ export function RequestDetail({
   showStatus,
   back,
   openConversation,
+  rebook,
   wrap,
 }: {
   id: string;
@@ -446,6 +466,7 @@ export function RequestDetail({
   showStatus?: boolean;
   back: () => void;
   openConversation: () => void;
+  rebook: (trip: Detail) => void;
   wrap: (children: ReactNode) => ReactNode;
 }) {
   const t = useText(),
@@ -522,76 +543,17 @@ export function RequestDetail({
       </ApplicationStatusLayout>
     );
   }
-  return wrap(
-    <>
-      <button className="text-button" onClick={back}>
-        {t("‹ My requests", "طلباتي ›")}
-      </button>
-      <section className="panel">
-        <p className="kicker">{t(...services[data.service])}</p>
-        <h1 dir="auto">{data.destination}</h1>
-        <dl className="my-4 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">
-          <div>
-            <dt className="text-xs text-fg-muted">{t("Travel date", "تاريخ السفر")}</dt>
-            <dd className="mt-0.5 text-sm font-semibold">{shortDate(data.departure, ar)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-fg-muted">{t("Travellers", "المسافرون")}</dt>
-            <dd className="mt-0.5 text-sm font-semibold">{data.travellers}</dd>
-          </div>
-          {data.rooms && (
-            <div>
-              <dt className="text-xs text-fg-muted">{t("Rooms", "الغرف")}</dt>
-              <dd className="mt-0.5 text-sm font-semibold">{data.rooms}</dd>
-            </div>
-          )}
-          {data.preferredCurrency && (
-            <div>
-              <dt className="text-xs text-fg-muted">{t("Preferred currency", "العملة المفضلة")}</dt>
-              <dd className="mt-0.5 text-sm font-semibold"><bdi>{data.preferredCurrency}</bdi></dd>
-            </div>
-          )}
-        </dl>
-        {data.flightSearch?.legs?.length ? (
-          <ol className="mb-4 space-y-2">
-            {data.flightSearch.legs.map((leg, i) => (
-              <li key={i} className="flex flex-wrap justify-between gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm">
-                <strong><bdi>{leg.from} → {leg.to}</bdi></strong>
-                <span>{shortDate(leg.date, ar)}</span>
-              </li>
-            ))}
-          </ol>
-        ) : null}
-        {showStatus ? <RequestStatusTimeline trip={data} /> : (
-          <div className="status-strip">
-            <span aria-hidden="true">●</span>
-            {t(...progressFor(data).label)}
-          </div>
-        )}
-        {data.confirmation && (
-          <section className="offer">
-            <h2>{t("Booking confirmation", "تأكيد الحجز")}</h2>
-            <p dir="auto">{data.confirmation.supplier}</p>
-            <small>{t("Supplier reference", "مرجع المورد")}</small>
-            <strong dir="ltr">{data.confirmation.reference}</strong>
-            <p dir="auto">{data.confirmation.itinerary}</p>
-          </section>
-        )}
-        {quotePanel}
-        {!showStatus && <RequestStatusTimeline trip={data} />}
-        {attachmentForm}
-        {data.passportPhotoReceived && <p>{t("Passport photo received", "تم استلام صورة جواز السفر")}</p>}
-      </section>
-      <section className="panel">
-        <h2>{t("Conversation", "المحادثة")}</h2>
-        <button type="button" className="primary" onClick={openConversation}>
-          {t("Message the travel desk", "راسل مكتب السفر")}
-        </button>
-        <button type="button" className="text-button" onClick={refresh} disabled={busy}>
-          {t("Refresh travel file", "تحديث ملف السفر")}
-        </button>
-      </section>
-      {alert}
-    </>
+  return (
+    <BookingDetail
+      trip={data}
+      quote={quotePanel}
+      attachment={attachmentForm}
+      alert={alert}
+      showStatus={Boolean(showStatus)}
+      onBack={back}
+      onRefresh={refresh}
+      onConversation={openConversation}
+      onRebook={() => rebook(data)}
+    />
   );
 }

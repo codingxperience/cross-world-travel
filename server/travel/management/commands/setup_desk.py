@@ -30,6 +30,11 @@ class Command(BaseCommand):
             "delete_publishedflight",
             "add_confirmation",
             "view_confirmation",
+            "view_traveloffer",
+            "add_traveloffer",
+            "change_traveloffer",
+            "delete_traveloffer",
+            "view_apprating",
         ]
         role.permissions.set(
             Permission.objects.filter(

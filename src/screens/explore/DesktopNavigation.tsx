@@ -158,7 +158,7 @@ export function DesktopMasthead({
           className="travel-masthead-brand"
           aria-label={L({ en: "Cross World Travel home", ar: "الصفحة الرئيسية لكروس وورلد للسفر" })}
         >
-          <LogoMark tone="light" className="w-14 shrink-0" />
+          <LogoMark tone="dark" className="w-14 shrink-0" />
           <span>
             {L({ en: "Cross World", ar: "كروس وورلد" })}
             <small>{L({ en: "Travel & Tourism", ar: "للسفر والسياحة" })}</small>
@@ -262,7 +262,7 @@ export function DesktopFooter() {
     <footer className="travel-web-footer">
       <div className="travel-footer-inner">
         <div>
-          <LogoMark tone="light" className="w-8" />
+          <LogoMark tone="dark" className="w-8" />
           <strong>{t("brand.company")}</strong>
         </div>
         <a href="/privacy">{L({ en: "Privacy policy", ar: "سياسة الخصوصية" })}</a>

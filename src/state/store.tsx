@@ -18,6 +18,8 @@ export type AppState = {
   lang: Lang
   navStyle: NavStyle
   currency: 'USD' | 'GBP'
+  /** ISO 3166 country the traveller chose in Profile, or null until they choose one. */
+  region: string | null
   demoPhone: string
   servicesOpen: boolean
   saved: string[]
@@ -38,6 +40,7 @@ export type AppState = {
 type Action =
   | { type: 'DEMO_PHONE'; phone: string }
   | { type: 'SET_CURRENCY'; currency: 'USD'|'GBP' }
+  | { type: 'SET_REGION'; region: string }
   | { type: 'SET_PHASE'; phase: Phase }
   | { type: 'AUTH_GO'; screen: AuthScreen; dir: 1 | -1 }
   | { type: 'SIGN_IN' }
@@ -71,7 +74,7 @@ type Action =
 
 const PREFS_KEY = 'crossworld.prefs'
 
-function readPrefs(): { lang?: Lang; navStyle?: NavStyle; currency?: string } {
+function readPrefs(): { lang?: Lang; navStyle?: NavStyle; currency?: string; region?: string } {
   try {
     return JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? '{}')
   } catch {
@@ -108,6 +111,7 @@ function createInitialState(live: boolean): AppState {
     nextKey: 1,
     lang: langParam === 'ar' || langParam === 'en' ? langParam : (prefs.lang ?? 'en'),
     currency: prefs.currency === 'USD' ? 'USD' : 'GBP',
+    region: typeof prefs.region === 'string' && /^[A-Z]{2}$/.test(prefs.region) ? prefs.region : null,
     demoPhone: '',
     navStyle: navParam === 'orbit' || navParam === 'capsule' || navParam === 'ticket' ? navParam : (prefs.navStyle ?? 'orbit'),
     servicesOpen: false,
@@ -156,6 +160,8 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, lang: action.lang }
     case 'DEMO_PHONE': return {...state,demoPhone:action.phone}
     case 'SET_CURRENCY': return {...state,currency:action.currency}
+    case 'SET_REGION':
+      return { ...state, region: action.region }
     case 'SET_NAV_STYLE':
       return { ...state, navStyle: action.navStyle }
     case 'SET_SERVICES_OPEN':
@@ -236,7 +242,10 @@ export function StoreProvider({ children, live = false }: { children: ReactNode;
   // Remember language and navigation style, and mirror them into the URL so links can be shared.
   useEffect(() => {
     try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify({ lang: state.lang, navStyle: state.navStyle, currency: state.currency }))
+      window.localStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({ lang: state.lang, navStyle: state.navStyle, currency: state.currency, region: state.region ?? undefined }),
+      )
     } catch {
       // Storage can be unavailable in private browsing; preferences then last for the session.
     }
@@ -245,7 +254,7 @@ export function StoreProvider({ children, live = false }: { children: ReactNode;
     url.searchParams.set('lang', state.lang)
     url.searchParams.set('nav', state.navStyle)
     window.history.replaceState(null, '', url)
-  }, [state.lang, state.navStyle, state.currency, live])
+  }, [state.lang, state.navStyle, state.currency, state.region, live])
 
   // The concierge reads the traveller's latest message, types, then replies.
   const lastMessage = state.chat[state.chat.length - 1]

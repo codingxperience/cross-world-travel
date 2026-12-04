@@ -68,7 +68,7 @@ export function progressFor(trip: Detail, asOf?: StatusUpdate): Progress {
   return { label, steps, active: accepted && payment && !paid && !quote?.expired ? 2 : -1, note: latest?.note };
 }
 
-function Segments({ progress }: { progress: Progress }) {
+export function Segments({ progress }: { progress: Progress }) {
   const t = useText();
   return (
     <>
@@ -122,18 +122,14 @@ export function RequestStatusCard({ trip, onOpen, update }: { trip: Detail; onOp
   );
 }
 
-export function RequestStatusTimeline({ trip }: { trip: Detail }) {
+/** Every milestone of a request, with when it happened and the desk's latest note. */
+export function RequestStatusSteps({ trip }: { trip: Detail }) {
   const t = useText();
   const progress = progressFor(trip);
   const format = new Intl.DateTimeFormat(t("en-GB", "ar"), { dateStyle: "medium", timeStyle: "short" });
   return (
-    <section className="offer mt-5" aria-labelledby="request-status-heading">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="request-status-heading">{t("Request status", "حالة الطلب")}</h2>
-        <small className="tabular-nums text-fg-muted"><bdi>{trip.reference}</bdi></small>
-      </div>
-      <Segments progress={progress} />
-      <ol className="mt-4 space-y-4">
+    <div>
+      <ol className="space-y-4">
         {progress.steps.map((step, index, steps) => {
           const declined = progress.declined && index === steps.length - 1;
           return (
@@ -150,11 +146,11 @@ export function RequestStatusTimeline({ trip }: { trip: Detail }) {
         })}
       </ol>
       {progress.note && (
-        <div className="mt-3 rounded-xl bg-white/5 px-3 py-2">
-          <small>{t("Latest desk note", "آخر ملاحظة من المكتب")}</small>
-          <p className="mt-1 text-sm" dir="auto">{progress.note}</p>
+        <div className="mt-4 rounded-2xl bg-white/5 px-4 py-3">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.1em] text-fg-subtle">{t("Latest desk note", "آخر ملاحظة من المكتب")}</p>
+          <p className="mt-1 text-sm leading-relaxed text-fg-muted" dir="auto">{progress.note}</p>
         </div>
       )}
-    </section>
+    </div>
   );
 }

@@ -1,15 +1,15 @@
 .travel-web {
-  --web-ink: #182e3b;
-  --web-secondary: #465c66;
-  --web-paper: #fbfaf6;
-  --web-white: #fff;
-  --web-blue: #164589;
-  --web-active: #eef2f5;
-  --web-line: #d8dedb;
+  --web-ink: var(--color-fg);
+  --web-secondary: var(--color-fg-muted);
+  --web-paper: var(--color-ink-900);
+  --web-panel: var(--color-ink-800);
+  --web-blue: var(--color-sky);
+  --web-active: var(--color-ink-700);
+  --web-line: var(--color-ink-500);
   --web-header: 76px;
   --web-gutter: clamp(24px, 4.8vw, 80px);
   --web-measure: 83rem;
-  --web-accent: #a9471c;
+  --web-accent: var(--color-orange-300);
   --web-display: Georgia, "Cairo", serif;
 }
 
@@ -18,7 +18,7 @@
   z-index: 4;
   height: var(--web-header);
   border-bottom: 1px solid var(--web-line);
-  background: #fff;
+  background: var(--web-panel);
   color: var(--web-ink);
 }
 
@@ -50,7 +50,7 @@
 .travel-masthead-brand {
   min-height: 44px;
   gap: 9px;
-  color: #173856;
+  color: var(--web-ink);
   white-space: nowrap;
   font-weight: 780;
   font-size: 1.2rem;
@@ -103,7 +103,7 @@
   inset-inline: 0;
   bottom: 2px;
   height: 2px;
-  background: #e9783a;
+  background: var(--color-brand-orange);
 }
 
 .travel-service-menu {
@@ -119,7 +119,7 @@
   width: max-content;
   min-width: 190px;
   padding: 6px;
-  background: #fff;
+  background: var(--web-panel);
   border: 1px solid var(--web-line);
   border-radius: 12px;
   box-shadow: 0 12px 36px rgb(15 39 54 / 14%);
@@ -159,7 +159,7 @@
   background: var(--web-active);
 }
 .travel-masthead-actions .travel-account-link {
-  border: 1px solid #c5d1d7;
+  border: 1px solid var(--web-line);
   padding-inline: 14px;
 }
 .travel-account-menu {
@@ -204,9 +204,9 @@
   top: calc(100% + 8px);
   width: min(340px, calc(100vw - 32px));
   padding: 8px;
-  border: 1px solid #dce3e8;
+  border: 1px solid var(--web-line);
   border-radius: 15px;
-  background: #fff;
+  background: var(--web-panel);
   box-shadow: 0 16px 42px rgb(15 39 54 / 18%);
   color: var(--web-ink);
 }
@@ -216,7 +216,7 @@
   gap: 12px;
   padding: 12px;
   border-radius: 10px;
-  background: #f3f6f8;
+  background: var(--web-active);
 }
 .travel-account-avatar-large {
   width: 40px;
@@ -235,7 +235,7 @@
   white-space: nowrap;
 }
 .travel-account-identity strong { font-size: 0.93rem; }
-.travel-account-identity small { color: #61727c; font-size: 0.78rem; }
+.travel-account-identity small { color: var(--web-secondary); font-size: 0.78rem; }
 .travel-account-popover nav {
   display: grid;
   gap: 2px;
@@ -257,7 +257,7 @@
   color: var(--web-blue);
 }
 .travel-account-popover nav > button {
-  border-top: 1px solid #e6ebed;
+  border-top: 1px solid var(--web-line);
   border-radius: 0 0 8px 8px;
   margin-top: 4px;
   padding-top: 5px;
@@ -411,12 +411,7 @@
 .travel-results-surface {
   color: var(--web-ink);
   background: var(--web-paper);
-  --color-ink-900: var(--web-paper);
-  --color-ink-800: #eef2f5;
-  --color-ink-950: #152236;
-  --color-fg: var(--web-ink);
-  --color-fg-muted: var(--web-secondary);
-  --color-fg-subtle: #51636c;
+  color-scheme: dark;
 }
 .travel-public-surface :where(a, button, summary):focus-visible,
 .travel-masthead :where(a, button, summary):focus-visible {
@@ -463,14 +458,14 @@
   place-items: center;
   border: 1px solid #d5dddf;
   border-radius: 50%;
-  color: #fff;
-  background: #173b56;
+  color: var(--color-ink-950);
+  background: var(--color-brand-orange);
   box-shadow: 0 8px 24px rgb(10 35 52 / 22%);
   transition: background-color 160ms ease, transform 160ms ease;
 }
 .travel-back-to-top:hover {
   transform: translateY(-2px);
-  background: #0d2c45;
+  background: var(--color-orange-400);
 }
 .travel-back-to-top:focus-visible {
   outline: 3px solid #e9783a;
@@ -590,25 +585,25 @@
     .flight-search-leg label
   ) {
   min-height: 65px;
-  border: 1px solid #c9d2d4;
+  border: 1px solid var(--web-line);
   border-radius: 9px;
-  background: #fff;
+  background: var(--web-panel);
 }
 .travel-web-catalog
   :is(.flight-search-field, .hotel-search-form > button:not([type="submit"])):hover {
   border-color: #8299a7;
-  background: #f4f7f7;
+  background: var(--web-active);
 }
 .travel-web-catalog .flight-search-modes {
   width: min(100%, 24rem);
   margin-bottom: 2px;
   border-radius: 8px;
-  border-color: #d9dfdd;
-  background: #eeefeb;
+  border-color: var(--web-line);
+  background: var(--web-paper);
 }
 .travel-web-catalog .flight-search-modes [aria-hidden="true"] {
   border-radius: 5px;
-  background: #fff;
+  background: var(--web-panel);
   box-shadow: 0 1px 4px #21384b20;
 }
 .travel-web-catalog .flight-search-modes button[aria-checked="true"] {
@@ -632,11 +627,11 @@
   width: 34px;
   height: 34px;
   color: var(--web-blue);
-  border-color: #bbc8ca;
-  background: #fff;
+  border-color: var(--web-line);
+  background: var(--web-panel);
 }
 .travel-web-catalog .flight-search-swap:disabled {
-  color: #637980;
+  color: var(--color-fg-muted);
 }
 .travel-web-catalog .flight-search-actions label,
 .travel-web-catalog .flight-search-leg label {
@@ -645,14 +640,14 @@
 .travel-web-catalog .flight-search-leg,
 .travel-web-catalog .flight-search-leg input {
   border-color: var(--web-line);
-  color-scheme: light;
+  color-scheme: dark;
 }
 .travel-web-catalog .flight-search-error,
 .travel-web-catalog .flight-search-legs .flight-search-remove {
-  color: #9d2f20;
+  color: var(--color-danger);
 }
 .travel-web-catalog .flight-search-legs > button {
-  background: white;
+  background: var(--web-panel);
   border-color: var(--web-line);
   color: var(--web-blue);
 }
@@ -661,12 +656,12 @@
   height: auto;
   padding-inline: 25px;
   border-radius: 8px;
-  color: #fff;
-  background: #173b56;
+  color: var(--color-ink-950);
+  background: var(--color-brand-orange);
   box-shadow: none;
 }
 .travel-web-catalog :is(.flight-search-form, .hotel-search-form) button[type="submit"]:hover {
-  background: #0d2c45;
+  background: var(--color-orange-400);
 }
 
 .travel-web-section {
@@ -693,7 +688,7 @@
   overflow: hidden;
   aspect-ratio: 1.7;
   border-radius: 6px;
-  background: #dce4e1;
+  background: var(--web-active);
 }
 .travel-destination-text {
   display: flex;
@@ -756,7 +751,7 @@
 }
 .travel-web-footer {
   border-top: 1px solid var(--web-line);
-  background: #f1f1ed;
+  background: var(--color-ink-950);
 }
 .travel-footer-inner,
 .travel-footer-inner > div {
@@ -804,15 +799,15 @@
 .travel-results-surface :is(.hotel-results, .flight-results-list) .rounded-\[24px\] {
   border-color: var(--web-line);
   color: var(--web-blue);
-  background: #fff;
+  background: var(--web-panel);
 }
 
 .travel-results-surface .flight-checkout-notice {
   border: 1px solid #f0d28e;
   border-radius: 15px;
   padding: 13px 15px;
-  color: #20354b;
-  background: #fff8e6;
+  color: var(--color-warning);
+  background: #33291d;
 }
 
 .travel-results-surface .flight-checkout-notice p,
@@ -829,12 +824,12 @@
 
 .travel-results-surface .flight-offer-summary-leg {
   border-color: var(--web-line);
-  background: #f8fafc;
+  background: var(--web-paper);
 }
 
 .travel-results-surface .flight-search-summary {
   border-color: var(--web-line);
-  background: #fff;
+  background: var(--web-panel);
 }
 
 .travel-results-surface .flight-search-summary > div > span,
@@ -852,7 +847,7 @@
 }
 
 .travel-results-surface .flight-results-eyebrow {
-  color: #6a7f99;
+  color: var(--web-secondary);
 }
 
 .travel-results-surface .flight-mobile-filter-trigger,
@@ -863,7 +858,7 @@
 
 .travel-results-surface .flight-sort-options {
   border-color: var(--web-line);
-  background: #f3f6fa;
+  background: var(--web-paper);
 }
 
 .travel-results-surface .flight-sort-options button.is-active {
@@ -876,7 +871,7 @@
 }
 
 .travel-results-surface .flight-offer-plane {
-  background: #f8fafc;
+  background: var(--web-paper);
 }
 
 .travel-results-surface .flight-offer-refund-badge {
@@ -911,7 +906,7 @@
 }
 
 .travel-results-surface .flight-results-list > button:last-child {
-  border-color: #bdcce0;
+  border-color: var(--web-line);
   color: var(--web-blue);
   background: var(--web-active);
 }
@@ -1090,9 +1085,9 @@
     grid-area: form;
     margin-top: clamp(16px, 1.7vw, 24px);
     padding: clamp(15px, 1.8vw, 24px);
-    border: 1px solid rgb(255 255 255 / 0.52);
+    border: 1px solid var(--web-line);
     border-radius: 20px;
-    background: rgb(255 255 255 / 0.96);
+    background: var(--web-paper);
     box-shadow: 0 20px 52px rgb(5 22 36 / 0.22);
   }
 
@@ -1145,79 +1140,14 @@
   .travel-web .travel-device[data-screen="new"] .desk > .panel > form > :is(label, .pair, ol, .error, button) { min-width: 0; }
   .travel-web .travel-device[data-screen="new"] .desk > .panel > form > :is(label:nth-of-type(1), label:nth-of-type(2), label:last-of-type, .error, button) { grid-column: 1 / -1; }
 
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-screen,
   .travel-web .travel-device[data-screen="requests"] .wide-trip-list {
     width: min(100%, 88rem);
     margin-inline: auto;
     padding-inline: clamp(24px, 4vw, 64px);
   }
 
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-screen {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
-    align-items: start;
-    column-gap: clamp(20px, 2.2vw, 32px);
-    row-gap: 22px;
-    padding-block: 42px 72px;
-  }
-
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-identity,
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-stats,
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-about,
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-signout {
-    grid-column: 1 / -1;
-  }
-
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-identity {
-    min-height: 158px;
-    justify-content: center;
-    border: 1px solid rgb(255 255 255 / 0.09);
-    border-radius: 24px;
-    background: linear-gradient(118deg, rgb(22 69 137 / 0.28), rgb(255 255 255 / 0.025) 70%);
-  }
-
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-travel { grid-column: 1; grid-row: 2; }
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-preferences { grid-column: 2; grid-row: 2; }
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-help { grid-column: 1; grid-row: 3; }
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-account { grid-column: 2; grid-row: 3; }
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-preferences { min-width: 0; }
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-screen > .wide-profile-group {
-    align-self: start;
-  }
-
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-about > div {
-    display: grid;
-    grid-template-columns: minmax(115px, 0.38fr) minmax(0, 1fr);
-    align-items: center;
-    column-gap: 28px;
-    padding: 22px clamp(22px, 4vw, 48px);
-    text-align: start;
-  }
-
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-about > div > :first-child {
-    justify-self: center;
-    width: 112px;
-  }
-
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-about > div > :nth-child(2) {
-    margin-top: 0;
-  }
-
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-about > div > :nth-child(3) {
-    grid-column: 2;
-    margin-top: 6px;
-  }
-
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-stats {
-    max-width: 46rem;
-    justify-self: center;
-  }
-
-  .travel-web .travel-device[data-screen="requests"] .wide-trip-list > h1,
-  .travel-web .travel-device[data-screen="requests"] .wide-trip-list > [role="tablist"] {
-    max-width: 58rem;
-    margin-inline: auto;
+  .travel-web .travel-device[data-screen="requests"] .wide-trip-list > [role="radiogroup"] {
+    max-width: 26rem;
   }
 
   .travel-web .travel-device[data-screen="requests"] .wide-trip-grid {
@@ -1503,8 +1433,6 @@
   .travel-web .travel-device[data-screen="holidays"] .wide-holiday-grid,
   .travel-web .travel-device[data-screen="umrah"] .wide-umrah-packages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .travel-web .wide-egypt-hero { height: clamp(260px, 30vw, 320px) !important; }
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-screen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .travel-web .travel-device[data-screen="profile"] .wide-profile-about { grid-column: 1 / -1; }
   .travel-web .travel-device[data-screen="search"] .wide-search-destinations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .travel-web .travel-support-workspace { grid-template-columns: minmax(240px, 0.42fr) minmax(0, 1fr); }
 }
@@ -1651,4 +1579,93 @@
 @keyframes auth-scenic-drift {
   from { transform: scale(1.04) translate3d(-0.4%, 0, 0); }
   to { transform: scale(1.13) translate3d(0.4%, -0.5%, 0); }
+}
+
+/* Traveller profile and trip file on desktop. */
+@media (min-width: 768px) {
+  .travel-web .travel-device[data-screen="profile"] .live-profile {
+    width: min(100%, 76rem);
+    margin-inline: auto;
+    padding: 36px clamp(24px, 4vw, 56px) 72px;
+  }
+
+  .travel-web .live-profile-identity {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 28px;
+    padding: 28px 32px;
+    text-align: start;
+    border: 1px solid rgb(255 255 255 / 0.09);
+    border-radius: 28px;
+    background: linear-gradient(118deg, rgb(22 69 137 / 0.32), rgb(255 255 255 / 0.025) 70%);
+  }
+
+  .travel-web .live-profile-name { margin-top: 0; }
+  .travel-web .live-profile-name [role="status"] { align-items: flex-start; }
+  .travel-web .live-profile-actions { width: 20rem; margin-top: 0; }
+
+  /* Pair the short groups with the tall ones so both columns end together. */
+  .travel-web .live-profile-groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "account preferences"
+      "offers preferences"
+      "payments about"
+      "help about";
+    align-items: start;
+    column-gap: 28px;
+  }
+
+  .travel-web .live-profile-groups > section { margin-top: 0; padding-top: 28px; }
+  .travel-web .live-profile-account { grid-area: account; }
+  .travel-web .live-profile-offers { grid-area: offers; }
+  .travel-web .live-profile-payments { grid-area: payments; }
+  .travel-web .live-profile-preferences { grid-area: preferences; }
+  .travel-web .live-profile-help { grid-area: help; }
+  .travel-web .live-profile-about { grid-area: about; }
+
+  .travel-web .live-profile-signout {
+    display: flex;
+    width: min(100%, 24rem);
+    margin-inline: auto;
+  }
+
+  .travel-web .travel-device[data-screen="trip"] .trip-hero {
+    width: min(calc(100% - 48px), 76rem);
+    height: 360px;
+    margin: 24px auto 8px;
+    border-radius: 28px;
+  }
+}
+
+/* Trip file: the main record beside check-in and help, aligned with the hero. */
+@media (min-width: 1024px) {
+  .travel-web .travel-device[data-screen="trip"] .trip-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    align-items: start;
+    gap: 20px;
+    width: min(calc(100% - 48px), 76rem);
+    max-width: none;
+    padding-inline: 0;
+  }
+
+  .travel-web .travel-device[data-screen="trip"] :is(.trip-main, .trip-side) {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .travel-web .travel-device[data-screen="trip"] .trip-side {
+    position: sticky;
+    top: 16px;
+  }
+
+  .travel-web .travel-device[data-screen="trip"] .trip-hero-copy {
+    max-width: none;
+    padding-inline: 32px;
+  }
 }

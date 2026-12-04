@@ -7,6 +7,7 @@ from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig, TooManyFieldsSent, TooManyFilesSent
 from django.db import connection, transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from .api import Invalid, endpoint, fields, text
@@ -16,6 +17,8 @@ from .models import (
     ApprovalCountry,
     Attachment,
     Confirmation,
+    DuffelFlightBooking,
+    DuffelStayBooking,
     EgyptApprovalApplication,
     EgyptApprovalGuardian,
     EgyptApprovalPrice,
@@ -23,6 +26,7 @@ from .models import (
     FlightTicket,
     Message,
     MessageMedia,
+    Quote,
     Trip,
     TripPassportPhoto,
 )
@@ -86,7 +90,10 @@ def list_trips(request, data):
     if not 1 <= page <= 10000:
         raise Invalid("Invalid page.")
     start = (page - 1) * 20
-    trips = Trip.objects.filter(owner=request.actor)
+    trips = Trip.objects.filter(owner=request.actor).annotate(
+        confirmed=Exists(Confirmation.objects.filter(trip=OuterRef("pk"))),
+        quoted=Exists(Quote.objects.filter(trip=OuterRef("pk"))),
+    )
     period = request.GET.get("period")
     if period == "upcoming":
         trips = trips.filter(departure__gte=timezone.localdate()).order_by("departure", "id")
@@ -95,7 +102,10 @@ def list_trips(request, data):
     elif period:
         raise Invalid("Choose upcoming or past trips.")
     rows = list(trips[start : start + 21])
-    return {"trips": [summary(t) for t in rows[:20]], "more": len(rows) > 20}
+    return {
+        "trips": [{**summary(t), "confirmed": t.confirmed, "quoted": t.quoted} for t in rows[:20]],
+        "more": len(rows) > 20,
+    }
 
 
 @endpoint("POST", private=True)
@@ -289,6 +299,41 @@ def message_rows(rows, *, native=False):
     return messages
 
 
+def booked_flight(trip):
+    """Airline and record locator for an online flight booking, used for airline check-in."""
+    row = (
+        DuffelFlightBooking.objects.filter(trip=trip, status=DuffelFlightBooking.Status.BOOKED)
+        .values("supplier", "booking_reference")
+        .first()
+    )
+    return {"airline": row["supplier"], "reference": row["booking_reference"]} if row else None
+
+
+def booked_stay(trip):
+    """Arrival details the property shared for an online stay booking."""
+    row = (
+        DuffelStayBooking.objects.filter(trip=trip, status=DuffelStayBooking.Status.BOOKED)
+        .values(
+            "accommodation", "check_in", "check_out", "check_in_information",
+            "key_collection_instructions", "booking_reference",
+        )
+        .first()
+    )
+    if not row:
+        return None
+    times = row["check_in_information"] if isinstance(row["check_in_information"], dict) else {}
+    return {
+        "accommodation": row["accommodation"],
+        "checkIn": row["check_in"].isoformat(),
+        "checkOut": row["check_out"].isoformat(),
+        "checkInAfter": times.get("check_in_after_time"),
+        "checkInBefore": times.get("check_in_before_time"),
+        "checkOutBefore": times.get("check_out_before_time"),
+        "keyCollection": row["key_collection_instructions"] or None,
+        "reference": row["booking_reference"] or None,
+    }
+
+
 @endpoint("GET", private=True)
 def detail(request, data, trip_id):
     trip = owned(request, trip_id)
@@ -313,6 +358,8 @@ def detail(request, data, trip_id):
         "confirmation": Confirmation.objects.filter(trip=trip)
         .values("supplier", "reference", "itinerary", "created")
         .first(),
+        "flightBooking": booked_flight(trip) if trip.service == "flight" else None,
+        "stayBooking": booked_stay(trip) if trip.service == "hotel" else None,
         "attachmentRequested": trip.attachment_requested,
         "attached": Attachment.objects.filter(trip=trip).exists(),
         "passportPhotoReceived": TripPassportPhoto.objects.filter(trip=trip).exists(),

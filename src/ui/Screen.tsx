@@ -74,9 +74,11 @@ type ScreenHeaderProps = {
   hideBack?: boolean
   /** Large title shown below the bar, collapsing into the bar as the screen scrolls. */
   largeTitle?: ReactNode
+  /** Constrains the bar and large title, for screens whose content is centred on wide displays. */
+  contentClassName?: string
 }
 
-export function ScreenHeader({ title, subtitle, actions, onBack, hideBack, largeTitle }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, actions, onBack, hideBack, largeTitle, contentClassName }: ScreenHeaderProps) {
   const { t } = useI18n()
   const { pop } = useNav()
   const { scrollY } = useScreenScroll()
@@ -91,7 +93,7 @@ export function ScreenHeader({ title, subtitle, actions, onBack, hideBack, large
           style={{ opacity: backdrop }}
           className="absolute inset-0 border-b border-white/[0.06] bg-ink-900/80 backdrop-blur-xl backdrop-saturate-150"
         />
-        <div className="relative grid h-[calc(var(--sat)+56px)] grid-cols-[96px_1fr_96px] items-end px-4 pb-1.5">
+        <div className={cn('relative grid h-[calc(var(--sat)+56px)] grid-cols-[96px_1fr_96px] items-end px-4 pb-1.5', contentClassName)}>
           <div className="flex h-11 items-center">
             {!hideBack && (
               <IconButton label={t('common.back')} onClick={onBack ?? pop}>
@@ -106,7 +108,7 @@ export function ScreenHeader({ title, subtitle, actions, onBack, hideBack, large
           <div className="flex h-11 items-center justify-end gap-2">{actions}</div>
         </div>
       </header>
-      {largeTitle && <div className="px-5 pb-2 pt-1">{largeTitle}</div>}
+      {largeTitle && <div className={cn('px-5 pb-2 pt-1', contentClassName)}>{largeTitle}</div>}
     </>
   )
 }
