@@ -1,7 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "container",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "crons": [
     {
       "path": "/internal/cron/mail",
@@ -10,6 +12,10 @@
     {
       "path": "/internal/cron/prune",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/internal/cron/account-release",
+      "schedule": "*/2 * * * *"
     }
   ]
 }

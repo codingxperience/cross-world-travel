@@ -16,6 +16,7 @@ from . import (
     stays,
     trips,
 )
+from . import account_release
 from .deployment import redirect_legacy_page
 
 
@@ -84,6 +85,8 @@ urlpatterns = [
     path("payments/flutterwave/flight-return/<uuid:booking_id>", flight_booking.return_to_booking, name="flutterwave-flight-return"),
     path("payments/flutterwave/stay-return/<uuid:booking_id>", stays.return_to_stay, name="flutterwave-stay-return"),
     path("payments/flutterwave/webhook", payments.webhook),
+    path("internal/cron/account-release", account_release.run),
+    path("internal/account-release-ready", account_release.readiness),
     path("internal/cron/mail", cron.mail),
     path("internal/cron/prune", cron.prune),
     path("staff/", admin.site.urls),
