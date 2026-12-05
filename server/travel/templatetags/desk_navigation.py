@@ -1,6 +1,35 @@
 from django import template
+from django.contrib import admin
+from django.urls import reverse
+from django.utils import timezone
+
+from travel.models import DuffelFlightBooking, DuffelStayBooking, QuotePayment, Trip
 
 register = template.Library()
+
+
+@register.inclusion_tag("admin/desk_overview.html", takes_context=True)
+def desk_overview(context):
+    request = context["request"]
+    queues = []
+    for model, label in (
+        (DuffelFlightBooking, "Flight orders"),
+        (DuffelStayBooking, "Stay orders"),
+        (QuotePayment, "Quote payments"),
+    ):
+        tool = admin.site.get_model_admin(model)
+        if tool.has_module_permission(request) and tool.has_view_permission(request):
+            rows = tool.get_queryset(request).filter(status=model.Status.REVIEW)
+            url = reverse(f"admin:travel_{model._meta.model_name}_changelist")
+            queues.append({"label": label, "count": rows.count(), "url": f"{url}?status__exact=review"})
+
+    trips = admin.site.get_model_admin(Trip)
+    can_view_trips = trips.has_module_permission(request) and trips.has_view_permission(request)
+    recent = (
+        trips.get_queryset(request).only("id", "destination", "departure", "service")
+        .order_by("-created", "-id")[:4] if can_view_trips else ()
+    )
+    return {"today": timezone.localdate(), "queues": queues, "recent": recent, "can_view_trips": can_view_trips}
 
 # Django supplies only models and actions available to the signed-in staff member.
 SECTIONS = (

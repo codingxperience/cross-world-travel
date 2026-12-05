@@ -22,7 +22,7 @@ const flightPlaces: PlaceCard[] = ["cairo", "istanbul", "marrakech", "capetown"]
 const flightHeroWords = [
   { en: "fly", ar: "ستسافر" },
   { en: "wander", ar: "ستتجول" },
-  { en: "explore", ar: "ستستكشف" },
+  { en: "land", ar: "ستهبط" },
 ];
 
 const stayPlaces: PlaceCard[] = HOTEL_CITIES.map((city) => {

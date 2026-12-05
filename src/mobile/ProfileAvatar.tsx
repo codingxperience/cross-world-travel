@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, LoaderCircle, UserRound } from "lucide-react";
+import { Camera, LoaderCircle } from "lucide-react";
 import { api, apiBlob } from "./api";
 import { mediaFeedback, prepareBrowserPhoto, selectAndroidPhoto, usesAndroidMedia } from "./media";
 import { useText } from "./ui";
 
-export function ProfileAvatar() {
+export function ProfileAvatar({ name }: { name: string }) {
   const t = useText();
   const input = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<Blob | null>(null);
@@ -12,6 +12,8 @@ export function ProfileAvatar() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join("").toLocaleUpperCase();
 
   useEffect(() => {
     let active = true;
@@ -28,7 +30,7 @@ export function ProfileAvatar() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     const url = photo ? URL.createObjectURL(photo) : null;
@@ -80,7 +82,7 @@ export function ProfileAvatar() {
           {src ? (
             <img src={src} alt={t("Your profile photo", "صورة ملفك الشخصي")} className="size-full object-cover" />
           ) : (
-            <UserRound aria-hidden className="size-12 text-white" />
+            <span aria-hidden className="text-3xl font-semibold text-white">{initials}</span>
           )}
         </span>
         <input
@@ -115,7 +117,13 @@ export function ProfileAvatar() {
           {t("Remove photo", "أزل الصورة")}
         </button>
       )}
-      {feedback && <p role="alert" className="mt-3 max-w-sm text-sm text-danger">{feedback}</p>}
+      {feedback && <p role="alert" className="mt-3 max-w-sm text-sm text-fg-muted">{feedback}
+        {loadFailed && <button type="button" className="ms-2 underline" onClick={() => {
+          setLoadFailed(false);
+          setBusy(true);
+          setAttempt(value => value + 1);
+        }}>{t("Try again", "حاول مجدداً")}</button>}
+      </p>}
     </div>
   );
 }

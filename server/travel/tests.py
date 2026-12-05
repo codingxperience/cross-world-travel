@@ -8,6 +8,7 @@ import wave
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -663,6 +664,22 @@ class TravelTests(TestCase):
         self.assertContains(home, "Staff and access")
         self.assertNotContains(travel, "Staff and access")
         self.assertContains(travel, "Published flights")
+
+    def test_desk_overview_respects_staff_roles(self):
+        trip = self.trip()
+        self.other.is_staff = True
+        self.other.save(update_fields=["is_staff"])
+        self.other.user_permissions.add(Permission.objects.get(codename="view_duffelflightbooking"))
+        self.client.force_login(self.other)
+        home = self.client.get("/staff/")
+        self.assertContains(home, 'href="/staff/travel/duffelflightbooking/?status__exact=review"')
+        self.assertNotContains(home, "Recent traveller requests")
+        self.assertNotContains(home, trip.destination)
+        self.assertNotContains(home, "Stay orders")
+        self.other.user_permissions.add(Permission.objects.get(codename="view_trip"))
+        home = self.client.get("/staff/")
+        self.assertContains(home, f'href="/staff/travel/trip/{trip.pk}/change/"')
+        self.assertContains(home, trip.destination)
 
     def test_voice_message_accepts_short_recordings_and_is_private(self):
         trip = self.trip()

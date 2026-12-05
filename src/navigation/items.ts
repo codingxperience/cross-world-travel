@@ -1,12 +1,14 @@
 import { BedDouble, Compass, Headset, Plane, ShieldCheck, Stamp, TicketsPlane, TreePalm, UserRound, type LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
+import { Capacitor } from '@capacitor/core'
 import type { TKey } from '@/lib/i18n'
 import type { ServiceId, Tab } from '@/state/routes'
 import { useAppState } from '@/state/store'
 import { KaabaIcon } from '@/ui/Icons'
 
+const native = Capacitor.isNativePlatform()
 export const TABS: { id: Tab; icon: LucideIcon; label: TKey }[] = [
-  { id: 'explore', icon: Compass, label: 'nav.explore' },
+  { id: 'explore', icon: native ? Compass : Plane, label: native ? 'nav.explore' : 'service.flights' },
   { id: 'trips', icon: TicketsPlane, label: 'nav.trips' },
   { id: 'support', icon: Headset, label: 'nav.support' },
   { id: 'profile', icon: UserRound, label: 'nav.profile' },

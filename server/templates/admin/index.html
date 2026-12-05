@@ -1,4 +1,12 @@
 {% extends "admin/base_site.html" %}
+{% load desk_navigation %}
 {% block nav-sidebar %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content_title %}{% endblock %}
 {% block title %}Travel operations | Cross World Travel desk{% endblock %}
-{% block content %}{% include "admin/desk_directory.html" with heading="Travel operations" %}{% endblock %}
+{% block content %}
+  <div class="desk-home">
+    {% desk_overview %}
+    {% include "admin/desk_directory.html" with heading="Work areas" overview=True %}
+  </div>
+{% endblock %}

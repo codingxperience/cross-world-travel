@@ -128,7 +128,7 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
 
       <header className="live-profile-identity relative flex flex-col items-center pt-[calc(var(--sat)+28px)] text-center">
         {email ? (
-          <ProfileAvatar key={email} />
+          <ProfileAvatar key={email} name={name} />
         ) : (
           <div className="relative">
             <span aria-hidden className="absolute -inset-1.5 rounded-full bg-[conic-gradient(from_210deg,#f36324,#ffb27a,#164589,#f36324)]" />
@@ -173,8 +173,15 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
           {email && <button type="button" onClick={() => setSheet("signout")}><LogOut size={18} aria-hidden />{t("Sign out", "تسجيل الخروج")}</button>}
         </nav>}
         <div id="profile-work-area" className="live-profile-groups">
-          {web && area === "account" && email && <UpcomingTrips key={email} open={open} />}
-        {(!web || area === "account") && <SettingsGroup title={t("Account", "الحساب")} className="live-profile-account">
+          {(!web || area === "account") && email && <UpcomingTrips key={email} open={open} />}
+          {web && area === "account" && email && (
+            <section aria-label={t("Account shortcuts", "اختصارات الحساب")} className="profile-shortcuts">
+              <button type="button" onClick={() => open("account")}><UserRound aria-hidden /><strong>{t("Manage account", "إدارة الحساب")}</strong><small>{t("Personal details and sign-in", "البيانات الشخصية وتسجيل الدخول")}</small></button>
+              <button type="button" onClick={() => open("payments")}><CreditCard aria-hidden /><strong>{t("Payments", "المدفوعات")}</strong><small>{t("View payment history", "عرض سجل المدفوعات")}</small></button>
+              <button type="button" onClick={() => push({ name: "saved" })}><Bookmark aria-hidden /><strong>{t("Saved places", "الأماكن المحفوظة")}</strong><small>{t(`Saved destinations · ${num(saved.length)}`, `الوجهات المحفوظة · ${num(saved.length)}`)}</small></button>
+            </section>
+          )}
+        {(!web || (area === "account" && !email)) && <SettingsGroup title={t("Account", "الحساب")} className="live-profile-account">
           {email && (
             <ListRow
               icon={<UserRound />}

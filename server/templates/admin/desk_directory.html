@@ -1,19 +1,19 @@
 {% load desk_navigation %}
 {% desk_sections app_list as sections %}
 <div class="desk-directory">
-  <h1>{{ heading }}</h1>
+  {% if overview %}<h2>{{ heading }}</h2>{% else %}<h1>{{ heading }}</h1>{% endif %}
   {% if sections %}
     <div class="desk-directory__layout">
-      <nav aria-label="Work areas" class="desk-directory__rail">
+      {% if not overview %}<nav aria-label="Work areas" class="desk-directory__rail">
         <strong>Work areas</strong>
         {% for title, description, entries in sections %}
           <a href="#work-{{ forloop.counter }}">{{ title }}</a>
         {% endfor %}
-      </nav>
+      </nav>{% endif %}
       <div class="desk-directory__sections">
         {% for title, description, entries in sections %}
           <section id="work-{{ forloop.counter }}" aria-labelledby="work-title-{{ forloop.counter }}">
-            <h2 id="work-title-{{ forloop.counter }}">{{ title }}</h2>
+            {% if overview %}<h3 id="work-title-{{ forloop.counter }}">{{ title }}</h3>{% else %}<h2 id="work-title-{{ forloop.counter }}">{{ title }}</h2>{% endif %}
             {% if description %}<p>{{ description }}</p>{% endif %}
             <ul>
               {% for label, model in entries %}

@@ -1,0 +1,35 @@
+<header class="desk-mast">
+  <div><time datetime="{{ today|date:'Y-m-d' }}">{{ today|date:"l, j F Y" }}</time>
+    <h1>Travel operations</h1></div>
+</header>
+{% if queues or can_view_trips %}<div class="desk-workboard">
+{% if queues %}
+  <section class="desk-review" aria-labelledby="desk-review-title">
+    <h2 id="desk-review-title">Needs review</h2>
+    <div class="desk-review-grid">
+      {% for queue in queues %}
+        <a class="desk-metric{% if queue.count %} desk-metric--open{% endif %}" href="{{ queue.url }}">
+          <span>{{ queue.label }}</span>
+          <strong>{{ queue.count }}</strong>
+          <span class="desk-arrow" aria-hidden="true">↗</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+{% if can_view_trips %}
+  <section class="desk-recent" aria-labelledby="desk-recent-title">
+    <div class="desk-section-heading"><h2 id="desk-recent-title">Recent traveller requests</h2>
+      <a href="{% url 'admin:travel_trip_changelist' %}">All requests <span aria-hidden="true">→</span></a></div>
+    {% if recent %}
+      <ul>{% for trip in recent %}
+        <li><a href="{% url 'admin:travel_trip_change' trip.pk %}">
+          <span><strong dir="auto">{{ trip.destination }}</strong><small>{{ trip.get_service_display }}</small></span>
+          <span class="desk-departure"><small>Departure</small><time datetime="{{ trip.departure|date:'Y-m-d' }}">{{ trip.departure|date:"j M Y" }}</time></span>
+          <span class="desk-arrow" aria-hidden="true">↗</span>
+        </a></li>
+      {% endfor %}</ul>
+    {% else %}<p>New traveller requests will appear here.</p>{% endif %}
+  </section>
+{% endif %}
+</div>{% endif %}

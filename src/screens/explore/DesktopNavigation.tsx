@@ -158,7 +158,6 @@ export function DesktopMasthead({
           </span>
         </WebLink>
         <nav className="travel-service-nav" aria-label={t("home.services")}>
-          <WebLink page="search" open={open} aria-current={section === "search" ? "page" : undefined}>{t("nav.explore")}</WebLink>
           <WebLink
             page="flights"
             open={open}

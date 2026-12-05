@@ -81,6 +81,7 @@ if (initialToken) history.replaceState(null, "", "#account");
 
 function current() {
   const hash = location.hash.slice(1);
+  if (!native && ["explore", "search"].includes(hash.split("?")[0])) return "home";
   // A shared results URL has no search details until the traveller enters them.
   if (hash === "flights/results" && !history.state?.flightSelection) return "flights";
   if (hash === "hotels/results" && !history.state?.hotelSearch) return "hotels";
@@ -118,7 +119,7 @@ function Traveller() {
   const wide = useSyncExternalStore(...webMedia);
   const [launch, setLaunch] = useState(
     () =>
-      !wide && current() === "home" && !location.hash && !new URLSearchParams(location.search).has("screen"),
+      native && current() === "home" && !location.hash && !new URLSearchParams(location.search).has("screen"),
   );
   const finishLaunch = useCallback(() => {
     setLaunch(false);
@@ -445,8 +446,8 @@ function Traveller() {
         />
       );
     }
-    if (page === "home" && !wide) return <HomeScreen traveller={email} />;
-    if (page === "search") return <SearchScreen web={wide} />;
+    if (page === "home" && native) return <HomeScreen traveller={email} />;
+    if (page === "search" && native) return <SearchScreen />;
     if (destination)
       return (
         <DestinationScreen
@@ -466,7 +467,7 @@ function Traveller() {
     if (kind === "flights" || page === "home") {
       const to = DESTINATIONS.find((item) => item.airport === params.get("to"))?.airport;
       const initial = history.state?.flightSelection;
-      if (wide && !initial) return <DesktopFlights open={move} to={to} initial={history.state?.flightDraft} search={searchFlights} />;
+      if (!native && !initial) return <DesktopFlights open={move} to={to} initial={history.state?.flightDraft} search={searchFlights} />;
       return (
         <FlightSearchScreen
           initial={initial}
@@ -600,7 +601,7 @@ function Traveller() {
               onOpen={open}
             />
           ) : (
-            <button onClick={() => move("home")}>{t("Explore", "اكتشف")}</button>
+            <button onClick={() => move("home")}>{t("Home", "الرئيسية")}</button>
           )}
       </>
     );
@@ -610,7 +611,7 @@ function Traveller() {
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>
         <div className={native ? "travel-viewport" : "travel-viewport travel-web"} lang={lang} dir={ar ? "rtl" : "ltr"}>
-          {wide && !launch && page !== "onboarding" &&
+          {!native && !launch && page !== "onboarding" &&
             <DesktopMasthead
               page={page}
               email={email}
@@ -633,7 +634,7 @@ function Traveller() {
               <BottomNav
                 visible={
                   !wide && !launch &&
-                  ["home", "requests", "profile", "support"].includes(page) &&
+                  (["home", "requests", "profile", "support"].includes(page) || (!native && page === "flights")) &&
                   (!restricted || Boolean(email))
                 }
               />
