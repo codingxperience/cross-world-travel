@@ -57,8 +57,7 @@ export function ServicesOrbit() {
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.1 }}
             >
-              <p className="brand-caption text-orange-300">{t('brand.tagline')}</p>
-              <Heading size="lg" className="mt-3">
+              <Heading size="lg">
                 {t('services.title')}
               </Heading>
               <p className="mx-auto mt-2 max-w-[260px] text-[14px] leading-relaxed text-fg-muted">{t('services.subtitle')}</p>

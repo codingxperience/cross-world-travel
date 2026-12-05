@@ -32,11 +32,6 @@ export function About({ open }: { open: (page: string) => void }) {
         <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_70%_at_50%_0%,rgba(22,69,137,0.55),transparent_70%)]" />
         <div className="relative flex flex-col items-center">
           <LogoLockup className="w-[150px]" />
-          <p className="mt-4 text-[13px] font-semibold text-fg-muted">
-            <span lang="en">Your Journey, Our Priority</span>
-            <span aria-hidden className="mx-2 text-fg-subtle">|</span>
-            <span lang="ar">رحلتك، أولويتنا</span>
-          </p>
           <p className="mt-4 max-w-[30rem] text-[14.5px] leading-relaxed text-fg-muted">
             {t(
               "Cross World Travel and Tourism is a London travel agency. Our travel desk plans flights, hotels, holidays, Umrah and Hajj, visa support and Egypt security approvals, and confirms every booking personally.",

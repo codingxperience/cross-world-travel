@@ -318,11 +318,6 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
 
       <footer className="live-profile-footer mt-10 flex flex-col items-center pb-4 text-center">
         <LogoLockup className="w-[104px] opacity-90" />
-        <p className="mt-3 text-[12.5px] font-semibold text-fg-muted">
-          <span lang="en">Your Journey, Our Priority</span>
-          <span aria-hidden className="mx-2 text-fg-subtle">|</span>
-          <span lang="ar">رحلتك، أولويتنا</span>
-        </p>
         <p className="mt-1.5 text-[11.5px] text-fg-subtle">{t(`Version ${APP_VERSION}`, `الإصدار ${APP_VERSION}`)}</p>
       </footer>
 

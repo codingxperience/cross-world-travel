@@ -325,8 +325,8 @@ export const SEED_NOTIFICATIONS: AppNotification[] = [
     icon: 'welcome',
     title: { en: 'Welcome to Cross World', ar: 'مرحبًا بك في كروس وورلد' },
     body: {
-      en: 'Your journey, our priority. Explore this season’s special offers.',
-      ar: 'رحلتك أولويتنا. استكشف عروض هذا الموسم المميزة.',
+      en: 'Explore this season’s special offers.',
+      ar: 'استكشف عروض هذا الموسم المميزة.',
     },
     at: minutesAgo(60 * 24 * 9).getTime(),
     target: 'offers',

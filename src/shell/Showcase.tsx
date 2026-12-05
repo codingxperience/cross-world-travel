@@ -251,13 +251,9 @@ function IntroPanel() {
       className="no-scrollbar max-h-full w-full max-w-[360px] justify-self-end overflow-y-auto py-10"
     >
       <LogoLockup className="w-[136px]" />
-      <p className="brand-caption mt-10 text-orange-300">
-        {review ? "Cross World Travel · Mobile app" : "Mobile app prototype · v1.0"}
-      </p>
-      <h1 className="heading mt-4 text-[44px] leading-[1.02]">Your journey, our priority.</h1>
-      <p className="mt-3 text-[22px] font-bold text-orange-300/80" lang="ar" dir="rtl">
-        رحلتك، أولويتنا
-      </p>
+      <h1 className="heading mt-8 text-[32px] leading-tight">
+        {review ? "Cross World Travel mobile app" : "Mobile app prototype"}
+      </h1>
       <p className="mt-5 text-[14.5px] leading-relaxed text-fg-muted">
         A bilingual travel companion for Cross World Travel and Tourism: flights, hotels, holidays,
         Umrah &amp; Hajj, visas and Egypt security approvals, designed for travellers in the UK and

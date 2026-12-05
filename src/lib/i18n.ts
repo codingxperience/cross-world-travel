@@ -17,7 +17,6 @@ const en = {
   // Brand
   'brand.name': 'Cross World',
   'brand.full': 'Cross World Travel and Tourism',
-  'brand.tagline': 'Your Journey, Our Priority',
   'brand.company': 'UK Registered Company · No. 16634218',
   'brand.location': 'London, England, United Kingdom',
   'brand.hours': 'Hours 9:00 AM – 9:00 PM (UK time)',
@@ -613,7 +612,7 @@ const en = {
   'chat.reply.booking': 'Happy to help. Is it your Cairo trip on {date}? Tell me what you’d like to change and I’ll check availability.',
   'chat.reply.umrah': 'Umrah packages for 2027 start from £1,195 per person, and Ramadan places are limited. Shall I hold a place for you?',
   'chat.reply.call': `Of course. A specialist will call you within 15 minutes on your registered number, or reach us any time on ${PHONE}.`,
-  'chat.reply.thanks': 'You’re very welcome, Ahmed. Your journey is our priority.',
+  'chat.reply.thanks': 'You’re very welcome, Ahmed.',
   'chat.reply.greeting': 'Hello! How can I help you today?',
   'chat.reply.fallback': `Thank you, Ahmed. I’m looking into this for you now. You can also reach us on ${PHONE}.`,
   'chat.card.cta': 'View status',
@@ -674,7 +673,6 @@ const ar: Record<TKey, string> & Record<string, string> = {
   // Brand
   'brand.name': 'كروس وورلد',
   'brand.full': 'كروس وورلد للسفر والسياحة',
-  'brand.tagline': 'رحلتك، أولويتنا',
   'brand.company': 'شركة مسجلة في المملكة المتحدة · رقم 16634218',
   'brand.location': 'لندن، إنجلترا، المملكة المتحدة',
   'brand.hours': 'ساعات العمل 9:00 ص – 9:00 م (بتوقيت المملكة المتحدة)',
@@ -1303,7 +1301,7 @@ const ar: Record<TKey, string> & Record<string, string> = {
   'chat.reply.booking': 'يسعدني ذلك. هل هي رحلتك إلى القاهرة بتاريخ {date}؟ أخبرني بما تودّ تعديله وسأتحقق من التوفر.',
   'chat.reply.umrah': 'تبدأ باقات العمرة لعام 2027 من £1,195 للشخص، وأماكن رمضان محدودة. هل أحجز لك مكانًا؟',
   'chat.reply.call': `بالتأكيد. سيتصل بك أحد مختصينا خلال 15 دقيقة على رقمك المسجل، أو تواصل معنا في أي وقت على ${PHONE}.`,
-  'chat.reply.thanks': 'على الرحب والسعة يا أحمد. رحلتك أولويتنا.',
+  'chat.reply.thanks': 'على الرحب والسعة يا أحمد.',
   'chat.reply.greeting': 'أهلًا وسهلًا! كيف يمكنني مساعدتك اليوم؟',
   'chat.reply.fallback': `شكرًا يا أحمد، أتحقق من ذلك الآن. يمكنك أيضًا التواصل معنا على ${PHONE}.`,
   'chat.card.cta': 'عرض الحالة',

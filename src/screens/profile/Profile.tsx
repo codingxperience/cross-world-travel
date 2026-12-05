@@ -152,11 +152,6 @@ export function ProfileScreen() {
         <h2 className="mb-2.5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{t('profile.about')}</h2>
         <Card className="flex flex-col items-center px-6 py-6 text-center">
           <LogoLockup className="w-[118px]" />
-          <p className="mt-4 text-[13.5px] font-semibold text-fg-muted">
-            <span lang="en">Your Journey, Our Priority</span>
-            <span className="mx-2 text-fg-subtle">|</span>
-            <span lang="ar">رحلتك، أولويتنا</span>
-          </p>
           <p className="mt-2 text-[12px] leading-relaxed text-fg-subtle">
             {t('brand.company')}
             <br />

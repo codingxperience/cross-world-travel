@@ -226,8 +226,7 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
       </header>
 
       <div className="travel-home-search relative px-5 pt-7">
-        <p className="brand-caption text-orange-300">{t('brand.tagline')}</p>
-        <Heading as="h1" size="xl" className="mt-2.5">
+        <Heading as="h1" size="xl">
           {t('home.title')}
         </Heading>
         <button
@@ -299,11 +298,6 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
 
       <footer className="travel-home-footer mt-12 flex flex-col items-center px-8 text-center">
         <LogoLockup className="w-[112px] opacity-90" />
-        <p className="mt-5 text-[13px] font-semibold text-fg-muted">
-          <span lang="en">Your Journey, Our Priority</span>
-          <span className="mx-2 text-fg-subtle">|</span>
-          <span lang="ar">رحلتك، أولويتنا</span>
-        </p>
         <p className="mt-2 text-[11.5px] leading-relaxed text-fg-subtle">
           {t('brand.company')}
           <br />
