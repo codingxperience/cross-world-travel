@@ -357,7 +357,7 @@ export function AccountSettings({ onDetailsChange, onSignOut, onDelete, openPriv
       intro={t("Your personal details and how you sign in to Cross World.", "بياناتك الشخصية وطريقة تسجيل دخولك إلى كروس وورلد.")}
     >
       <div className="mt-6 flex justify-center">
-        <ProfileAvatar key={details.email} />
+        <ProfileAvatar key={details.email} name={details.fullName || details.email.split("@")[0]} />
       </div>
 
       <SettingsGroup
