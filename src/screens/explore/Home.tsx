@@ -226,7 +226,7 @@ export function HomeScreen({ traveller }: { traveller?: string | null }) {
       </header>
 
       <div className="travel-home-search relative px-5 pt-7">
-        <p className="overline text-orange-300">{t('brand.tagline')}</p>
+        <p className="brand-caption text-orange-300">{t('brand.tagline')}</p>
         <Heading as="h1" size="xl" className="mt-2.5">
           {t('home.title')}
         </Heading>

@@ -303,10 +303,11 @@ def booked_flight(trip):
     """Airline and record locator for an online flight booking, used for airline check-in."""
     row = (
         DuffelFlightBooking.objects.filter(trip=trip, status=DuffelFlightBooking.Status.BOOKED)
-        .values("supplier", "booking_reference")
+        .values("supplier", "booking_reference", "paid_at", "booked_at")
         .first()
     )
-    return {"airline": row["supplier"], "reference": row["booking_reference"]} if row else None
+    return {"airline": row["supplier"], "reference": row["booking_reference"],
+            "documentAvailable": bool(row["paid_at"] and row["booked_at"])} if row else None
 
 
 def booked_stay(trip):

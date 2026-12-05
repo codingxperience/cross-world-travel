@@ -13,6 +13,7 @@ import { EASE_OUT, FLIP_RTL } from "@/ui/motion";
 import { Screen } from "@/ui/Screen";
 import type { Detail } from "./api";
 import { flightCheckIn, hasFlightCheckIn } from "./airlineCheckIn";
+import { FlightDocument } from "./FlightDocument";
 import { FlightCheckInCard, StayCheckInCard } from "./CheckIn";
 import { copyText, systemShare } from "./external";
 import { ManageActions, ManageSheet, type ManageKind } from "./ManageBooking";
@@ -203,6 +204,10 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
                 <p dir="auto" className="mt-4 whitespace-pre-wrap text-[13.5px] leading-relaxed text-fg-muted">{trip.confirmation.itinerary}</p>
               )}
             </Card>
+          )}
+
+          {trip.flightBooking?.documentAvailable && (
+            <div className="order-3"><FlightDocument tripId={trip.id} /></div>
           )}
 
           {(quote || attachment) && <div className="desk order-4 !p-0 [&_.offer]:!mt-0 [&_h2]:!mt-0">{quote}{attachment}</div>}

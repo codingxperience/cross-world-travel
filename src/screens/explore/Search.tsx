@@ -45,9 +45,9 @@ export function SearchScreen({ web = false }: { web?: boolean }) {
   const header = (
     <div className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink-900/85 px-4 pb-3 pt-[calc(var(--sat)+10px)] backdrop-blur-xl wide-search-header">
       <div className="flex items-center gap-2.5">
-        <IconButton label={t('common.back')} onClick={pop}>
+        {web ? <h1 className="catalog-section-title">{t('nav.explore')}</h1> : <IconButton label={t('common.back')} onClick={pop}>
           <ChevronLeft className={FLIP_RTL} />
-        </IconButton>
+        </IconButton>}
         <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 focus-within:border-brand-orange/70">
           <Search className="size-5 shrink-0 text-fg-subtle" aria-hidden />
           <input
@@ -74,7 +74,7 @@ export function SearchScreen({ web = false }: { web?: boolean }) {
       {services.length > 0 && (!web || normalized) && <section className="px-5 pt-5 wide-search-services"><h2 className="mb-3 text-sm font-semibold">{t('home.services')}</h2><div className="flex flex-wrap gap-2">{services.map(service => <Chip key={service.id} icon={<service.icon />} onClick={() => push(SERVICE_ROUTES[service.id])}>{t(service.label)}</Chip>)}</div></section>}
       {!normalized && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
-          <SectionHeader title={live ? t('nav.explore') : t('search.recent')} className="mt-6" />
+          <SectionHeader title={live && web ? L({ en: 'Suggested destinations', ar: 'وجهات مقترحة' }) : live ? t('nav.explore') : t('search.recent')} className="mt-6" />
           <div className="mt-3 flex flex-wrap gap-2 px-5">
             {RECENT.map((id) => {
               const destination = DESTINATIONS.find((d) => d.id === id)!

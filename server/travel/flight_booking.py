@@ -335,6 +335,7 @@ def _public(booking):
         "currency": booking.currency,
         "test": booking.test,
         "message": messages.get(status, "Booking status unavailable."),
+        "documentAvailable": bool(status == Status.BOOKED and booking.paid_at and booking.booked_at and booking.trip_id),
         "bookingReference": booking.booking_reference or None,
         "supplier": booking.supplier or None,
         "itinerary": booking.itinerary or None,
@@ -501,7 +502,10 @@ def _create_order(booking):
                 ]))
                 flight = segment.get("marketing_carrier_flight_number")
                 name = carrier.get("name") if isinstance(carrier, dict) else None
-                itinerary_lines.append(" · ".join(filter(None, [route, name, flight])))
+                schedule = " / ".join(value.replace("T", " ") for value in
+                                      (segment.get("departing_at"), segment.get("arriving_at"))
+                                      if isinstance(value, str))
+                itinerary_lines.append(" · ".join(filter(None, [route, name, flight, schedule])))
         itinerary = "\n".join(itinerary_lines)[:4000] or f"{locked.journey['legs'][0]['from']} → {locked.journey['legs'][-1]['to']}"
         with transaction.atomic():
             row = DuffelFlightBooking.objects.select_for_update().get(pk=locked.pk)

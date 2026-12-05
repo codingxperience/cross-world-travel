@@ -35,7 +35,7 @@ export type Detail = Trip & {
   passportLast4?: string;
   statusHistory: { id: number; stage: DeskStage; at: string; note: string }[];
   confirmation: null | { supplier: string; reference: string; itinerary: string; created: string };
-  flightBooking?: null | { airline: string; reference: string };
+  flightBooking?: null | { airline: string; reference: string; documentAvailable?: boolean };
   stayBooking?: null | {
     accommodation: string;
     checkIn: string;

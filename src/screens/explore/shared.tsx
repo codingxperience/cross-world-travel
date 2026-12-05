@@ -73,7 +73,7 @@ export function DestinationCard({
         <SaveButton id={destination.id} name={name} className="pointer-events-auto" />
       </div>
       <div className="pointer-events-none absolute inset-x-4 bottom-4 z-[2]">
-        <p className="overline text-white/70">{kicker}</p>
+        <p className="brand-caption text-white/70">{kicker}</p>
         <h3 className="heading mt-2 text-[24px] leading-[1.04] text-white rtl:text-[22px] rtl:leading-[1.35]">{name}</h3>
         <div className="mt-3 flex items-end justify-between gap-3">
           <div className="min-w-0">

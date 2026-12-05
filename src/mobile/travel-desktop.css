@@ -975,13 +975,7 @@
   }
 }
 
-@media (min-width: 941px) and (max-width: 1080px) {
-  .travel-masthead-actions > a:not(.travel-account-link) span { display: inline; }
-  .travel-masthead-inner { gap: 18px; }
-  .travel-masthead-actions > * { padding-inline: 6px; }
-}
-
-@media (max-width: 940px) {
+@media (max-width: 1190px) {
   .travel-web { --web-header: 108px; }
   .travel-masthead-inner {
     display: grid;
@@ -1589,48 +1583,9 @@
     padding: 36px clamp(24px, 4vw, 56px) 72px;
   }
 
-  .travel-web .live-profile-identity {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 28px;
-    padding: 28px 32px;
-    text-align: start;
-    border: 1px solid rgb(255 255 255 / 0.09);
-    border-radius: 28px;
-    background: linear-gradient(118deg, rgb(22 69 137 / 0.32), rgb(255 255 255 / 0.025) 70%);
-  }
-
   .travel-web .live-profile-name { margin-top: 0; }
   .travel-web .live-profile-name [role="status"] { align-items: flex-start; }
-  .travel-web .live-profile-actions { width: 20rem; margin-top: 0; }
-
-  /* Pair the short groups with the tall ones so both columns end together. */
-  .travel-web .live-profile-groups {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas:
-      "account preferences"
-      "offers preferences"
-      "payments about"
-      "help about";
-    align-items: start;
-    column-gap: 28px;
-  }
-
-  .travel-web .live-profile-groups > section { margin-top: 0; padding-top: 28px; }
-  .travel-web .live-profile-account { grid-area: account; }
-  .travel-web .live-profile-offers { grid-area: offers; }
-  .travel-web .live-profile-payments { grid-area: payments; }
-  .travel-web .live-profile-preferences { grid-area: preferences; }
-  .travel-web .live-profile-help { grid-area: help; }
-  .travel-web .live-profile-about { grid-area: about; }
-
-  .travel-web .live-profile-signout {
-    display: flex;
-    width: min(100%, 24rem);
-    margin-inline: auto;
-  }
+  .travel-web .live-profile-actions { width: 20rem; }
 
   .travel-web .travel-device[data-screen="trip"] .trip-hero {
     width: min(calc(100% - 48px), 76rem);
@@ -1669,3 +1624,62 @@
     padding-inline: 32px;
   }
 }
+
+@media (min-width: 768px) {
+  .travel-web .live-profile { max-width: 78rem; margin-inline: auto; padding-inline: var(--web-gutter); }
+  .travel-web .live-profile-identity { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 1.5rem; min-height: 0; margin: 0; padding: 2rem 0; border: 0; border-radius: 0; background: transparent; text-align: start; }
+  .travel-web .live-profile-actions { margin-inline-start: auto; }
+  .profile-workspace { position: relative; display: grid; grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr); align-items: start; gap: clamp(1rem, 4vw, 3.25rem); border-top: 1px solid var(--web-line); padding-top: 1.5rem; }
+  .profile-rail { display: grid; gap: .25rem; position: sticky; top: 1rem; }
+  .profile-rail button { display: flex; gap: .75rem; align-items: center; min-height: 46px; border-radius: .65rem; padding: .7rem .85rem; text-align: start; color: var(--web-secondary); }
+  .profile-rail button:hover, .profile-trip-row:hover { background: var(--web-panel); }
+  .profile-rail button[aria-current] { color: var(--web-ink); background: var(--web-active); box-shadow: inset 3px 0 var(--web-accent); }
+  [dir=rtl] .profile-rail button[aria-current] { box-shadow: inset -3px 0 var(--web-accent); }
+  .travel-web .profile-workspace .live-profile-groups { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; gap: 1.5rem; min-width: 0; }
+  .travel-web .profile-workspace .live-profile-groups > section { grid-area: auto; padding-top: 0; margin: 0; }
+  .travel-web .profile-workspace h2 { font-size: 1.3rem; letter-spacing: -.025em; text-transform: none; color: var(--web-ink); }
+  .profile-upcoming { display: grid; gap: .75rem; }
+  .profile-section-heading, .profile-trip-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .profile-section-heading button, .profile-upcoming p button { min-height: 44px; color: var(--web-accent); font-size: .85rem; }
+  .profile-upcoming ul, .profile-upcoming > p { border: 1px solid var(--web-line); border-radius: 1rem; overflow: hidden; background: var(--web-panel); }
+  .profile-upcoming > p { padding: 1.25rem; color: var(--web-secondary); }
+  .profile-trip-row { width: 100%; padding: 1rem; text-align: start; }
+  .profile-trip-row > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .profile-trip-row strong, .profile-trip-row small { display: block; }
+  .profile-trip-row small { color: var(--web-secondary); }
+  .profile-upcoming li + li { border-top: 1px solid var(--web-line); }
+  .travel-web .live-profile-footer { border-top: 1px solid var(--web-line); flex-direction: row; justify-content: space-between; gap: 1rem; padding-block: 1.25rem; }
+  .travel-web .live-profile-footer > p { margin: 0; }
+  .travel-web .live-profile-footer svg { width: 4rem; }
+}
+
+@media (min-width: 768px) {
+  .travel-web { --catalog-frame: min(100%, calc(var(--web-measure) + 2 * var(--web-gutter))); }
+  .travel-web .travel-device[data-screen="search"] .wide-search-header { padding-inline: 0; }
+  .travel-web .travel-device[data-screen="search"] .wide-search-header > div,
+  .travel-web .travel-device[data-screen="search"] .wide-search-screen,
+  .travel-web .travel-device[data-screen="holidays"] :is(.wide-holiday-content, .wide-holiday-filters, .wide-holiday-grid) {
+    width: var(--catalog-frame); margin-inline: auto; padding-inline: var(--web-gutter);
+  }
+  .catalog-section-title, .travel-web .travel-device[data-screen="holidays"] .wide-holiday-hero h1 {
+    font-family: var(--web-display); font-size: clamp(2.3rem, 4.3vw, 3.7rem); line-height: 1.08; letter-spacing: -.035em;
+  }
+  .travel-web .wide-search-header .catalog-section-title { margin-inline-end: auto; }
+  .travel-web .wide-search-header .catalog-section-title + div { max-width: 38rem; }
+  .travel-web .wide-search-screen > div > :is(div, section) { padding-inline: 0; }
+  .travel-web .travel-device[data-screen="holidays"] .wide-holiday-hero {
+    width: 100%; height: clamp(14rem, 25vw, 22rem); margin-inline: 0;
+  }
+  .travel-web .travel-device[data-screen="holidays"] .wide-holiday-hero > div {
+    inset-inline-start: max(var(--web-gutter), calc((100% - var(--web-measure)) / 2)); bottom: 2rem;
+  }
+  .travel-web .travel-support-header {
+    padding-inline: max(var(--web-gutter), calc((100% - var(--web-measure)) / 2));
+  }
+  .travel-web .travel-support-workspace {
+    width: min(calc(100% - 2 * var(--web-gutter)), var(--web-measure));
+    background: var(--web-paper);
+  }
+}
+
+.travel-masthead-actions > a[aria-current="page"] { color: var(--web-accent); }

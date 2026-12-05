@@ -1,4 +1,7 @@
 import secrets
+from io import BytesIO
+
+from pypdf import PdfReader
 from datetime import timedelta
 from uuid import uuid4
 
@@ -275,7 +278,7 @@ class AccountTests(TestCase):
         trip = self.trip(service="flight", destination="LHR → CAI")
         self.flight_booking(trip=trip, supplier="EgyptAir", booking_reference="ABC123")
         detail = self.client.get(f"/api/trips/{trip.pk}").json()
-        self.assertEqual(detail["flightBooking"], {"airline": "EgyptAir", "reference": "ABC123"})
+        self.assertEqual(detail["flightBooking"], {"airline": "EgyptAir", "reference": "ABC123", "documentAvailable": False})
         self.assertIsNone(detail["stayBooking"])
 
         pending = self.trip(service="flight", destination="LHR → DXB")
@@ -284,6 +287,38 @@ class AccountTests(TestCase):
         other = Client()
         other.force_login(self.other)
         self.assertEqual(other.get(f"/api/trips/{trip.pk}").status_code, 404)
+
+    def test_flight_document_requires_verified_payment_and_a_confirmed_order(self):
+        trip = self.trip(service="flight")
+        booking = self.flight_booking(trip=trip, supplier="EgyptAir", booking_reference="ABC123",
+                                      supplier_amount=100, service_fee=5, amount=105, currency="GBP",
+                                      itinerary="LHR → CAI · EgyptAir · MS778")
+        route = f"/api/trips/{trip.pk}/flight-document"
+        self.assertEqual(self.client.get(route).status_code, 404)
+        booking.paid_at = booking.booked_at = timezone.now()
+        booking.status = DuffelFlightBooking.Status.REVIEW
+        booking.save()
+        self.assertEqual(self.client.get(route).status_code, 404)
+        booking.status = DuffelFlightBooking.Status.BOOKED
+        for test in (True, False):
+            booking.test = test
+            booking.save()
+            response = self.client.get(route)
+            self.assertEqual(response["Content-Type"], "application/pdf")
+            self.assertIn("no-store", response["Cache-Control"])
+            text = " ".join(page.extract_text() for page in PdfReader(BytesIO(response.content)).pages)
+            for value in ("ABC123", "MS778", "GBP 100.00", "GBP 5.00", "GBP 105.00", booking.reference.upper()):
+                self.assertIn(value, text)
+            self.assertEqual("Sample invoice" in text, test)
+            self.assertEqual("Paid invoice" in text, not test)
+        other = Client()
+        other.force_login(self.other)
+        self.assertEqual(other.get(route).status_code, 404)
+        self.assertEqual(Client().get(route).status_code, 401)
+        native_route = route.replace("/api/", "/mobile/")
+        self.assertEqual(self.client.get(native_route).status_code, 403)
+        self.assertEqual(Client().get(native_route).status_code, 401)
+        self.assertEqual(Client().get(native_route, HTTP_AUTHORIZATION=self.device_token()).status_code, 200)
 
     def test_hotel_detail_shares_arrival_details(self):
         trip = self.trip(service="hotel", destination="Stone Town Lodge", rooms=1)
@@ -380,4 +415,6 @@ class AccountTests(TestCase):
         self.assertEqual(staff.get("/staff/travel/traveloffer/add/").status_code, 200)
         self.assertContains(staff.get("/staff/travel/apprating/"), "★★★★★")
         self.assertEqual(staff.get("/staff/travel/apprating/add/").status_code, 403)
-        self.assertContains(staff.get("/staff/"), "Publish seasonal offers that travellers see in the app.")
+        home = staff.get("/staff/")
+        self.assertContains(home, 'href="/staff/travel/traveloffer/"')
+        self.assertNotContains(home, 'href="/staff/auth/group/"')

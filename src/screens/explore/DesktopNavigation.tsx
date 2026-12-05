@@ -1,4 +1,4 @@
-import { Bookmark, ChevronDown, Globe2, Headset, LogOut, Search, TicketsPlane, UserRound } from "lucide-react";
+import { Bookmark, ChevronDown, Globe2, Headset, LogOut, TicketsPlane, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type AnchorHTMLAttributes } from "react";
 import { LogoMark } from "@/brand/Logo";
 import { SERVICES } from "@/navigation/items";
@@ -33,7 +33,7 @@ export function WebLink({
   );
 }
 
-const primary = ["flights", "hotels", "egypt"];
+const primary = ["flights", "hotels", "egypt", "holidays"];
 const extraServices = SERVICES.filter(({ id }) => !primary.includes(id));
 
 function MoreServices({ section, open }: { section: string; open: OpenPage }) {
@@ -70,7 +70,7 @@ function MoreServices({ section, open }: { section: string; open: OpenPage }) {
       <summary
         ref={trigger}
         data-active={
-          extraServices.some(({ id }) => id === section) || section === "search" || undefined
+          extraServices.some(({ id }) => id === section) || undefined
         }
       >
         {L({ en: "More services", ar: "خدمات أخرى" })}
@@ -88,14 +88,7 @@ function MoreServices({ section, open }: { section: string; open: OpenPage }) {
             {t(label)}
           </WebLink>
         ))}
-        <WebLink
-          open={visit}
-          page="search"
-          aria-current={section === "search" ? "page" : undefined}
-        >
-          <Search size={18} aria-hidden />
-          {L({ en: "Find a destination", ar: "ابحث عن وجهة" })}
-        </WebLink>
+
       </div>
     </details>
   );
@@ -165,6 +158,7 @@ export function DesktopMasthead({
           </span>
         </WebLink>
         <nav className="travel-service-nav" aria-label={t("home.services")}>
+          <WebLink page="search" open={open} aria-current={section === "search" ? "page" : undefined}>{t("nav.explore")}</WebLink>
           <WebLink
             page="flights"
             open={open}
@@ -186,11 +180,13 @@ export function DesktopMasthead({
           >
             {L({ en: "Egypt approval", ar: "الموافقة الأمنية لمصر" })}
           </WebLink>
+          <WebLink page="holidays" open={open} aria-current={section === "holidays" ? "page" : undefined}>{t("service.holidays")}</WebLink>
           <MoreServices key={page} section={section} open={open} />
         </nav>
         <div className="travel-masthead-actions">
           <WebLink
             page="support"
+            aria-current={section === "support" ? "page" : undefined}
             open={open}
             aria-label={t("nav.support")}
             title={t("nav.support")}

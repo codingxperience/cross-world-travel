@@ -234,7 +234,7 @@ function PanelHeading({
 }) {
   return (
     <div>
-      <p className="overline text-orange-300">{kicker}</p>
+      <p className="brand-caption text-orange-300">{kicker}</p>
       <h2 className="heading mt-2.5 text-[22px] leading-tight">{title}</h2>
       {children && <p className="mt-2 text-[13.5px] leading-relaxed text-fg-muted">{children}</p>}
     </div>
@@ -251,7 +251,7 @@ function IntroPanel() {
       className="no-scrollbar max-h-full w-full max-w-[360px] justify-self-end overflow-y-auto py-10"
     >
       <LogoLockup className="w-[136px]" />
-      <p className="overline mt-10 text-orange-300">
+      <p className="brand-caption mt-10 text-orange-300">
         {review ? "Cross World Travel · Mobile app" : "Mobile app prototype · v1.0"}
       </p>
       <h1 className="heading mt-4 text-[44px] leading-[1.02]">Your journey, our priority.</h1>

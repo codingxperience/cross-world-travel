@@ -656,10 +656,12 @@ class TravelTests(TestCase):
         home = browser.get("/staff/")
         travel = browser.get("/staff/travel/")
 
-        self.assertContains(home, 'class="travel-operations"')
-        self.assertContains(home, "Travel, handled with care.")
-        self.assertContains(travel, 'class="travel-workspace"')
-        self.assertContains(travel, "Messages")
+        for response in (home, travel):
+            self.assertContains(response, "Traveller support")
+            self.assertContains(response, "Conversation inbox")
+            self.assertContains(response, 'href="/staff/travel/message/"')
+        self.assertContains(home, "Staff and access")
+        self.assertNotContains(travel, "Staff and access")
         self.assertContains(travel, "Published flights")
 
     def test_voice_message_accepts_short_recordings_and_is_private(self):

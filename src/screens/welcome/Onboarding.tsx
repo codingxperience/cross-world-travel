@@ -87,7 +87,7 @@ export function OnboardingScreen({ initialSlide = 0, onAuth, onSkip }: {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.45, ease: EASE_OUT }}
           >
-            <p className="overline text-orange-300">{t(slide.kicker)}</p>
+            <p className="brand-caption text-orange-300">{t(slide.kicker)}</p>
             <Heading as="h1" size="2xl" className="mt-4 text-white">
               {t(slide.title)}
             </Heading>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { FlightDocument } from "@/mobile/FlightDocument";
 import { ApiError, api } from "@/mobile/api";
 import { useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
@@ -14,6 +15,7 @@ type Booking = {
   message: string;
   bookingReference: string | null;
   supplier: string | null;
+  documentAvailable?: boolean;
   itinerary: string | null;
   tripId: string | null;
   checkoutUrl: string | null;
@@ -92,6 +94,7 @@ export function FlightBookingStatus({
         </p>
         {booking?.status === "booked" && (
           <div className="space-y-2 border-t border-white/10 pt-3 text-sm">
+            {booking.documentAvailable && booking.tripId && <FlightDocument tripId={booking.tripId} />}
             {booking.supplier && <p><strong>{copy("Airline", "شركة الطيران")}:</strong> {booking.supplier}</p>}
             {booking.bookingReference && <p><strong>{copy("Airline reference", "مرجع شركة الطيران")}:</strong> <bdi>{booking.bookingReference}</bdi></p>}
             {booking.itinerary && <p className="whitespace-pre-line">{booking.itinerary}</p>}

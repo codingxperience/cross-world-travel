@@ -1,0 +1,20 @@
+{% load desk_navigation i18n %}
+{% desk_sections available_apps as sections %}
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="{% translate 'Toggle navigation' %}"></button>
+<nav class="sticky" id="nav-sidebar" aria-label="Work areas">
+  <input type="search" id="nav-filter" placeholder="Find a staff tool" aria-label="Find a staff tool">
+  {% for title, description, entries in sections %}
+    <div class="module">
+      <table><caption>{{ title }}</caption><tbody>
+        {% for label, model in entries %}
+          <tr{% if model.admin_url and model.admin_url in request.path %} class="current-model"{% endif %}>
+            <th scope="row">
+              {% if model.admin_url %}<a href="{{ model.admin_url }}"{% if model.admin_url in request.path %} aria-current="location"{% endif %}>{{ label }}</a>
+              {% elif model.add_url %}<a href="{{ model.add_url }}">Add to {{ label }}</a>{% endif %}
+            </th>
+          </tr>
+        {% endfor %}
+      </tbody></table>
+    </div>
+  {% endfor %}
+</nav>

@@ -28,7 +28,7 @@ export function HolidaysScreen({ web = false }: { web?: boolean }) {
     <Screen label={t('holidays.title')} header={!web && <ScreenHeader title={t('holidays.title')} />} className="pb-10 pt-2 wide-holiday-screen">
       {web && <div className="wide-holiday-hero">
         <Img id={packages[0]?.image ?? 'redSeaBay'} alt="" width={1800} height={720} priority />
-        <div><p className="wide-holiday-kicker">{t('holidays.filter.all')}</p><Heading as="h1" size="2xl">{t('holidays.title')}</Heading><p>{t('holidays.subtitle')}</p></div>
+        <div><Heading as="h1" size="2xl">{t('holidays.title')}</Heading><p>{t('holidays.subtitle')}</p></div>
       </div>}
       <div className="px-5 wide-holiday-content">
         {!web && <>

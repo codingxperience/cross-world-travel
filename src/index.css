@@ -128,7 +128,8 @@
   letter-spacing: -0.02em;
 }
 
-@utility overline {
+@utility brand-caption {
+  text-decoration: none;
   font-size: 11px;
   line-height: 1.2;
   font-weight: 600;

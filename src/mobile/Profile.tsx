@@ -35,6 +35,7 @@ import { ListRow } from "@/ui/Misc";
 import { Sheet } from "@/ui/Overlay";
 import { Screen } from "@/ui/Screen";
 import { publicAppUrl, systemShare } from "./external";
+import { UpcomingTrips } from "./UpcomingTrips";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { RateAppSheet } from "./RateApp";
 import { RegionSheet, regionName } from "./RegionSheet";
@@ -63,6 +64,15 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const close = () => setSheet(null);
+  const areas = [
+    { id: "account", label: t("Overview", "نظرة عامة"), icon: TicketsPlane },
+    { id: "payments", label: t("Payments", "المدفوعات"), icon: CreditCard },
+    { id: "preferences", label: t("Preferences", "التفضيلات"), icon: Languages },
+    { id: "offers", label: t("Offers & sharing", "العروض والمشاركة"), icon: Gift },
+    { id: "help", label: t("Help & contact", "المساعدة والتواصل"), icon: MessageCircle },
+    { id: "about", label: t("About", "حول"), icon: Info },
+  ];
+  const [area, setArea] = useState("account");
 
   const name = fullName || email?.split("@")[0] || t("Traveller", "مسافر");
   const firstName = fullName?.trim().split(/\s+/)[0];
@@ -156,8 +166,15 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
         )}
       </header>
 
-      <div className="live-profile-groups">
-        <SettingsGroup title={t("Account", "الحساب")} className="live-profile-account">
+      <div className={web ? "profile-workspace" : undefined}>
+        {web && <nav className="profile-rail" aria-label={t("My account", "حسابي")}>
+          {areas.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-current={area === id ? "page" : undefined}
+            aria-controls="profile-work-area" onClick={() => setArea(id)}><Icon size={18} aria-hidden />{label}</button>)}
+          {email && <button type="button" onClick={() => setSheet("signout")}><LogOut size={18} aria-hidden />{t("Sign out", "تسجيل الخروج")}</button>}
+        </nav>}
+        <div id="profile-work-area" className="live-profile-groups">
+          {web && area === "account" && email && <UpcomingTrips key={email} open={open} />}
+        {(!web || area === "account") && <SettingsGroup title={t("Account", "الحساب")} className="live-profile-account">
           {email && (
             <ListRow
               icon={<UserRound />}
@@ -180,9 +197,9 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
             trailing={<span className="flex items-center gap-2 text-[13px] text-fg-muted">{num(saved.length)}<RowChevron /></span>}
             onClick={() => push({ name: "saved" })}
           />
-        </SettingsGroup>
+        </SettingsGroup>}
 
-        <SettingsGroup title={t("Offers & sharing", "العروض والمشاركة")} className="live-profile-offers">
+        {(!web || area === "offers") && <SettingsGroup title={t("Offers & sharing", "العروض والمشاركة")} className="live-profile-offers">
           <ListRow
             icon={<BadgePercent />}
             title={t("Offers", "العروض")}
@@ -204,9 +221,9 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
             trailing={<RowChevron />}
             onClick={() => void shareApp()}
           />
-        </SettingsGroup>
+        </SettingsGroup>}
 
-        <SettingsGroup title={t("Payments", "المدفوعات")} className="live-profile-payments">
+        {(!web || area === "payments") && <SettingsGroup title={t("Payments", "المدفوعات")} className="live-profile-payments">
           <ListRow
             icon={<CreditCard />}
             title={t("Payment methods", "طرق الدفع")}
@@ -214,9 +231,9 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
             trailing={<RowChevron />}
             onClick={() => open("payments")}
           />
-        </SettingsGroup>
+        </SettingsGroup>}
 
-        <SettingsGroup title={t("Preferences", "التفضيلات")} className="live-profile-preferences">
+        {(!web || area === "preferences") && <SettingsGroup title={t("Preferences", "التفضيلات")} className="live-profile-preferences">
           <div className="px-4 py-4">
             <p className="mb-3 flex items-center gap-2.5 text-[15px] font-medium">
               <Languages aria-hidden className="size-[19px] text-fg-muted" />
@@ -269,15 +286,15 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
             />
             <p className="mt-2.5 text-[12.5px] leading-relaxed text-fg-subtle">{translate(lang, `nav.style.${navStyle}.desc`)}</p>
           </div>
-        </SettingsGroup>
+        </SettingsGroup>}
 
-        <SettingsGroup title={t("Help & contact", "المساعدة والتواصل")} className="live-profile-help">
+        {(!web || area === "help") && <SettingsGroup title={t("Help & contact", "المساعدة والتواصل")} className="live-profile-help">
           <ListRow icon={<MessageCircle />} title={t("Chat with us", "تحدث معنا")} trailing={<RowChevron />} onClick={() => setTab("support")} />
           <ListRow icon={<Phone />} title={t("Call us", "اتصل بنا")} subtitle={<span dir="ltr">{CONTACT.phone}</span>} trailing={<RowChevron />} href={CONTACT.phoneHref} />
           <ListRow icon={<Mail />} title={t("Email us", "راسلنا")} subtitle={CONTACT.email} trailing={<RowChevron />} href={CONTACT.emailHref} />
-        </SettingsGroup>
+        </SettingsGroup>}
 
-        <SettingsGroup title={t("About", "حول")} className="live-profile-about">
+        {(!web || area === "about") && <SettingsGroup title={t("About", "حول")} className="live-profile-about">
           <ListRow icon={<Info />} title={t("About Cross World", "عن كروس وورلد")} trailing={<RowChevron />} onClick={() => open("about")} />
           <ListRow
             icon={<Star />}
@@ -288,10 +305,12 @@ export function TravellerProfile({ web, loading, email, fullName, open, onSignOu
           />
           <ListRow icon={<ShieldCheck />} title={t("Privacy", "الخصوصية")} trailing={<RowChevron />} onClick={() => open("privacy")} />
           <ListRow icon={<FileText />} title={t("Terms of use", "شروط الاستخدام")} trailing={<RowChevron />} onClick={() => open("terms")} />
-        </SettingsGroup>
+        </SettingsGroup>}
       </div>
 
-      {email && (
+      </div>
+
+      {email && !web && (
         <Button variant="danger" block className="live-profile-signout mt-8" icon={<LogOut className="size-5" />} onClick={() => setSheet("signout")}>
           {t("Sign out", "تسجيل الخروج")}
         </Button>

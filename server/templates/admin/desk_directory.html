@@ -1,0 +1,33 @@
+{% load desk_navigation %}
+{% desk_sections app_list as sections %}
+<div class="desk-directory">
+  <h1>{{ heading }}</h1>
+  {% if sections %}
+    <div class="desk-directory__layout">
+      <nav aria-label="Work areas" class="desk-directory__rail">
+        <strong>Work areas</strong>
+        {% for title, description, entries in sections %}
+          <a href="#work-{{ forloop.counter }}">{{ title }}</a>
+        {% endfor %}
+      </nav>
+      <div class="desk-directory__sections">
+        {% for title, description, entries in sections %}
+          <section id="work-{{ forloop.counter }}" aria-labelledby="work-title-{{ forloop.counter }}">
+            <h2 id="work-title-{{ forloop.counter }}">{{ title }}</h2>
+            {% if description %}<p>{{ description }}</p>{% endif %}
+            <ul>
+              {% for label, model in entries %}
+                <li>
+                  {% if model.admin_url %}<a class="desk-directory__open" href="{{ model.admin_url }}">{{ label }}</a>{% else %}<span>{{ label }}</span>{% endif %}
+                  {% if model.add_url %}<a class="desk-directory__add" href="{{ model.add_url }}" aria-label="Add to {{ label }}">Add</a>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <p>Ask your administrator to assign access to a work area.</p>
+  {% endif %}
+</div>
