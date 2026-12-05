@@ -975,7 +975,13 @@
   }
 }
 
-@media (max-width: 1190px) {
+@media (min-width: 1280px) and (max-width: 1450px) {
+  .travel-masthead-inner { gap: 1.25rem; }
+  .travel-service-nav { gap: 1rem; }
+  .travel-masthead-actions > * { padding-inline: .4rem; }
+}
+
+@media (max-width: 1279px) {
   .travel-web { --web-header: 108px; }
   .travel-masthead-inner {
     display: grid;
