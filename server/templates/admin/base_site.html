@@ -13,6 +13,17 @@
   </div>
 {% endblock %}
 
+{% block nav-global %}
+  {% load desk_navigation %}
+  {% desk_tabs available_apps request.path as desk_tabs %}
+  <nav class="cwt-work-nav" aria-label="Staff work areas">
+    <a class="cwt-work-nav__dashboard{% if request.path == '/staff/' %} is-active{% endif %}" href="{% url 'admin:index' %}"{% if request.path == '/staff/' %} aria-current="page"{% endif %}>Dashboard</a>
+    {% for tab in desk_tabs %}
+      <a class="cwt-work-nav__link{% if tab.active %} is-active{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.name }}</a>
+    {% endfor %}
+  </nav>
+{% endblock %}
+
 {% block extrastyle %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'travel/admin.css' %}">

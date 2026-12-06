@@ -1,0 +1,39 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block result_list %}
+  {% if offer_gallery %}
+    <section class="offer-gallery" aria-labelledby="offer-gallery-title">
+      <header class="offer-gallery__heading">
+        <div><p class="desk-eyebrow">CURATED FOR TRAVELLERS</p><h2 id="offer-gallery-title">Travel offers</h2>
+          <p>Review the imagery and key details currently in your offers collection.</p></div>
+        <span class="offer-gallery__count">{{ cl.result_count }} offer{{ cl.result_count|pluralize }}</span>
+      </header>
+      <div class="offer-gallery__grid">
+        {% for card in offer_gallery %}
+          <article class="offer-card">
+            <a class="offer-card__image" href="{{ card.change_url }}" aria-label="Edit {{ card.offer.title }}">
+              {% if card.image_url %}<img src="{{ card.image_url }}" alt="" loading="lazy" width="640" height="360">
+              {% else %}<span class="offer-card__pattern" aria-hidden="true"><img src="/favicon.png" alt="" width="46" height="46"><span>Cross World Travel</span></span>{% endif %}
+              <span class="offer-card__status{% if card.is_live %} is-live{% endif %}">{{ card.status }}</span>
+            </a>
+            <div class="offer-card__body">
+              <div class="offer-card__meta"><span>{{ card.offer.get_service_display }}</span>{% if card.offer.label %}<span>{{ card.offer.label }}</span>{% endif %}</div>
+              <h3><a href="{{ card.change_url }}">{{ card.offer.title }}</a></h3>
+              <p class="offer-card__destination">{{ card.offer.destination }} <span aria-hidden="true">·</span> {{ card.offer.get_image_display }}</p>
+              <p class="offer-card__summary">{{ card.offer.summary }}</p>
+              <div class="offer-card__footer">
+                <strong>{% if card.offer.price_from %}{{ card.offer.currency }} {{ card.offer.price_from|floatformat:2 }}{% else %}Price on request{% endif %}</strong>
+                <a href="{{ card.change_url }}">Edit offer <span aria-hidden="true">→</span></a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+  <details class="offer-table-details">
+    <summary>Table view and bulk actions <span>Change several offers at once</span></summary>
+    {{ block.super }}
+  </details>
+{% endblock %}

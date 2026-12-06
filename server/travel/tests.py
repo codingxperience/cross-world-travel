@@ -25,6 +25,7 @@ from .models import (
     Message,
     MessageMedia,
     Quote,
+    TravelOffer,
     Trip,
     TravellerProfile,
     Window,
@@ -680,6 +681,33 @@ class TravelTests(TestCase):
         home = self.client.get("/staff/")
         self.assertContains(home, f'href="/staff/travel/trip/{trip.pk}/change/"')
         self.assertContains(home, trip.destination)
+
+    def test_staff_offer_gallery_and_photo_editor_use_bundled_images(self):
+        staff = get_user_model().objects.create_superuser(
+            "offers@example.test", "offers@example.test", password=self.secret
+        )
+        browser = Client()
+        browser.force_login(staff)
+        offer = TravelOffer.objects.create(
+            title="Island escape",
+            summary="A week beside the Indian Ocean.",
+            destination="Zanzibar",
+            service="holiday",
+            image="zanzibar",
+            price_from="850.00",
+            published=True,
+        )
+
+        gallery = browser.get("/staff/travel/traveloffer/")
+        self.assertContains(gallery, "Travel offers")
+        self.assertContains(gallery, "/static/travel/admin/offers/zanzibar.webp")
+        self.assertContains(gallery, "Table view and bulk actions")
+        self.assertContains(gallery, "Edit offer")
+
+        editor = browser.get(f"/staff/travel/traveloffer/{offer.pk}/change/")
+        self.assertContains(editor, "Build a clear, photo-led offer")
+        self.assertContains(editor, 'name="image" value="zanzibar"')
+        self.assertContains(editor, 'id="id_summary"')
 
     def test_voice_message_accepts_short_recordings_and_is_private(self):
         trip = self.trip()

@@ -5,6 +5,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.http import Http404, HttpResponse
+from django.templatetags.static import static
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -642,14 +643,56 @@ class FlightAdmin(admin.ModelAdmin):
     list_filter = ["published", "cabin", "date"]
 
 
+class TravelOfferPhotoWidget(forms.RadioSelect):
+    template_name = "admin/widgets/travel_offer_photo_select.html"
+    photo_files = {
+        "cairo": "cairo.webp",
+        "makkah": "makkah.webp",
+        "madinah": "madinah.webp",
+        "zanzibar": "zanzibar.webp",
+        "istanbul": "istanbul.webp",
+        "dubai": "dubai.webp",
+        "marrakech": "marrakech.webp",
+        "capetown": "capetown.webp",
+        "sharm": "sharm.webp",
+        "nile": "nile.webp",
+        "maldives": "maldives.webp",
+    }
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        for _group_name, options, _group_index in context["widget"]["optgroups"]:
+            for option in options:
+                choice = option["value"]
+                choice = getattr(choice, "value", choice)
+                filename = self.photo_files.get(str(choice))
+                option["image_url"] = static(f"travel/admin/offers/{filename}") if filename else ""
+        return context
+
+
+class TravelOfferForm(forms.ModelForm):
+    class Meta:
+        model = TravelOffer
+        fields = "__all__"
+        widgets = {
+            "image": TravelOfferPhotoWidget,
+            "summary": forms.Textarea(attrs={"rows": 4}),
+            "summary_ar": forms.Textarea(attrs={"rows": 4}),
+        }
+
+
 @admin.register(TravelOffer)
 class TravelOfferAdmin(admin.ModelAdmin):
+    form = TravelOfferForm
+    change_list_template = "admin/travel/traveloffer/change_list.html"
+    change_form_template = "admin/travel/traveloffer/change_form.html"
     list_display = ["title", "destination", "service", "guide_price", "valid_until", "published", "position"]
     list_editable = ["published", "position"]
+    list_per_page = 12
     list_filter = ["published", "service"]
     search_fields = ["title", "destination"]
     fieldsets = [
-        (None, {"fields": ["title", "summary", "label", "destination", "service", "image"]}),
+        ("Offer details", {"fields": ["image", "title", "destination", "service", "label", "summary"]}),
         (
             "Arabic",
             {
@@ -663,6 +706,27 @@ class TravelOfferAdmin(admin.ModelAdmin):
     @admin.display(description="Guide price", ordering="price_from")
     def guide_price(self, offer):
         return f"{offer.currency} {offer.price_from}" if offer.price_from is not None else "On request"
+
+    def changelist_view(self, request, extra_context=None):
+        response = super().changelist_view(request, extra_context=extra_context)
+        if hasattr(response, "context_data") and response.context_data:
+            change_list = response.context_data.get("cl")
+            if change_list:
+                gallery = []
+                today = timezone.localdate()
+                for offer in change_list.result_list:
+                    image = TravelOfferPhotoWidget.photo_files.get(offer.image)
+                    is_live = offer.published and (offer.valid_until is None or offer.valid_until >= today)
+                    status = "Live" if is_live else "Ended" if offer.published and offer.valid_until and offer.valid_until < today else "Draft"
+                    gallery.append({
+                        "offer": offer,
+                        "image_url": static(f"travel/admin/offers/{image}") if image else "",
+                        "change_url": reverse("admin:travel_traveloffer_change", args=[offer.pk]),
+                        "is_live": is_live,
+                        "status": status,
+                    })
+                response.context_data["offer_gallery"] = gallery
+        return response
 
 
 @admin.register(AppRating)

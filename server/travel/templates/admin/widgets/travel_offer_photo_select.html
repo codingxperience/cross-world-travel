@@ -1,0 +1,15 @@
+<div class="offer-photo-gallery" role="radiogroup" aria-label="Offer destination image">
+  {% for group_name, group_choices, group_index in widget.optgroups %}
+    {% for option in group_choices %}
+      <label class="offer-photo-choice" for="{{ option.attrs.id }}">
+        <input class="offer-photo-choice__input" type="radio" name="{{ option.name }}" value="{{ option.value|stringformat:'s' }}" id="{{ option.attrs.id }}"{% if option.selected %} checked{% endif %}{% if option.attrs.disabled %} disabled{% endif %}>
+        <span class="offer-photo-choice__image">
+          {% if option.image_url %}<img src="{{ option.image_url }}" alt="" loading="lazy" width="240" height="132">
+          {% else %}<span class="offer-photo-choice__pattern" aria-hidden="true"><img src="/favicon.png" alt="" width="42" height="42"><span>Cross World</span></span>{% endif %}
+          <span class="offer-photo-choice__check" aria-hidden="true">✓</span>
+        </span>
+        <span class="offer-photo-choice__name">{{ option.label }}</span>
+      </label>
+    {% endfor %}
+  {% endfor %}
+</div>
