@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .emailing import smtp_is_configured
+from .mail_delivery import start_account_delivery
 from .models import (
     Confirmation,
     DeviceSession,
@@ -298,7 +299,9 @@ def send_link(request, data):
     # Both purposes give the same response; mailbox ownership is required to choose a password.
     if not allowance("email-address", email, 3, 900):
         return {}
-    EmailDelivery.objects.create(email=email, purpose=purpose, due=timezone.now())
+    job = EmailDelivery.objects.create(email=email, purpose=purpose, due=timezone.now())
+    if settings.VERCEL:
+        transaction.on_commit(lambda: start_account_delivery(job.pk))
     return {}
 
 

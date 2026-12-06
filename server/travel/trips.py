@@ -7,7 +7,7 @@ from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig, TooManyFieldsSent, TooManyFilesSent
 from django.db import connection, transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from .api import Invalid, endpoint, fields, text
@@ -29,9 +29,10 @@ from .models import (
     Quote,
     Trip,
     TripPassportPhoto,
+    TripStatusUpdate,
 )
 from .payments import add_online_payment, online_payment_mode, quote_payment, summary as payment_summary
-from .request_status import Stage, history as status_history, reference as request_reference
+from .request_status import Stage, history as status_history, reference as request_reference, reference_prefix
 from .search import flight_search
 from .security import allowance
 
@@ -93,6 +94,10 @@ def list_trips(request, data):
     trips = Trip.objects.filter(owner=request.actor).annotate(
         confirmed=Exists(Confirmation.objects.filter(trip=OuterRef("pk"))),
         quoted=Exists(Quote.objects.filter(trip=OuterRef("pk"))),
+        application_stage=Subquery(
+            TripStatusUpdate.objects.filter(message__trip_id=OuterRef("pk"))
+            .order_by("-message_id").values("stage")[:1]
+        ),
     )
     period = request.GET.get("period")
     if period == "upcoming":
@@ -101,9 +106,34 @@ def list_trips(request, data):
         trips = trips.filter(departure__lt=timezone.localdate()).order_by("-departure", "id")
     elif period:
         raise Invalid("Choose upcoming or past trips.")
+    service = request.GET.get("service", "")
+    if service:
+        if service not in dict(Trip.SERVICES):
+            raise Invalid("Choose an available travel service.")
+        trips = trips.filter(service=service)
+    search = request.GET.get("q", "").strip()
+    if len(search) > 120:
+        raise Invalid("Search for a destination or travel reference up to 120 characters.")
+    if search:
+        matches = Q(destination__icontains=search)
+        prefix = reference_prefix(search)
+        if prefix:
+            matches |= Q(id__istartswith=prefix)
+        trips = trips.filter(matches)
+    sort = request.GET.get("sort", "")
+    if sort == "booked":
+        trips = trips.order_by("-created", "id")
+    elif sort == "travel" and not period:
+        trips = trips.order_by("departure", "id")
+    elif sort and sort != "travel":
+        raise Invalid("Choose travel date or booking date.")
     rows = list(trips[start : start + 21])
     return {
-        "trips": [{**summary(t), "confirmed": t.confirmed, "quoted": t.quoted} for t in rows[:20]],
+        "trips": [
+            {**summary(t), "confirmed": t.confirmed, "quoted": t.quoted,
+             **({"applicationStage": t.application_stage} if t.service in ("approval", "visa") else {})}
+            for t in rows[:20]
+        ],
         "more": len(rows) > 20,
     }
 

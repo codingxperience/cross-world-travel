@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Banknote, CreditCard, Landmark, LockKeyhole, ReceiptText, ShieldCheck, Smartphone, Undo2, Wallet } from "lucide-react";
+import { CheckoutMethods } from "./CheckoutMethods";
+import { Banknote, CreditCard, LockKeyhole, ReceiptText, Undo2, Wallet } from "lucide-react";
 import { Button } from "@/ui/Button";
 import { Badge, Card, ListRow } from "@/ui/Misc";
 import type { PaymentRecord } from "./api";
@@ -129,36 +130,7 @@ export function PaymentMethods({ signedIn, signIn, openTrip }: {
       title={t("Payment methods", "طرق الدفع")}
       intro={t("How you pay for your trips, and a record of what you’ve paid.", "كيفية الدفع مقابل رحلاتك، وسجل بما دفعته.")}
     >
-      <Card className="relative mt-6 overflow-hidden p-5">
-        <span aria-hidden className="pointer-events-none absolute -end-10 -top-12 size-40 rounded-full bg-brand-blue/40 blur-3xl" />
-        <div className="relative flex gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-success/12 text-success">
-            <ShieldCheck aria-hidden className="size-6" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-[16.5px] font-semibold">{t("Secure checkout with Flutterwave", "دفع آمن عبر Flutterwave")}</h2>
-            <p className="mt-1.5 text-[13.5px] leading-relaxed text-fg-muted">
-              {t(
-                "You pay on Flutterwave’s secure checkout page. Cross World never sees or stores your card details, so there are no cards to save in the app.",
-                "تدفع عبر صفحة الدفع الآمنة من Flutterwave. لا ترى كروس وورلد تفاصيل بطاقتك ولا تحفظها، لذلك لا توجد بطاقات لحفظها في التطبيق.",
-              )}
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <SettingsGroup title={t("Ways to pay", "طرق الدفع المتاحة")}>
-        <Method icon={<CreditCard />} title={t("Debit and credit cards", "بطاقات الخصم والائتمان")} body={t("Visa, Mastercard and other major cards.", "فيزا وماستركارد وغيرها من البطاقات الرئيسية.")} />
-        <Method icon={<Landmark />} title={t("Bank transfer", "تحويل بنكي")} body={t("Pay from your bank account where available.", "ادفع من حسابك البنكي حيثما كان متاحاً.")} />
-        <Method
-          icon={<Smartphone />}
-          title={t("Mobile money and wallets", "المحافظ الإلكترونية والدفع عبر الجوال")}
-          body={t("Including mobile money in supported African countries.", "بما في ذلك الدفع عبر الجوال في الدول الأفريقية المدعومة.")}
-        />
-        <p className="px-4 py-3 text-[12.5px] leading-relaxed text-fg-subtle">
-          {t("Checkout shows the options available for your quote’s currency and your country.", "تعرض صفحة الدفع الخيارات المتاحة لعملة عرضك وبلدك.")}
-        </p>
-      </SettingsGroup>
+      <div className="mt-6"><CheckoutMethods /></div>
 
       <section className="mt-8">
         <h2 className="mb-2.5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{t("How payment works", "كيف يتم الدفع")}</h2>

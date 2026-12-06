@@ -349,6 +349,17 @@ class TripStatusForm(forms.ModelForm):
             self.add_error("update_stage", "Choose the status to send with this note.")
         if stage or pdf:
             Trip.objects.select_for_update().get(pk=self.instance.pk)
+        if self.instance.service == "approval" and stage in ("review", "approved"):
+            updates = TripStatusUpdate.objects.filter(message__trip=self.instance)
+            verified = updates.filter(stage="documents").order_by("message_id").values_list("message_id", flat=True).first()
+            if not verified:
+                self.add_error("update_stage", "Record Documents verified before moving this application forward.")
+            elif stage == "approved" and not updates.filter(stage="review", message_id__gt=verified).exists():
+                self.add_error("update_stage", "Record Under review with the authority before marking this application approved.")
+            elif stage == "approved" and not pdf and not MessageMedia.objects.filter(
+                message__trip=self.instance, message__staff=True, kind="pdf",
+            ).exists():
+                self.add_error("update_stage", "Attach the authority’s approval PDF before marking this application approved.")
         if stage and self.instance.service not in APPLICATION_SERVICES and Confirmation.objects.filter(trip=self.instance).exists():
             self.add_error("update_stage", "This booking is confirmed. Send further details through Messages.")
         if pdf and MessageMedia.objects.filter(

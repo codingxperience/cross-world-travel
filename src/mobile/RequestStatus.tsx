@@ -18,6 +18,11 @@ const stageLabels: Record<DeskStage, Label> = {
   declined: ["Not approved", "لم تتم الموافقة"],
 };
 
+export function listedApplicationStage(trip: Pick<Detail, "service" | "applicationStage">) {
+  if (trip.service !== "approval" && trip.service !== "visa") return null;
+  return trip.applicationStage ? stageLabels[trip.applicationStage] : ["Submitted", "تم الإرسال"] as Label;
+}
+
 type Step = { label: Label; at?: string | null };
 type Progress = { label: Label; steps: Step[]; active: number; declined?: boolean; note?: string };
 type StatusUpdate = Detail["statusHistory"][number];

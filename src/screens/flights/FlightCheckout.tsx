@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Plane } from "lucide-react";
 import { ApiError, api, loadSession } from "@/mobile/api";
+import { CheckoutMethods } from "@/mobile/CheckoutMethods";
 import { useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
 import { Sheet } from "@/ui/Overlay";
@@ -306,6 +307,7 @@ export function FlightCheckout({
               </fieldset>
             );
           })}
+          <CheckoutMethods />
           <label className="flex items-start gap-3 rounded-2xl border border-white/10 p-4 text-sm">
             <input className="mt-1 size-4 accent-orange-400" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
             <span>{copy("I confirm these traveller details are correct and allow Cross World Travel to share them with Duffel, the airline and Flutterwave to take payment and book this flight. I have reviewed the service-fee and airline cancellation information shown above.", "أؤكد صحة بيانات المسافرين وأسمح لكروس وورلد ترافل بمشاركتها مع Duffel وشركة الطيران وFlutterwave لتحصيل الدفع وحجز الرحلة. وقد راجعت معلومات رسوم الخدمة وإلغاء شركة الطيران الموضحة أعلاه.")}</span>

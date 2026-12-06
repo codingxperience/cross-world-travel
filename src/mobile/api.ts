@@ -28,6 +28,7 @@ export type Trip = {
   /** Present on list results: the desk has issued a quote or recorded a supplier confirmation. */
   quoted?: boolean;
   confirmed?: boolean;
+  applicationStage?: DeskStage | null;
 };
 export type Detail = Trip & {
   reference: string;

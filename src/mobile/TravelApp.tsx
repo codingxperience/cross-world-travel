@@ -42,6 +42,7 @@ import { AccountSettings } from "./AccountSettings";
 import { Offers } from "./Offers";
 import { PaymentMethods } from "./PaymentMethods";
 import { TravellerProfile } from "./Profile";
+import { ProfilePhotoProvider } from "./ProfileAvatar";
 import { TravelSupport } from "./TravelSupport";
 import { Policy } from "./Policy";
 import { RequestDetail, RequestForm, RequestList } from "./Requests";
@@ -532,7 +533,7 @@ function Traveller() {
           openRequest={(id) => move(`trip/${id}?show=status`)}
         />
       );
-    if (page === "requests" && email) return <RequestList web={wide} onOpen={open} onNew={() => plan()} />;
+    if (page === "requests" && email) return <RequestList web={!native} onOpen={open} onNew={() => plan()} />;
     if (loaded && email && !connection && (page === "approval" || (page === "new" && service === "approval"))) {
       return <EgyptApplicationRoute country={params.get("nationality") ?? ""} fullName={fullName} openStatus={open} />;
     }
@@ -610,6 +611,7 @@ function Traveller() {
   return (
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>
+        <ProfilePhotoProvider email={email}>
         <div className={native ? "travel-viewport" : "travel-viewport travel-web"} lang={lang} dir={ar ? "rtl" : "ltr"}>
           {!native && !launch && page !== "onboarding" &&
             <DesktopMasthead
@@ -642,6 +644,7 @@ function Traveller() {
             </OverlayRoot>
           </div>
         </div>
+        </ProfilePhotoProvider>
       </NavigationContext.Provider>
     </Locale.Provider>
   );

@@ -120,6 +120,11 @@ class TravelDocumentTests(TestCase):
         self.assertTrue(response["Content-Disposition"].startswith("attachment"))
         self.assertIn("no-store", response["Cache-Control"])
         self.assertEqual(response.content, content)
+        for stage in ("documents", "review", "approved"):
+            self.assertEqual(staff.post(f"/staff/travel/trip/{approval.pk}/change/", {
+                "update_stage": stage, "_save": "Save",
+            }).status_code, 302)
+        self.assertEqual(self.client.get(page).json()["statusHistory"][-1]["stage"], "approved")
         result = self.client.post(f"{page}/messages/media", {
             "media": SimpleUploadedFile("approval.pdf", content, content_type="application/pdf"),
             "kind": "pdf", "clientId": str(uuid4()),

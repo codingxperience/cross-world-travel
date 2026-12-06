@@ -47,7 +47,7 @@ export function ApplicationStatusLayout({
   const { t, L, date, relative } = useI18n()
   const { status } = application
   return (
-    <Screen label={t('app.statusTitle')} header={<ScreenHeader title={t('app.statusTitle')} subtitle={application.ref} />} className="space-y-4 px-5 pb-10 pt-2">
+    <Screen label={t('app.statusTitle')} header={<ScreenHeader title={t('app.statusTitle')} subtitle={application.ref} />} className="application-status mx-auto max-w-5xl space-y-4 px-5 pb-10 pt-2">
       <Card className="overflow-hidden">
         <div className="flex items-center gap-3.5 bg-[linear-gradient(135deg,rgba(22,69,137,0.55),rgba(22,69,137,0.1))] p-4">
           <Flag code={flag} className="size-11" />
@@ -67,7 +67,9 @@ export function ApplicationStatusLayout({
         </div>
       </Card>
 
+      <div className="application-status-details">
       <Card className="p-5">
+        <h2 className="mb-4 text-base font-semibold">{L({ en: 'Application history', ar: 'سجل الطلب' })}</h2>
         {record ? <StatusTimeline status={status} stamps={record.stamps} declined={record.declined} /> : <StatusTimeline application={application} />}
       </Card>
 
@@ -76,6 +78,7 @@ export function ApplicationStatusLayout({
         {passportLast4 && <ListRow icon={<IdCard />} title={t('pay.passport', { last4: passportLast4 })} subtitle={t('doc.passport')} />}
         <ListRow icon={<CalendarDays />} title={date(application.travelDate, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} subtitle={t('app.travelDate')} />
       </Card>
+      </div>
 
       {children}
       <p className="px-1 text-center text-[13px] text-fg-muted">{record

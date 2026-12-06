@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type AnchorHTMLAttributes } from "react";
 import { LogoMark } from "@/brand/Logo";
 import { SERVICES } from "@/navigation/items";
 import { useI18n, useToast } from "@/state/store";
+import { useProfilePhoto } from "@/mobile/ProfileAvatar";
 
 export type OpenPage = (page: string) => void;
 
@@ -111,6 +112,7 @@ export function DesktopMasthead({
 }) {
   const { lang, t, L } = useI18n();
   const toast = useToast();
+  const { src: photo } = useProfilePhoto();
   const section = page === "home" ? "flights" : page.split("/")[0];
   const account = email ? t("nav.profile") : L({ en: "Sign in", ar: "تسجيل الدخول" });
   const accountMenu = useRef<HTMLDetailsElement>(null);
@@ -193,7 +195,7 @@ export function DesktopMasthead({
             <Headset size={18} aria-hidden />
             <span>{t("nav.support")}</span>
           </WebLink>
-          <WebLink page="requests" open={open} aria-label={t("nav.trips")} title={t("nav.trips")}>
+          <WebLink page="requests" open={open} aria-current={["requests", "trip"].includes(section) ? "page" : undefined} aria-label={t("nav.trips")} title={t("nav.trips")}>
             <TicketsPlane size={18} aria-hidden />
             <span>{t("nav.trips")}</span>
           </WebLink>
@@ -217,13 +219,13 @@ export function DesktopMasthead({
               }}
             >
               <summary ref={accountTrigger} className="travel-account-link" aria-label={L({ en: "Account menu", ar: "قائمة الحساب" })}>
-                <span className="travel-account-avatar" aria-hidden="true">{initials || <UserRound size={16} />}</span>
+                <span className="travel-account-avatar" aria-hidden="true">{photo ? <img src={photo} alt="" /> : initials || <UserRound size={16} />}</span>
                 <span className="travel-account-trigger-label">{fullName?.trim().split(/\s+/)[0] || account}</span>
                 <ChevronDown size={14} aria-hidden="true" />
               </summary>
               <div className="travel-account-popover">
                 <div className="travel-account-summary">
-                  <span className="travel-account-avatar travel-account-avatar-large" aria-hidden="true">{initials || <UserRound size={18} />}</span>
+                  <span className="travel-account-avatar travel-account-avatar-large" aria-hidden="true">{photo ? <img src={photo} alt="" /> : initials || <UserRound size={18} />}</span>
                   <span className="travel-account-identity">
                     <strong>{displayName}</strong>
                     <small>{email}</small>

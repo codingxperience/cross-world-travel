@@ -105,7 +105,9 @@ export function StatusTimeline(props: { application: Pick<Application, 'status' 
                   ? `${date(toIso(new Date(stamp)), { weekday: 'short', day: 'numeric', month: 'short' })} · ${clock(new Date(stamp))}`
                   : active
                     ? t('status.inProgress')
-                    : t('status.pending')}
+                    : status === 'approved' && 'stamps' in props
+                      ? L({ en: 'No update recorded', ar: 'لم يُسجّل تحديث' })
+                      : t('status.pending')}
               </p>
             </div>
           </li>

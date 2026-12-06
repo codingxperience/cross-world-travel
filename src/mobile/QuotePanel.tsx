@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, CircleCheck, LockKeyhole } from "lucide-react";
 import { api, type Detail, type QuotePayment } from "./api";
 import { shortDate, useText } from "./ui";
+import { CheckoutMethods } from "./CheckoutMethods";
 
 type Quote = NonNullable<Detail["quote"]>;
 type Result = "received" | "pending" | "unconfirmed" | "review";
@@ -14,7 +15,7 @@ const feedback: Record<Result, [string, string]> = {
   review: ["The travel desk needs to check this payment. Share the payment reference with them.", "يحتاج مكتب السفر إلى مراجعة هذه الدفعة. شارك معه مرجع الدفع."],
 };
 
-export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paymentReturn, confirmed }: {
+export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paymentReturn, confirmed, approval }: {
   quote: Quote;
   route: string;
   arabic: boolean;
@@ -23,6 +24,7 @@ export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paym
   refresh: () => void;
   paymentReturn?: string;
   confirmed: boolean;
+  approval?: boolean;
 }) {
   const t = useText();
   const [operation, setOperation] = useState<"starting" | "checking" | null>(null);
@@ -85,7 +87,7 @@ export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paym
     <section className="offer mt-5 space-y-4" aria-labelledby="quote-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="quote-heading">{t("Your quote", "عرض السعر")}</h2>
+          <h2 id="quote-heading">{approval ? t("Service fee and payment", "رسوم الخدمة والدفع") : t("Your quote", "عرض السعر")}</h2>
           <small>{t("Valid through", "صالح حتى")} {shortDate(quote.until, arabic)}</small>
         </div>
         <strong dir="ltr" className="tabular-nums">{amount}</strong>
@@ -110,7 +112,7 @@ export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paym
             <CircleCheck className="size-4" aria-hidden />
             {payment.test ? t("Test payment verified", "تم التحقق من الدفع التجريبي") : t("Payment received", "تم استلام الدفع")}
           </div>
-          {!confirmed && !payment.test && <p className="mt-1 text-sm">{t("The travel desk will add your booking confirmation here.", "سيضيف مكتب السفر تأكيد الحجز هنا.")}</p>}
+          {!confirmed && !payment.test && !approval && <p className="mt-1 text-sm">{t("The travel desk will add your booking confirmation here.", "سيضيف مكتب السفر تأكيد الحجز هنا.")}</p>}
         </div>
       )}
 
@@ -118,12 +120,15 @@ export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paym
         <div className="space-y-3">
           {canStart && (
             <>
+              <CheckoutMethods compact />
               <button type="button" className="primary flex items-center justify-center gap-2" disabled={locked} onClick={() => void act("start")}>
                 <LockKeyhole aria-hidden className="size-4" />
                 {payment.status === "open" ? t("Resume Flutterwave checkout", "متابعة الدفع عبر Flutterwave") : t("Continue to Flutterwave", "المتابعة إلى Flutterwave")}
                 <ArrowUpRight aria-hidden className="size-4" />
               </button>
-              <small>{t("Flutterwave handles your payment. The travel desk confirms your booking separately.", "يتولى Flutterwave معالجة الدفع. يؤكد مكتب السفر الحجز بشكل منفصل.")}</small>
+              <small>{approval
+                ? t("This payment covers the service fee. The authority decides your application.", "يغطي هذا الدفع رسوم الخدمة. تتخذ الجهة المختصة القرار بشأن طلبك.")
+                : t("The travel desk confirms your booking separately.", "يؤكد مكتب السفر الحجز بشكل منفصل.")}</small>
             </>
           )}
           {!payment && <small>{t("The travel desk will share payment instructions for this quote.", "سيشارك مكتب السفر تعليمات الدفع لهذا العرض.")}</small>}

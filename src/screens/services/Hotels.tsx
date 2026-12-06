@@ -17,6 +17,7 @@ import { EASE_OUT, FLIP_RTL } from '@/ui/motion'
 import { Screen, ScreenHeader } from '@/ui/Screen'
 import { DatesSheet } from '../flights/parts'
 import { ApiError, api, loadSession, type StayRate, type StayResult, type StaySuggestion } from '@/mobile/api'
+import { CheckoutMethods } from '@/mobile/CheckoutMethods'
 
 const AMENITIES: Record<Amenity, { icon: LucideIcon; label: TKey }> = {
   wifi: { icon: Wifi, label: 'amenity.wifi' },
@@ -463,7 +464,7 @@ function StayGuestForm({ stay, rate, query, onClose }: { stay: StayResult; rate:
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-sm"><div className="flex justify-between gap-3"><span>{copy('Hostel rate', 'سعر النزل')}</span><strong>{new Intl.NumberFormat(undefined, { style: 'currency', currency: rate.currency }).format(Number(rate.amount))}</strong></div>{rate.dueAtAccommodationAmount && Number(rate.dueAtAccommodationAmount) > 0 && <div className="mt-2 flex justify-between gap-3 text-amber-100"><span>{copy('Due at property', 'مستحق في مكان الإقامة')}</span><strong>{new Intl.NumberFormat(undefined, { style: 'currency', currency: rate.dueAtAccommodationCurrency || rate.currency }).format(Number(rate.dueAtAccommodationAmount))}</strong></div>}<p className="mt-2 text-xs text-fg-muted">{copy('No Cross World service fee has been added to this stay.', 'لم تتم إضافة رسوم خدمة كروس وورلد إلى هذه الإقامة.')}</p></div>
     <label className="flex items-start gap-3 rounded-2xl border border-white/10 p-3 text-sm"><input className="mt-1 size-4 accent-orange-400" type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{copy('I confirm the guest details and booking dates are correct, and agree to the displayed payment and cancellation terms.', 'أؤكد صحة بيانات الضيوف وتواريخ الحجز وأوافق على شروط الدفع والإلغاء المعروضة.')}</span></label>
     {error && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}
-    {!accountEmail && <p className="text-sm text-amber-100">{copy('Sign in to continue with payment.', 'سجّل الدخول للمتابعة إلى الدفع.')}</p>}
+    {accountEmail ? <CheckoutMethods /> : <p className="text-sm text-amber-100">{copy('Sign in to continue with payment.', 'سجّل الدخول للمتابعة إلى الدفع.')}</p>}
     <Button block type="submit" loading={loading}>{accountEmail ? copy('Continue to secure payment', 'المتابعة إلى الدفع الآمن') : copy('Sign in to book', 'سجّل الدخول للحجز')}</Button>
   </form>
 }

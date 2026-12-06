@@ -1,4 +1,5 @@
 import { TAB_BAR_SPACE } from "@/navigation/BottomNav";
+import { ArrowUpRight, CalendarDays, LayoutGrid, Search, TicketsPlane, UsersRound, X } from "lucide-react";
 import { useAppState, useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
 import { Segmented } from "@/ui/Controls";
@@ -16,7 +17,7 @@ import { mediaFeedback, prepareBrowserPhoto } from "./media";
 import { Locale, services, shortDate, today, useText } from "./ui";
 import { QuotePanel } from "./QuotePanel";
 import { BookingDetail } from "./BookingDetail";
-import { approvalStatus } from "./RequestStatus";
+import { approvalStatus, listedApplicationStage } from "./RequestStatus";
 import { SERVICE_ICONS, tripPhoto } from "./tripPhoto";
 
 export function useLoad<T>(route: string | null, retain = false) {
@@ -325,9 +326,14 @@ export function RequestList({
     ar = useContext(Locale),
     [period, setPeriod] = useState<"upcoming" | "past">("upcoming"),
     [page, setPage] = useState(1),
+    [service, setService] = useState<Service | "">(""),
+    [sort, setSort] = useState("travel"),
+    [search, setSearch] = useState(""),
+    [query, setQuery] = useState(""),
     { data, error, refresh } = useLoad<{ trips: Trip[]; more: boolean }>(
-      "trips?" + new URLSearchParams({ period, page: String(page) }),
+      "trips?" + new URLSearchParams({ period, page: String(page), service, sort, q: query }),
     );
+  const filters: (Service | "")[] = ["", "flight", "hotel", "holiday", "approval", "visa", "umrah", "egypt"];
   return (
     <Screen
       bottomInset={TAB_BAR_SPACE}
@@ -338,9 +344,11 @@ export function RequestList({
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[360px] bg-[radial-gradient(110%_60%_at_80%_0%,rgba(22,69,137,0.55),rgba(8,18,38,0)_70%)]"
       />
-      <Heading as="h1" size="xl" className="relative">
-        {copy("trips.title")}
-      </Heading>
+      <div className="relative trips-heading">
+        <Heading as="h1" size="xl">{copy("trips.title")}</Heading>
+        {web && <Button size="sm" variant="secondary" onClick={onNew}>{t("New travel request", "طلب سفر جديد")}</Button>}
+      </div>
+      <div className={web ? "trip-filters relative" : "relative"}>
       <Segmented
         className="relative mt-5"
         label={copy("trips.title")}
@@ -354,12 +362,42 @@ export function RequestList({
           { value: "past", label: copy("trips.past") },
         ]}
       />
-      <div className="relative my-6 space-y-4 wide-trip-grid">
+      {web && <form className="trip-search" onSubmit={(event) => { event.preventDefault(); setQuery(search.trim()); setPage(1); }}>
+        <label htmlFor="trip-sort">{t("Sort by", "الترتيب حسب")}</label>
+        <select id="trip-sort" value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}>
+          <option value="travel">{t("Travel date", "تاريخ السفر")}</option>
+          <option value="booked">{t("Booking date", "تاريخ الحجز")}</option>
+        </select>
+        <div className="trip-search-field">
+          <Search aria-hidden size={16} />
+          <input aria-label={t("Search itinerary", "ابحث عن رحلة")} value={search} maxLength={120} placeholder={t("Destination or reference", "الوجهة أو المرجع")} onChange={event => setSearch(event.target.value)} />
+          {(search || query) && <button type="button" aria-label={t("Clear search", "امسح البحث")} onClick={() => { setSearch(""); setQuery(""); setPage(1); }}><X aria-hidden size={15} /></button>}
+        </div>
+        <button type="submit" className="trip-search-submit">{t("Search", "بحث")}</button>
+      </form>}
+      </div>
+      {web && <div className="trip-service-filters relative" role="group" aria-label={t("Filter by travel service", "تصفية حسب خدمة السفر")}>
+        {filters.map(item => {
+          const Icon = item ? SERVICE_ICONS[item] : LayoutGrid;
+          return <button key={item} type="button" aria-pressed={service === item} onClick={() => { setService(item); setPage(1); }}>
+            <span className="trip-service-icon" aria-hidden><Icon /></span>
+            {item ? t(...services[item]) : t("All trips", "كل الرحلات")}
+          </button>;
+        })}
+      </div>}
+      <div className={web ? "relative my-6" : "relative my-6 space-y-4"}>
         {!data ? (
           <LoadState error={error} retry={refresh} />
         ) : (
           <>
-            {!data.trips.length && (
+            {!data.trips.length && web && (
+              <div className="trip-register-empty">
+                <TicketsPlane aria-hidden />
+                <div><h2>{query || service ? t("No matching trips", "لا توجد رحلات مطابقة") : period === "past" ? t("No past trips yet", "لا توجد رحلات سابقة") : t("No upcoming trips yet", "لا توجد رحلات قادمة")}</h2>
+                {(query || service) && <button type="button" onClick={() => { setSearch(""); setQuery(""); setService(""); setPage(1); }}>{t("Clear filters", "امسح عوامل التصفية")}</button>}</div>
+              </div>
+            )}
+            {!data.trips.length && !web && (
               <p className="rounded-[24px] border border-white/10 bg-white/[0.04] p-5 text-sm text-fg-muted">
                 {period === "past"
                   ? t(
@@ -372,24 +410,46 @@ export function RequestList({
                     )}
               </p>
             )}
+            {data.trips.length > 0 && <ul className={web ? "trip-register" : "space-y-4"}>
             {data.trips.map((trip) => {
-              const photo = tripPhoto(trip);
               const Watermark = SERVICE_ICONS[trip.service];
               const firstFlight = trip.flightSearch?.legs?.[0]?.date ?? trip.departure;
               const daysAway = Math.round(
                 (Date.parse(firstFlight + "T00:00:00Z") - Date.parse(today() + "T00:00:00Z")) / 86_400_000,
               );
               const checkInOpen = trip.service === "flight" && trip.confirmed && daysAway >= 0 && daysAway <= 1;
-              const stage = trip.confirmed
+              const applicationStage = listedApplicationStage(trip);
+              const stage = applicationStage ? {
+                tone: trip.applicationStage === "approved" ? "successOnImage" as const
+                  : trip.applicationStage === "declined" ? "orange" as const : "glass" as const,
+                label: t(...applicationStage),
+              } : trip.confirmed
                 ? { tone: "successOnImage" as const, label: t("Confirmed", "مؤكد") }
                 : trip.quoted
                   ? { tone: "warningOnImage" as const, label: t("Quote ready", "العرض جاهز") }
                   : { tone: "glass" as const, label: t("In progress", "قيد المعالجة") };
+              const status = checkInOpen
+                ? <Badge tone="successOnImage" dot>{t("Check-in open", "تسجيل الوصول مفتوح")}</Badge>
+                : <Badge tone={stage.tone} dot>{stage.label}</Badge>;
+              if (web) return (
+                <li key={trip.id}>
+                  <button type="button" className="trip-register-row" onClick={() => onOpen(trip.id)}>
+                    <span className="trip-register-icon" aria-hidden><Watermark /></span>
+                    <span className="trip-register-name">
+                      <strong dir="auto">{trip.destination}</strong><small>{t(...services[trip.service])}</small>
+                    </span>
+                    <span className="trip-register-detail"><CalendarDays aria-hidden /><time dateTime={trip.departure}>{shortDate(trip.departure, ar)}</time></span>
+                    <span className="trip-register-detail"><UsersRound aria-hidden />{trip.travellers} {trip.travellers === 1 ? t("traveller", "مسافر") : t("travellers", "مسافرين")}</span>
+                    <span className="trip-register-status">{status}</span><ArrowUpRight aria-hidden className="trip-register-arrow rtl:-scale-x-100" />
+                  </button>
+                </li>
+              );
+              const photo = tripPhoto(trip);
               return (
+                <li key={trip.id}>
                 <button
                   type="button"
-                  className="relative block h-[226px] w-full overflow-hidden rounded-[28px] bg-ink-800 text-start shadow-[0_26px_40px_-26px_rgba(0,0,0,0.9)] wide-trip-card"
-                  key={trip.id}
+                  className="relative block h-[226px] w-full overflow-hidden rounded-[28px] bg-ink-800 text-start shadow-[0_26px_40px_-26px_rgba(0,0,0,0.9)]"
                   onClick={() => onOpen(trip.id)}
                 >
                   {photo ? (
@@ -406,19 +466,15 @@ export function RequestList({
                     aria-hidden
                     className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,11,23,0.55)_0%,rgba(5,11,23,0.05)_38%,rgba(5,11,23,0.92)_100%)]"
                   />
-                  <div className="absolute inset-x-4 top-4 flex flex-wrap items-center gap-2 wide-trip-type-wrap">
-                    <span className="wide-trip-type"><Badge tone="glass">{t(...services[trip.service])}</Badge></span>
+                  <div className="absolute inset-x-4 top-4 flex flex-wrap items-center gap-2">
+                    <Badge tone="glass">{t(...services[trip.service])}</Badge>
                     {period === "upcoming" && (
                       <span className="ms-auto flex gap-2">
-                        {checkInOpen ? (
-                          <Badge tone="successOnImage" dot>{t("Check-in open", "تسجيل الوصول مفتوح")}</Badge>
-                        ) : (
-                          <Badge tone={stage.tone} dot>{stage.label}</Badge>
-                        )}
+                        {status}
                       </span>
                     )}
                   </div>
-                  <div className="absolute inset-x-4 bottom-4 wide-trip-copy">
+                  <div className="absolute inset-x-4 bottom-4">
                     <p dir="auto" className="heading text-[22px] leading-[1.1] text-white">
                       {trip.destination}
                     </p>
@@ -428,9 +484,10 @@ export function RequestList({
                     </p>
                   </div>
                 </button>
+                </li>
               );
-            })}
-            <div className="flex justify-between gap-2">
+            })}</ul>}
+            <div className="mt-4 flex justify-between gap-2">
               {page > 1 && (
                 <Button size="sm" variant="secondary" onClick={() => setPage(page - 1)}>
                   {t("Previous", "السابق")}
@@ -444,9 +501,9 @@ export function RequestList({
             </div>
           </>
         )}
-        <Button block onClick={onNew}>
+        {!web && <Button block onClick={onNew}>
           {t("New travel request", "طلب سفر جديد")}
-        </Button>
+        </Button>}
       </div>
     </Screen>
   );
@@ -501,6 +558,7 @@ export function RequestDetail({
       refresh={refresh}
       paymentReturn={paymentReturn}
       confirmed={Boolean(data.confirmation)}
+      approval={data.service === "approval"}
     />
   );
   const attachmentForm = data.attachmentRequested && (

@@ -50,3 +50,15 @@ def smtp_is_configured():
             settings.DEFAULT_FROM_EMAIL,
         )
     )
+
+
+def support_email(reference, service, destination, body, url):
+    subject = f"New support message · {reference}"
+    plain = (
+        f"{service} · {destination}\n{reference}\n\n{body}\n\n"
+        f"Open the support conversation after signing in with your staff account:\n{url}\n"
+    )
+    html = render_to_string("travel/email/support.html", {
+        "reference": reference, "service": service, "destination": destination, "body": body, "url": url,
+    })
+    return subject, plain, html

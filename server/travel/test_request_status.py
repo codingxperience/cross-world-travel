@@ -52,6 +52,11 @@ class RequestStatusTests(TestCase):
         self.assertEqual([item["stage"] for item in view["statusHistory"]], ["documents", "review"])
         self.assertEqual(view["messages"][-1]["body"], "The authority received your application.")
         self.assertEqual(view["messages"][-1]["stage"], "review")
+        trips = traveller.get("/api/trips", {
+            "period": "upcoming", "service": "approval", "sort": "booked", "q": reference(self.approval),
+        })
+        self.assertEqual([(row["id"], row["applicationStage"]) for row in trips.json()["trips"]],
+                         [(str(self.approval.pk), "review")])
         self.assertTrue(view["messages"][-1]["staff"])
         older = traveller.get(trip + f"/history?before={view['messages'][-1]['id']}").json()
         self.assertEqual(older["messages"][0]["stage"], "documents")
@@ -68,6 +73,16 @@ class RequestStatusTests(TestCase):
         result = self.publish(self.holiday, "", "A note without a status")
         self.assertContains(result, "Choose the status")
         self.assertEqual(Message.objects.count(), 0)
+
+    def test_egypt_approval_requires_the_recorded_steps_and_authority_pdf(self):
+        self.client.force_login(self.operator)
+        self.assertContains(self.publish(self.approval, "approved"), "Record Documents verified")
+        self.assertContains(self.publish(self.approval, "review"), "Record Documents verified")
+        self.assertEqual(self.publish(self.approval, "documents").status_code, 302)
+        self.assertContains(self.publish(self.approval, "approved"), "Record Under review")
+        self.assertEqual(self.publish(self.approval, "review").status_code, 302)
+        self.assertContains(self.publish(self.approval, "approved"), "Attach the authority")
+        self.assertFalse(TripStatusUpdate.objects.filter(stage="approved").exists())
 
     @override_settings(
         FLUTTERWAVE_ENABLED=True,

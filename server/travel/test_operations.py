@@ -23,11 +23,32 @@ from django.test import (
 from django.utils import timezone
 
 from .models import DeviceSession, EmailDelivery, EmailLink, Message, Quote, Trip, Window
+from .mail_delivery import claim, deliver
 from .security import allowance
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class OperationsTests(TestCase):
+    @override_settings(VERCEL=True, INVITE_ONLY=False)
+    def test_account_email_schedules_only_its_queued_job_after_commit(self):
+        existing = "existing@example.test"
+        get_user_model().objects.create_user(existing, email=existing)
+        earlier = EmailDelivery.objects.create(email="older@example.test", purpose="register", due=timezone.now())
+        for email, purpose in (("new@example.test", "register"), (existing, "reset")):
+            with self.subTest(purpose=purpose), patch("travel.api.start_account_delivery") as start:
+                with self.captureOnCommitCallbacks(execute=True):
+                    result = self.client.post(
+                        "/api/email", {"email": email, "purpose": purpose},
+                        content_type="application/json", HTTP_X_VERCEL_FORWARDED_FOR="203.0.113.7",
+                    )
+                    self.assertEqual(result.status_code, 200)
+                    start.assert_not_called()
+                job = EmailDelivery.objects.get(email=email)
+                start.assert_called_once_with(job.pk)
+                self.assertTrue(deliver(claim(job.pk)))
+                self.assertEqual(mail.outbox[-1].to, [email])
+        self.assertEqual(EmailDelivery.objects.get().pk, earlier.pk)
+
     def test_operator_quote_and_traveller_acceptance(self):
         operator = get_user_model().objects.create_user("desk", is_staff=True)
         guest = get_user_model().objects.create_user("guest")
@@ -103,7 +124,7 @@ class OperationsTests(TestCase):
             email="mail@example.test", purpose="register", due=timezone.now()
         )
         with patch(
-            "travel.management.commands.deliver_mail.send_mail", side_effect=OSError
+            "travel.mail_delivery.send_mail", side_effect=OSError
         ):
             call_command("deliver_mail")
         row.refresh_from_db()
@@ -143,6 +164,8 @@ class OperationsTests(TestCase):
         notification = mail.outbox[0]
         self.assertEqual(notification.to, ["cwt@crossworldtravelagency.com"])
         self.assertIn("Please call me tomorrow.", notification.body)
+        self.assertIn("Open support conversation", notification.alternatives[0].content)
+        self.assertIn(f'/staff/travel/message/{message.pk}/change/"', notification.alternatives[0].content)
         self.assertIn(
             f"/staff/travel/message/{message.pk}/change/", notification.body
         )
@@ -169,7 +192,7 @@ class OperationsTests(TestCase):
             attempts=3,
         )
         with patch(
-            "travel.management.commands.deliver_mail.send_mail", side_effect=OSError
+            "travel.mail_delivery.send_mail", side_effect=OSError
         ):
             call_command("deliver_mail")
 
@@ -258,7 +281,7 @@ class MailCronTests(TestCase):
         )
 
         with patch(
-            "travel.management.commands.deliver_mail.send_mail",
+            "travel.mail_delivery.send_mail",
             side_effect=OSError("temporary provider failure"),
         ):
             response = self.client.get(

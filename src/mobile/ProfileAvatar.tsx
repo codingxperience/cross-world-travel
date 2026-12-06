@@ -1,48 +1,81 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Camera, LoaderCircle } from "lucide-react";
 import { api, apiBlob } from "./api";
 import { mediaFeedback, prepareBrowserPhoto, selectAndroidPhoto, usesAndroidMedia } from "./media";
 import { useText } from "./ui";
 
-export function ProfileAvatar({ name }: { name: string }) {
-  const t = useText();
-  const input = useRef<HTMLInputElement>(null);
-  const [photo, setPhoto] = useState<Blob | null>(null);
-  const [src, setSrc] = useState<string | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
-  const [loadFailed, setLoadFailed] = useState(false);
+const ProfilePhoto = createContext({
+  src: null as string | null,
+  loading: false,
+  loadFailed: false,
+  setPhoto: (_photo: Blob | null) => {},
+  reload: () => {},
+});
+
+export function useProfilePhoto() {
+  return useContext(ProfilePhoto);
+}
+
+export function ProfilePhotoProvider({ email, children }: { email: string | null; children: ReactNode }) {
+  const [result, setResult] = useState<{ email: string | null; photo: Blob | null; failed?: boolean } | null>(null);
+  const [image, setImage] = useState<{ photo: Blob; url: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join("").toLocaleUpperCase();
+  const current = result?.email === email ? result : null;
+  const photo = current?.photo;
+  const src = image && image.photo === photo ? image.url : null;
 
   useEffect(() => {
+    if (!email) {
+      setResult(null);
+      return;
+    }
     let active = true;
     void apiBlob("profile/photo")
       .then((content) => {
-        if (active && content.size) setPhoto(content);
+        if (active) setResult({ email, photo: content.size ? content : null });
       })
       .catch(() => {
-        if (active) setLoadFailed(true);
-      })
-      .finally(() => {
-        if (active) setBusy(false);
+        if (active) setResult({ email, photo: null, failed: true });
       });
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, email]);
 
   useEffect(() => {
-    const url = photo ? URL.createObjectURL(photo) : null;
-    setSrc(url);
-    return () => {
-      if (url) URL.revokeObjectURL(url);
-    };
+    if (!photo) return;
+    const url = URL.createObjectURL(photo);
+    setImage({ photo, url });
+    return () => URL.revokeObjectURL(url);
   }, [photo]);
+
+  function reload() {
+    setResult(null);
+    setAttempt(value => value + 1);
+  }
+
+  function setPhoto(photo: Blob | null) {
+    setResult({ email, photo });
+  }
+
+  return (
+    <ProfilePhoto.Provider value={{ src, loading: Boolean(email && !current), loadFailed: Boolean(current?.failed), setPhoto, reload }}>
+      {children}
+    </ProfilePhoto.Provider>
+  );
+}
+
+export function ProfileAvatar({ name }: { name: string }) {
+  const t = useText();
+  const input = useRef<HTMLInputElement>(null);
+  const { src, loading, loadFailed, setPhoto, reload } = useProfilePhoto();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = loading || busy;
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join("").toLocaleUpperCase();
 
   async function save(prepare: () => Promise<File | null>) {
     setError("");
-    setLoadFailed(false);
     setBusy(true);
     try {
       const content = await prepare();
@@ -72,7 +105,7 @@ export function ProfileAvatar({ name }: { name: string }) {
     }
   }
 
-  const feedback = error || (loadFailed && t("Could not load your profile photo.", "تعذّر تحميل صورة ملفك الشخصي."));
+  const feedback = error || (loadFailed && !src && t("Could not load your profile photo.", "تعذّر تحميل صورة ملفك الشخصي."));
 
   return (
     <div className="flex flex-col items-center">
@@ -95,13 +128,13 @@ export function ProfileAvatar({ name }: { name: string }) {
           onChange={(event) => {
             const field = event.currentTarget;
             const file = field.files?.[0];
-            if (!file || busy) return;
+            if (!file || pending) return;
             void save(() => prepareBrowserPhoto(file, true)).finally(() => (field.value = ""));
           }}
         />
         <button
           type="button"
-          disabled={busy}
+          disabled={pending}
           onClick={() => {
             if (usesAndroidMedia) void save(() => selectAndroidPhoto(true));
             else input.current?.click();
@@ -109,20 +142,16 @@ export function ProfileAvatar({ name }: { name: string }) {
           aria-label={t("Change profile photo", "غيّر صورة ملفك الشخصي")}
           className="absolute -bottom-0.5 end-0 grid size-10 place-items-center rounded-full bg-brand-orange text-ink-950 ring-4 ring-ink-900 disabled:opacity-60"
         >
-          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Camera className="size-4" />}
+          {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Camera className="size-4" />}
         </button>
       </div>
-      {photo && (
-        <button type="button" disabled={busy} className="mt-3 min-h-9 text-xs font-medium text-orange-300" onClick={() => void remove()}>
+      {src && (
+        <button type="button" disabled={pending} className="mt-3 min-h-9 text-xs font-medium text-orange-300" onClick={() => void remove()}>
           {t("Remove photo", "أزل الصورة")}
         </button>
       )}
       {feedback && <p role="alert" className="mt-3 max-w-sm text-sm text-fg-muted">{feedback}
-        {loadFailed && <button type="button" className="ms-2 underline" onClick={() => {
-          setLoadFailed(false);
-          setBusy(true);
-          setAttempt(value => value + 1);
-        }}>{t("Try again", "حاول مجدداً")}</button>}
+        {loadFailed && <button type="button" className="ms-2 underline" onClick={() => { setError(""); reload(); }}>{t("Try again", "حاول مجدداً")}</button>}
       </p>}
     </div>
   );
