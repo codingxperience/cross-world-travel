@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% load static %}
+{% load static desk_navigation %}
 
 {% block title %}{{ title }} | Cross World Travel desk{% endblock %}
 
@@ -13,8 +13,12 @@
   </div>
 {% endblock %}
 
+{% block welcome-msg %}
+  {% desk_staff_name user as staff_name %}
+  Hello, <strong>{{ staff_name }}</strong>
+{% endblock %}
+
 {% block nav-global %}
-  {% load desk_navigation %}
   {% desk_tabs available_apps request.path as desk_tabs %}
   <nav class="cwt-work-nav" aria-label="Staff work areas">
     <a class="cwt-work-nav__dashboard{% if request.path == '/staff/' %} is-active{% endif %}" href="{% url 'admin:index' %}"{% if request.path == '/staff/' %} aria-current="page"{% endif %}>Dashboard</a>

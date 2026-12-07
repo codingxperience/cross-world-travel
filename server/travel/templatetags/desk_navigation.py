@@ -7,9 +7,31 @@ from django.db.models.functions import TruncDate
 from django.urls import reverse
 from django.utils import formats, timezone
 
-from travel.models import Confirmation, DuffelFlightBooking, DuffelStayBooking, QuotePayment, TravelOffer, Trip
+from travel.models import (
+    Confirmation,
+    DuffelFlightBooking,
+    DuffelStayBooking,
+    QuotePayment,
+    TravelOffer,
+    TravellerProfile,
+    Trip,
+)
 
 register = template.Library()
+
+
+def _staff_display_name(user):
+    profile_name = TravellerProfile.objects.filter(user=user).values_list("full_name", flat=True).first()
+    for value in (profile_name, user.get_full_name(), user.get_short_name()):
+        if value and value.strip():
+            return value.strip()
+    username = user.get_username().strip()
+    return username if username and "@" not in username else "Staff member"
+
+
+@register.simple_tag
+def desk_staff_name(user):
+    return _staff_display_name(user)
 
 
 @register.inclusion_tag("admin/desk_overview.html", takes_context=True)

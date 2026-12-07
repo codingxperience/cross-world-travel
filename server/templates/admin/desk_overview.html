@@ -5,9 +5,8 @@
       <h1>Travel operations</h1>
       <p class="desk-mast__description">Bookings, traveller requests and offers, together in one clear workspace.</p>
     </div>
-    <div class="desk-mast__welcome">
-      <span>Signed in as</span>
-      <strong>{{ request.user.get_short_name|default:request.user.username }}</strong>
+    <div class="desk-mast__date">
+      <span>Today</span>
       <time datetime="{{ today|date:'Y-m-d' }}">{{ today|date:"l, j F Y" }}</time>
     </div>
   </header>
