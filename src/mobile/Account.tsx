@@ -62,6 +62,7 @@ export function Account({
   const [error, setError] = useState(googleFailed ? googleError : "");
   const [googleBusy, setGoogleBusy] = useState(false);
   const registering = !email && mode === "register" && inviteOnly;
+  const requestingLink = !email && (mode === "reset" || (mode === "register" && !inviteOnly));
   const passwordSetup = registering || mode === "setup";
   const origin = import.meta.env.VITE_TRAVEL_ORIGIN || window.location.origin;
 
@@ -143,8 +144,8 @@ export function Account({
         await api("email", { email: address, purpose: mode });
         setNotice(
           mode === "register" ? t(
-            "If this address can be used, we’ll email a link to verify it and choose a password. The link is valid for 30 minutes.",
-            "إذا كان هذا العنوان متاحاً، سنرسل رابطاً للتحقق منه واختيار كلمة مرور. الرابط صالح لمدة ٣٠ دقيقة.",
+            "Check your inbox and spam. If this email is available for signup, you’ll receive a verification link valid for 30 minutes.",
+            "تحقّق من البريد الوارد والبريد غير المرغوب فيه. إذا كان بريدك متاحاً للتسجيل، فستتلقى رابط تحقق صالحاً لمدة ٣٠ دقيقة.",
           ) : t(
             "If this address is eligible, an email will arrive with a link valid for 30 minutes.",
             "إذا كان العنوان مؤهلاً، ستصلك رسالة برابط صالح لمدة ٣٠ دقيقة.",
@@ -225,13 +226,11 @@ export function Account({
       : t("Sign out", "تسجيل الخروج")
     : mode === "login"
       ? copy("auth.signin")
-      : mode === "register" && !inviteOnly
-        ? t("Email me a verification link", "أرسل رابط التحقق إلى بريدي")
+      : requestingLink
+        ? t("Send link", "إرسال الرابط")
       : mode === "register" || mode === "invite"
         ? copy("auth.createAccount")
-        : mode === "setup"
-          ? t("Save password", "حفظ كلمة المرور")
-          : t("Send email link", "إرسال الرابط");
+        : t("Save password", "حفظ كلمة المرور");
 
   const googleSignup = registering && googleSignIn;
   const googleAction = googleSignIn ? () => void continueWithGoogle() : undefined;
@@ -379,11 +378,14 @@ export function Account({
         <Button
           type="submit"
           block
-          loading={busy}
+          loading={busy && !requestingLink}
+          disabled={busy}
+          aria-busy={busy || undefined}
           variant={email && deleting ? "danger" : "primary"}
           className={registering ? "!mt-6" : undefined}
         >
-          {googleSignup ? t("Continue with an invitation", "المتابعة باستخدام دعوة") : mainButton}
+          {requestingLink && busy ? t("Sending…", "جارٍ الإرسال…")
+            : googleSignup ? t("Continue with an invitation", "المتابعة باستخدام دعوة") : mainButton}
         </Button>
       </form>
       {!email && (mode === "login" || mode === "register") && (
