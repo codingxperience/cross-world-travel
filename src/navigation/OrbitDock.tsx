@@ -45,9 +45,9 @@ export function OrbitDock() {
   return (
     <nav aria-label={t('nav.primary')} className="absolute inset-x-4 bottom-[calc(var(--sab)+6px)] z-40">
       <div className="glass relative flex h-[70px] items-stretch rounded-[28px] px-1.5 shadow-[0_24px_50px_-18px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.07)]">
-        {TABS.slice(0, 2).map(renderTab)}
+        <div className="flex min-w-0 flex-1">{TABS.slice(0, TABS.length - 2).map(renderTab)}</div>
         <div className="w-[82px] shrink-0" aria-hidden />
-        {TABS.slice(2).map(renderTab)}
+        <div className="flex min-w-0 flex-1">{TABS.slice(-2).map(renderTab)}</div>
       </div>
 
       <motion.button

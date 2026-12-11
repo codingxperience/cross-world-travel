@@ -142,7 +142,10 @@ export function Account({
       } else if (mode === "register" || mode === "reset") {
         await api("email", { email: address, purpose: mode });
         setNotice(
-          t(
+          mode === "register" ? t(
+            "If this address can be used, we’ll email a link to verify it and choose a password. The link is valid for 30 minutes.",
+            "إذا كان هذا العنوان متاحاً، سنرسل رابطاً للتحقق منه واختيار كلمة مرور. الرابط صالح لمدة ٣٠ دقيقة.",
+          ) : t(
             "If this address is eligible, an email will arrive with a link valid for 30 minutes.",
             "إذا كان العنوان مؤهلاً، ستصلك رسالة برابط صالح لمدة ٣٠ دقيقة.",
           ),
@@ -200,7 +203,10 @@ export function Account({
     : mode === "login"
       ? copy("auth.signinSub")
       : mode === "register"
-        ? copy("auth.createSub")
+        ? inviteOnly ? copy("auth.createSub") : t(
+            "Verify your email to create your account.",
+            "تحقّق من بريدك الإلكتروني لإنشاء حسابك.",
+          )
         : mode === "invite"
           ? t(
               "Use the code the travel desk issued for your email.",
@@ -219,6 +225,8 @@ export function Account({
       : t("Sign out", "تسجيل الخروج")
     : mode === "login"
       ? copy("auth.signin")
+      : mode === "register" && !inviteOnly
+        ? t("Email me a verification link", "أرسل رابط التحقق إلى بريدي")
       : mode === "register" || mode === "invite"
         ? copy("auth.createAccount")
         : mode === "setup"

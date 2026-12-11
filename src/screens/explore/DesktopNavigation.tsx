@@ -205,10 +205,6 @@ export function DesktopMasthead({
             <Headset size={18} aria-hidden />
             <span>{t("nav.support")}</span>
           </WebLink>
-          <WebLink page="requests" open={open} aria-current={["requests", "trip"].includes(section) ? "page" : undefined} aria-label={t("nav.trips")} title={t("nav.trips")}>
-            <TicketsPlane size={18} aria-hidden />
-            <span>{t("nav.trips")}</span>
-          </WebLink>
           <button type="button" onClick={toggleLang}>
             <Globe2 size={16} aria-hidden />
             {lang === "ar" ? "English" : "العربية"}

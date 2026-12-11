@@ -7,12 +7,13 @@ import { useAppState } from '@/state/store'
 import { KaabaIcon } from '@/ui/Icons'
 
 const native = Capacitor.isNativePlatform()
-export const TABS: { id: Tab; icon: LucideIcon; label: TKey }[] = [
-  { id: 'explore', icon: native ? Compass : Plane, label: native ? 'nav.explore' : 'service.flights' },
+const appTabs: { id: Tab; icon: LucideIcon; label: TKey }[] = [
+  { id: 'explore', icon: Compass, label: 'nav.explore' },
   { id: 'trips', icon: TicketsPlane, label: 'nav.trips' },
   { id: 'support', icon: Headset, label: 'nav.support' },
   { id: 'profile', icon: UserRound, label: 'nav.profile' },
 ]
+export const TABS = native ? appTabs : appTabs.filter(({ id }) => id !== 'trips')
 
 export type ServiceItem = {
   id: ServiceId

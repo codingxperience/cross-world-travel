@@ -83,7 +83,7 @@ if (initialToken) history.replaceState(null, "", "#account");
 
 function current() {
   const hash = location.hash.slice(1);
-  if (!native && ["explore", "search"].includes(hash.split("?")[0])) return "home";
+  if (!native && hash.split("?")[0] === "explore") return "home";
   // A shared results URL has no search details until the traveller enters them.
   if (hash === "flights/results" && !history.state?.flightSelection) return "flights";
   if (hash === "hotels/results" && !history.state?.hotelSearch) return "hotels";
@@ -148,7 +148,7 @@ function Traveller() {
   const route = view.split("?")[0];
   // Keep links from the earlier tabbed homepage working on the web.
   const legacyService = wide && route === "home" && SERVICES.find(({ id }) => id === params.get("service"));
-  const page = legacyService ? legacyService.id : route;
+  const page = legacyService ? legacyService.id : wide && route === "search" ? "home" : route;
   const [kind, arg] = page.split("/");
 
   function searchFlights(flightSelection: FlightSelection) {
@@ -448,8 +448,8 @@ function Traveller() {
         />
       );
     }
-    if (page === "home" && native) return <HomeScreen traveller={email} />;
-    if (page === "search" && native) return <SearchScreen />;
+    if (page === "home" && !wide) return <HomeScreen traveller={email} />;
+    if (page === "search") return <SearchScreen />;
     if (destination)
       return (
         <DestinationScreen
@@ -616,8 +616,8 @@ function Traveller() {
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>
         <ProfilePhotoProvider email={email}>
-        <div className={native ? "travel-viewport" : "travel-viewport travel-web"} data-homepage={page === "home" || undefined} lang={lang} dir={ar ? "rtl" : "ltr"}>
-          {!native && !launch && page !== "onboarding" &&
+        <div className={native ? "travel-viewport" : "travel-viewport travel-web"} lang={lang} dir={ar ? "rtl" : "ltr"}>
+          {!native && !launch && page !== "onboarding" && (wide || page !== "home") &&
             <DesktopMasthead
               page={page}
               email={email}

@@ -84,7 +84,7 @@ The container marks itself as running on Vercel. In production, `TRAVEL_PUBLIC_O
 | `LEGACY_PUBLIC_ORIGIN` | Optional previous HTTPS origin used by installed clients. |
 | `DATABASE_URL` | Supabase shared transaction-pool URL on port 6543 with `pgbouncer=true`. The app forces verified TLS and disables prepared statements. |
 | `CRON_SECRET` | Random secret of at least 32 characters for Vercel's scheduled requests. |
-| `TRAVEL_INVITE_ONLY` | Defaults to `1` in the Vercel image. Email and password testers use an invite code. |
+| `TRAVEL_INVITE_ONLY` | Defaults to `0` in the Vercel image, which enables public signup with email verification. Set to `1` for invitation-only testing. |
 | `GOOGLE_OAUTH_CLIENT_ID` | Optional Google Web application client ID. Enables Google sign-in when both Google values are set. |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Secret for the same Google OAuth client. Set only in the backend environment. |
 | `SMTP_PASSWORD` | Required for email delivery. Add the Hostinger mailbox password as a Production secret. |
