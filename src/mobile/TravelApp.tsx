@@ -23,6 +23,7 @@ import { SavedScreen } from "@/screens/profile/Saved";
 import { HotelsScreen, type HotelSearch } from "@/screens/services/Hotels";
 import { StayBookingStatus } from "@/screens/services/StayBookingStatus";
 import { HolidaysScreen } from "@/screens/services/Holidays";
+import { WebHolidays } from "@/screens/services/WebHolidays";
 import { EgyptScreen } from "@/screens/services/Egypt";
 import { ApplicationScreen } from "@/screens/services/Application";
 import { useApprovalCountries } from "@/screens/services/approvalCountries";
@@ -493,7 +494,10 @@ function Traveller() {
         ? <DesktopHotels open={move} cityId={cityId} initial={history.state?.hotelDraft} search={searchHotels} />
         : <HotelsScreen cityId={cityId} initial={initial} web={wide} />;
     }
-    if (page === "holidays") return <HolidaysScreen web={wide} />;
+    if (kind === "holidays" && !native)
+      return <WebHolidays results={arg === "results"} params={params} open={move}
+        enquire={(place, date) => plan("holiday", place, date)} />;
+    if (page === "holidays") return <HolidaysScreen />;
     if (page === "umrah")
       return <UmrahScreen web={wide} onHajj={() => plan("umrah", t("Hajj, Makkah", "الحج، مكة المكرمة"))} />;
     if (page === "visa") return <VisaScreen />;
@@ -607,7 +611,7 @@ function Traveller() {
       </>
     );
   }
-  const desktopCatalog = wide && !launch && ["home", "flights", "hotels"].includes(kind);
+  const desktopCatalog = wide && !launch && ["home", "flights", "hotels", "holidays"].includes(kind);
   return (
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>

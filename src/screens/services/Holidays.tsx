@@ -17,7 +17,7 @@ import { InclusionList } from '../explore/Destination'
 type Filter = 'all' | HolidayTheme
 const FILTERS: Filter[] = ['all', 'beach', 'culture', 'cruise', 'nature']
 
-export function HolidaysScreen({ web = false }: { web?: boolean }) {
+export function HolidaysScreen() {
   const live = useLiveApp()
   const { t, tp, L, money, lang } = useI18n()
   const { push } = useNav()
@@ -25,27 +25,21 @@ export function HolidaysScreen({ web = false }: { web?: boolean }) {
   const packages = HOLIDAY_PACKAGE_IDS.map(getPackage).filter((p) => filter === 'all' || p.theme === filter)
 
   return (
-    <Screen label={t('holidays.title')} header={!web && <ScreenHeader title={t('holidays.title')} />} className="pb-10 pt-2 wide-holiday-screen">
-      {web && <div className="wide-holiday-hero">
-        <Img id={packages[0]?.image ?? 'redSeaBay'} alt="" width={1800} height={720} priority />
-        <div><Heading as="h1" size="2xl">{t('holidays.title')}</Heading><p>{t('holidays.subtitle')}</p></div>
-      </div>}
-      <div className="px-5 wide-holiday-content">
-        {!web && <>
+    <Screen label={t('holidays.title')} header={<ScreenHeader title={t('holidays.title')} />} className="pb-10 pt-2">
+      <div className="px-5">
         <Heading as="h2" size="xl">
           {t('holidays.title')}
         </Heading>
         <p className="mt-2 text-[14.5px] leading-relaxed text-fg-muted">{t('holidays.subtitle')}</p>
-        </>}
       </div>
-      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto px-5 wide-holiday-filters">
+      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto px-5">
         {FILTERS.map((option) => (
           <Chip key={option} selected={filter === option} onClick={() => setFilter(option)}>
             {t(`holidays.filter.${option}`)}
           </Chip>
         ))}
       </div>
-      <div className="mt-5 space-y-4 px-5 wide-holiday-grid">
+      <div className="mt-5 space-y-4 px-5">
         <AnimatePresence mode="popLayout" initial={false}>
           {packages.map((travelPackage, index) => {
             const destination = getDestination(travelPackage.destinationId)

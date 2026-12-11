@@ -1,4 +1,4 @@
-import { Bookmark, ChevronDown, Globe2, Headset, LogOut, TicketsPlane, UserRound } from "lucide-react";
+import { BedDouble, Bookmark, ChevronDown, Ellipsis, Globe2, Headset, LogOut, Plane, ShieldCheck, TicketsPlane, TreePalm, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type AnchorHTMLAttributes } from "react";
 import { LogoMark } from "@/brand/Logo";
 import { SERVICES } from "@/navigation/items";
@@ -70,12 +70,14 @@ function MoreServices({ section, open }: { section: string; open: OpenPage }) {
     >
       <summary
         ref={trigger}
+        aria-label={L({ en: "More services", ar: "خدمات أخرى" })}
         data-active={
           extraServices.some(({ id }) => id === section) || undefined
         }
       >
-        {L({ en: "More services", ar: "خدمات أخرى" })}
-        <ChevronDown size={15} aria-hidden />
+        <Ellipsis className="travel-service-icon" aria-hidden />
+        <span>{L({ en: "More", ar: "المزيد" })}</span>
+        <ChevronDown className="travel-service-chevron" size={14} aria-hidden />
       </summary>
       <div className="travel-menu-list">
         {extraServices.map(({ id, label, icon: Icon }) => (
@@ -85,7 +87,7 @@ function MoreServices({ section, open }: { section: string; open: OpenPage }) {
             page={id}
             aria-current={section === id ? "page" : undefined}
           >
-            <Icon className="size-[18px]" />
+            <span aria-hidden="true"><Icon className="size-[18px]" /></span>
             {t(label)}
           </WebLink>
         ))}
@@ -165,23 +167,31 @@ export function DesktopMasthead({
             open={open}
             aria-current={section === "flights" ? "page" : undefined}
           >
-            {t("service.flights")}
+            <Plane className="travel-service-icon" aria-hidden />
+            <span>{t("service.flights")}</span>
           </WebLink>
           <WebLink
             page="hotels"
             open={open}
             aria-current={section === "hotels" ? "page" : undefined}
           >
-            {t("service.hotels")}
+            <BedDouble className="travel-service-icon" aria-hidden />
+            <span>{t("service.hotels")}</span>
           </WebLink>
           <WebLink
             page="egypt"
             open={open}
             aria-current={["egypt", "approval"].includes(section) ? "page" : undefined}
+            aria-label={L({ en: "Egypt approval", ar: "الموافقة الأمنية لمصر" })}
           >
-            {L({ en: "Egypt approval", ar: "الموافقة الأمنية لمصر" })}
+            <ShieldCheck className="travel-service-icon" aria-hidden />
+            <span className="travel-egypt-label">{L({ en: "Egypt approval", ar: "الموافقة الأمنية لمصر" })}</span>
+            <span className="travel-egypt-short" aria-hidden="true">{L({ en: "Egypt", ar: "مصر" })}</span>
           </WebLink>
-          <WebLink page="holidays" open={open} aria-current={section === "holidays" ? "page" : undefined}>{t("service.holidays")}</WebLink>
+          <WebLink page="holidays" open={open} aria-current={section === "holidays" ? "page" : undefined}>
+            <TreePalm className="travel-service-icon" aria-hidden />
+            <span>{t("service.holidays")}</span>
+          </WebLink>
           <MoreServices key={page} section={section} open={open} />
         </nav>
         <div className="travel-masthead-actions">
