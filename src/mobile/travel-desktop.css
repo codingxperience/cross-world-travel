@@ -1331,7 +1331,10 @@
 
 @media (max-width: 767px) {
   .travel-web { --web-header: 114px; }
+  .travel-web[data-homepage] { --web-header: 60px; }
   .travel-masthead-inner { grid-template-rows: 59px 54px; gap: 0 .5rem; padding-inline: 1rem; }
+  .travel-web[data-homepage] .travel-masthead-inner { display: flex; justify-content: space-between; gap: .5rem; }
+  .travel-web[data-homepage] .travel-service-nav { display: none; }
   .travel-masthead-actions > a:not(.travel-account-link) { display: none; }
   .travel-service-nav { justify-content: space-between; gap: 0; }
   .travel-service-nav > a, .travel-service-menu summary {
@@ -1374,9 +1377,9 @@
 }
 
 @media (max-width: 375px) {
-  .travel-masthead-inner { padding-inline: .7rem; }
-  .travel-masthead-brand { gap: .4rem; font-size: .91rem; }
-  .travel-masthead-brand > svg { width: 2.25rem; }
+  .travel-web:not([data-homepage]) .travel-masthead-inner { padding-inline: .7rem; }
+  .travel-web:not([data-homepage]) .travel-masthead-brand { gap: .4rem; font-size: .91rem; }
+  .travel-web:not([data-homepage]) .travel-masthead-brand > svg { width: 2.25rem; }
   .travel-service-nav > a, .travel-service-menu summary { padding-inline: .3rem; }
 }
 

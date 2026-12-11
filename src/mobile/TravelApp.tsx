@@ -616,7 +616,7 @@ function Traveller() {
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>
         <ProfilePhotoProvider email={email}>
-        <div className={native ? "travel-viewport" : "travel-viewport travel-web"} lang={lang} dir={ar ? "rtl" : "ltr"}>
+        <div className={native ? "travel-viewport" : "travel-viewport travel-web"} data-homepage={page === "home" || undefined} lang={lang} dir={ar ? "rtl" : "ltr"}>
           {!native && !launch && page !== "onboarding" &&
             <DesktopMasthead
               page={page}
