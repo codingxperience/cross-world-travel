@@ -5,6 +5,8 @@ import {
   CheckCheck,
   Clock3,
   LoaderCircle,
+  Mail,
+  ArrowUpRight,
   Mic,
   Paperclip,
   Phone,
@@ -380,6 +382,40 @@ export function SupportScreen({ live }: { live?: LiveConversation } = {}) {
     event.preventDefault();
     void send(text);
   };
+
+  if (live && !live.send) {
+    const links = [
+      { href: CONTACT.whatsappHref, label: L({ en: "Message on WhatsApp", ar: "راسلنا عبر واتساب" }), icon: WhatsAppIcon },
+      { href: CONTACT.phoneHref, label: L({ en: "Call the desk", ar: "اتصل بمكتب السفر" }), detail: CONTACT.phone, icon: Phone },
+      { href: CONTACT.emailHref, label: L({ en: "Send an email", ar: "أرسل بريداً إلكترونياً" }), detail: CONTACT.email, icon: Mail },
+    ];
+    return (
+      <section aria-label={t("nav.support")} className="absolute inset-0 overflow-y-auto bg-ink-900 px-5"
+        style={{ paddingBlock: "calc(var(--sat) + 24px) calc(var(--sab) + " + clearance + "px)" }}>
+        <div className="mx-auto max-w-lg md:pt-8">
+          <h1 className="heading text-3xl">{L({ en: "Contact the Travel Desk", ar: "تواصل مع مكتب السفر" })}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+            {L({ en: "Ask us about any service, even before you book. No sign-in needed.", ar: "اسألنا عن أي خدمة قبل الحجز، دون تسجيل الدخول." })}
+          </p>
+          <p className="mt-3 flex items-center gap-2 text-xs text-orange-300"><Clock3 size={15} />{t("brand.hours")}</p>
+          <div className="my-5 divide-y divide-white/10 rounded-2xl border border-white/10 bg-ink-800">
+            {links.map(({ href, label, detail, icon: Icon }) => (
+              <a key={href} href={href} target={href.startsWith("https:") ? "_blank" : undefined} rel="noreferrer"
+                className="flex items-center gap-3 p-4 hover:bg-white/5">
+                <Icon className={cn("size-5 shrink-0", href === CONTACT.whatsappHref && "text-[#5be38f]")} />
+                <span className="min-w-0 flex-1 text-sm font-semibold">{label}
+                  {detail && <bdi dir="ltr" className="mt-1 block break-all text-xs font-normal text-fg-muted">{detail}</bdi>}
+                </span>
+                <ArrowUpRight size={16} className="text-fg-subtle" />
+              </a>
+            ))}
+          </div>
+          <p className="mb-3 text-sm text-fg-muted" role="status">{live.empty}</p>
+          {live.action && <Button block variant="secondary" onClick={live.action.run}>{live.action.label}</Button>}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section aria-label={t("nav.support")} className="absolute inset-0 flex flex-col bg-ink-900 travel-support-screen">

@@ -195,6 +195,11 @@ export function DesktopMasthead({
           <MoreServices key={page} section={section} open={open} />
         </nav>
         <div className="travel-masthead-actions">
+          <WebLink page="requests" open={open} aria-label={t("nav.trips")}
+            aria-current={section === "requests" || section === "trip" ? "page" : undefined}>
+            <TicketsPlane size={18} aria-hidden />
+            <span>{t("nav.trips")}</span>
+          </WebLink>
           <WebLink
             page="support"
             aria-current={section === "support" ? "page" : undefined}

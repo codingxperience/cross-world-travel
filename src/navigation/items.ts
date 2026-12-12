@@ -1,19 +1,16 @@
-import { BedDouble, Compass, Headset, Plane, ShieldCheck, Stamp, TicketsPlane, TreePalm, UserRound, type LucideIcon } from 'lucide-react'
+import { BedDouble, House, Headset, Plane, ShieldCheck, Stamp, TicketsPlane, TreePalm, UserRound, type LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { Capacitor } from '@capacitor/core'
 import type { TKey } from '@/lib/i18n'
 import type { ServiceId, Tab } from '@/state/routes'
 import { useAppState } from '@/state/store'
 import { KaabaIcon } from '@/ui/Icons'
 
-const native = Capacitor.isNativePlatform()
-const appTabs: { id: Tab; icon: LucideIcon; label: TKey }[] = [
-  { id: 'explore', icon: Compass, label: 'nav.explore' },
+export const TABS: { id: Tab; icon: LucideIcon; label: TKey }[] = [
+  { id: 'explore', icon: House, label: 'nav.home' },
   { id: 'trips', icon: TicketsPlane, label: 'nav.trips' },
   { id: 'support', icon: Headset, label: 'nav.support' },
   { id: 'profile', icon: UserRound, label: 'nav.profile' },
 ]
-export const TABS = native ? appTabs : appTabs.filter(({ id }) => id !== 'trips')
 
 export type ServiceItem = {
   id: ServiceId

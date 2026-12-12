@@ -197,9 +197,9 @@ export function WebHolidays({ results, params, open, enquire }: {
                 onEnquire={() => enquire(L(item.pkg.title), item.pkg.fixedDates?.start || preferredHolidayDate(query.month))} />) : (
                 <div className="holiday-empty">
                   <TreePalm size={32} aria-hidden />
-                  <h2>{tx('No matching packages', 'لا توجد باقات مطابقة')}</h2>
+                  <h2>{!scope.length && placeName ? tx(`Plan a custom holiday in ${placeName}`, `خطط لعطلة مخصصة في ${placeName}`) : tx('No matching packages', 'لا توجد باقات مطابقة')}</h2>
                   <p>{scope.length ? tx('Try a different holiday style, destination or duration.', 'جرّب نوع عطلة أو وجهة أو مدة مختلفة.')
-                    : tx('Try another destination or ask the travel desk to plan your holiday.', 'جرّب وجهة أخرى أو اطلب من مكتب السفر التخطيط لعطلتك.')}</p>
+                    : tx('Tell the Travel Desk your dates and group size. We’ll check options and send you a quote.', 'أخبر مكتب السفر بالتواريخ وعدد المسافرين لنبحث عن خيارات ونرسل عرض سعر.')}</p>
                   {scope.length ? <button className="holiday-secondary" type="button" onClick={clearFilters}>{tx('Clear filters', 'مسح التصفية')}</button>
                     : <button className="holiday-primary" type="button" onClick={() => enquire(placeName, preferredHolidayDate(query.month))}>{tx('Request a custom holiday', 'اطلب عطلة مخصصة')}</button>}
                 </div>

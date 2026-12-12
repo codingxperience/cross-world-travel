@@ -69,7 +69,7 @@ const hotelQuestions = [
   {
     question: { en: "How do I request a hotel?", ar: "كيف أطلب حجز فندق؟" },
     answer: {
-      en: "Search live hostel availability, choose a room rate, enter the lead guest for each room and continue to secure payment. We confirm the reservation with the accommodation provider after payment.",
+      en: "Search live hotel and accommodation availability, choose a room rate, enter the lead guest for each room and continue to secure payment. We confirm the reservation with the accommodation provider after payment.",
       ar: "ابحث عن النزل المتاحة مباشرة، واختر سعر الغرفة، وأدخل بيانات الضيف الأساسي لكل غرفة، ثم تابع إلى الدفع الآمن. نؤكد الحجز مع مزود الإقامة بعد الدفع.",
     },
   },
@@ -170,7 +170,7 @@ export function DesktopHotels({
           title={{ en: "Find a place", ar: "أين تحب" }}
           accent={{ en: "to stay.", ar: "أن تقيم؟" }}
           description={{
-            en: "Search available hostels worldwide, compare room rates and book online in a few clear steps.",
+            en: "Search places to stay worldwide, compare room rates and book online in a few clear steps.",
             ar: "ابحث عن النزل المتاحة حول العالم، وقارن أسعار الغرف، واحجز عبر الإنترنت بخطوات واضحة.",
           }}
           feature={{
@@ -184,7 +184,7 @@ export function DesktopHotels({
           <HotelSearchForm initial={initial ?? makeHotelSearch(cityId)} onSearch={search} />
         </BookingDesk>
         <Places
-          title={{ en: "Popular hostel destinations", ar: "وجهات النزل الشائعة" }}
+          title={{ en: "Popular places to stay", ar: "وجهات النزل الشائعة" }}
           places={stayPlaces}
           open={open}
         />

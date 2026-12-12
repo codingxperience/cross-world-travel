@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, CalendarDays, Check, Coffee, Dumbbell, MapPin, Mountain, Search, Sparkles, Star, Users, WavesHorizontal, Wifi, type LucideIcon } from 'lucide-react'
 import { HOTEL_CITIES, HOTELS } from '@/data/hotels'
+import { useDestinations, type City } from '@/data/useDestinations'
 import type { Amenity, Hotel } from '@/data/types'
 import { cn } from '@/lib/cn'
 import { daysBetween, fromToday } from '@/lib/dates'
@@ -112,6 +113,7 @@ export function HotelSearchForm({ initial, onSearch }: {
   const [sheet, setSheet] = useState<'city' | 'dates' | 'guests' | null>(null)
   const [query, setQuery] = useState(draft.destination ?? '')
   const [suggestions, setSuggestions] = useState<StaySuggestion[]>([])
+  const world = useDestinations(query)
   const [suggestionError, setSuggestionError] = useState('')
   const [suggesting, setSuggesting] = useState(false)
   const { cityId, start, end, rooms, adults } = draft
@@ -133,7 +135,7 @@ export function HotelSearchForm({ initial, onSearch }: {
         .then((result) => {
           if (!active) return
           setSuggestions(result.suggestions)
-          if (!result.available) setSuggestionError('Live hostel search is being enabled for this Duffel account.')
+          if (!result.available) setSuggestionError('Live stay suggestions are unavailable right now.')
         })
         .catch((error) => {
           if (active) setSuggestionError(error instanceof ApiError ? error.message : 'Could not load destination suggestions.')
@@ -142,6 +144,13 @@ export function HotelSearchForm({ initial, onSearch }: {
     }, 350)
     return () => { active = false; window.clearTimeout(timer) }
   }, [draft.destination, live, query])
+
+  function selectWorldCity(item: City) {
+    const name = world.cityName(item), country = world.regionName(item.code)
+    setQuery(name + ', ' + country)
+    update({ cityId: HOTEL_CITIES.find(city => city.name.en.toLowerCase() === item.name.toLowerCase())?.id ?? item.id, destination: name, location: { latitude: item.latitude, longitude: item.longitude } })
+    setSuggestions([]); setSuggestionError(''); setSheet(null)
+  }
 
   function selectSuggestion(item: StaySuggestion) {
     setQuery(item.city ? `${item.city}${item.country ? `, ${item.country}` : ''}` : item.name)
@@ -185,9 +194,11 @@ export function HotelSearchForm({ initial, onSearch }: {
       <Sheet open={sheet === 'city'} onClose={() => setSheet(null)} title={t('hotels.destination')} label={t('hotels.destination')}>
         <label className="mb-4 block text-sm">
           {L({ en: 'Search destinations worldwide', ar: 'ابحث عن وجهات حول العالم' })}
-          <input className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-base outline-none focus:border-orange-300" value={query} onChange={(event) => { setQuery(event.target.value); update({ destination: '', location: undefined }) }} placeholder={L({ en: 'City, area or hostel', ar: 'مدينة أو منطقة أو نزل' })} maxLength={100} autoComplete="off" />
+          <input className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-base outline-none focus:border-orange-300" value={query} onChange={(event) => { setQuery(event.target.value); update({ destination: '', location: undefined }) }} placeholder={L({ en: 'City or country', ar: 'مدينة أو دولة' })} maxLength={100} autoComplete="off" />
         </label>
-        {suggesting && <p className="py-2 text-sm text-fg-muted" role="status">{L({ en: 'Finding hostels…', ar: 'جارٍ البحث عن النزل…' })}</p>}
+        {world.cities.map(item => <button key={item.id} type="button" onClick={() => selectWorldCity(item)} className="flex w-full items-center gap-3 border-b border-white/10 py-3 text-start"><MapPin className="size-5 shrink-0 text-orange-300" /><span className="flex-1">{world.cityName(item)}<small className="block text-xs text-fg-muted">{world.regionName(item.code)}</small></span></button>)}{!!world.cities.length && <small className="mt-2 block text-xs text-fg-muted"><a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> · CC BY 4.0</small>}
+        {world.pending && <p className="py-2 text-sm text-fg-muted" role="status">{L({ en: 'Finding cities worldwide…', ar: 'جارٍ البحث عن مدن حول العالم…' })}</p>}
+        {suggesting && <p className="py-2 text-sm text-fg-muted" role="status">{L({ en: 'Finding places to stay…', ar: 'جارٍ البحث عن أماكن إقامة…' })}</p>}
         {suggestionError && <p className="mb-3 rounded-xl bg-amber-300/10 p-3 text-sm text-amber-100" role="status">{suggestionError}</p>}
         {suggestions.length > 0 && <ul className="mb-4 divide-y divide-white/10">
           {suggestions.map((item) => <li key={item.id}>
@@ -243,9 +254,9 @@ export function HotelSearchForm({ initial, onSearch }: {
   )
 }
 
-export function HotelsScreen({ cityId, initial, web = false }: { cityId?: string; initial?: HotelSearch; web?: boolean }) {
+export function HotelsScreen({ cityId, initial, web = false, enquire }: { cityId?: string; initial?: HotelSearch; web?: boolean; enquire?: (query: HotelSearch) => void }) {
   const live = useLiveApp()
-  if (live) return <LiveHotelsScreen cityId={cityId} initial={initial} web={web} />
+  if (live) return <LiveHotelsScreen cityId={cityId} initial={initial} web={web} enquire={enquire} />
   const { t, tp, L, num } = useI18n()
   const { push } = useNav()
   const [shown, setShown] = useState(() => initial ?? makeHotelSearch(cityId))
@@ -275,7 +286,7 @@ export function HotelsScreen({ cityId, initial, web = false }: { cityId?: string
   )
 }
 
-function LiveHotelsScreen({ cityId, initial, web = false }: { cityId?: string; initial?: HotelSearch; web?: boolean }) {
+function LiveHotelsScreen({ cityId, initial, web = false, enquire }: { cityId?: string; initial?: HotelSearch; web?: boolean; enquire?: (query: HotelSearch) => void }) {
   const { t, tp, L, num } = useI18n()
   const [query, setQuery] = useState<HotelSearch>(() => initial ?? makeHotelSearch(cityId))
   const [results, setResults] = useState<StayResult[]>([])
@@ -304,11 +315,13 @@ function LiveHotelsScreen({ cityId, initial, web = false }: { cityId?: string; i
       })
       setResults(response.stays)
     } catch (error) {
-      setSearchError(error instanceof ApiError ? error.message : 'Hostel availability is temporarily unavailable. Try again shortly.')
+      setSearchError(error instanceof ApiError ? error.message : 'Stay availability is temporarily unavailable. Ask the travel desk for help.')
     } finally {
       setSearching(false)
     }
   }
+
+  useEffect(() => { if (initial?.destination && initial.location) void search(initial) }, [])
 
   async function showRates(stay: StayResult) {
     setSelectedStay(stay)
@@ -328,25 +341,25 @@ function LiveHotelsScreen({ cityId, initial, web = false }: { cityId?: string; i
   }
 
   return (
-    <Screen label={t('hotels.title')} header={<ScreenHeader title={L({ en: 'Hostels', ar: 'النزل' })} />} className="hotel-results px-5 pt-2" surfaceClassName={web ? 'travel-results-surface' : undefined} bottomInset={38}>
+    <Screen label={t('hotels.title')} header={<ScreenHeader title={t('hotels.title')} />} className="hotel-results px-5 pt-2" surfaceClassName={web ? 'travel-results-surface' : undefined} bottomInset={38}>
       <Card className="p-3">
         <HotelSearchForm initial={query} onSearch={(next) => void search(next)} />
       </Card>
       <div className="mt-7 flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">{hasSearched ? L({ en: `Hostels in ${query.destination}`, ar: `النزل في ${query.destination}` }) : L({ en: 'Available hostels', ar: 'النزل المتاحة' })}</h2>
+          <h2 className="text-xl font-semibold">{hasSearched ? L({ en: `Places to stay in ${query.destination}`, ar: `أماكن الإقامة في ${query.destination}` }) : L({ en: 'Places to stay', ar: 'أماكن الإقامة' })}</h2>
           {hasSearched && <p className="mt-1 text-sm text-fg-muted">{tp('common.nights', daysBetween(query.start, query.end))} · {tp('common.adults', query.adults)} · {tp('booking.rooms', query.rooms)}</p>}
         </div>
         {hasSearched && <span className="shrink-0 text-sm text-fg-muted">{results.length} {L({ en: 'places', ar: 'أماكن' })}</span>}
       </div>
-      {searching && <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label={L({ en: 'Searching hostels', ar: 'جارٍ البحث عن النزل' })}>
+      {searching && <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label={L({ en: 'Searching places to stay', ar: 'جارٍ البحث عن أماكن الإقامة' })}>
         {[0, 1, 2].map((item) => <div key={item} className="h-72 animate-pulse rounded-3xl bg-white/[0.05]" />)}
       </div>}
-      {searchError && <div className="mt-5 rounded-2xl border border-amber-200/20 bg-amber-200/[0.06] p-4 text-sm" role="alert"><strong>{L({ en: 'Search unavailable', ar: 'البحث غير متاح' })}</strong><p className="mt-1 text-fg-muted">{searchError}</p></div>}
+      {searchError && <div className="mt-5 rounded-2xl border border-amber-200/20 bg-amber-200/[0.06] p-4 text-sm" role="alert"><strong>{L({ en: 'Search unavailable', ar: 'البحث غير متاح' })}</strong><p className="mt-1 text-fg-muted">{searchError}</p>{enquire && <Button className="mt-3" onClick={() => enquire(query)}>{L({ en: 'Ask the Travel Desk about this stay', ar: 'اسأل مكتب السفر عن هذه الإقامة' })}</Button>}</div>}
       {!searching && !searchError && hasSearched && !results.length && <Card className="mt-5 p-5 text-center">
         <MapPin className="mx-auto size-7 text-orange-300" />
-        <h3 className="mt-3 font-semibold">{L({ en: 'No available hostels found', ar: 'لم نعثر على نزل متاحة' })}</h3>
-        <p className="mt-1 text-sm text-fg-muted">{L({ en: 'Try a nearby area, different dates or fewer rooms.', ar: 'جرّب منطقة قريبة أو تواريخ مختلفة أو عدد غرف أقل.' })}</p>
+        <h3 className="mt-3 font-semibold">{L({ en: 'No available stays found', ar: 'لم نعثر على أماكن إقامة متاحة' })}</h3>
+        <p className="mt-1 text-sm text-fg-muted">{L({ en: 'Try a nearby area, different dates or fewer rooms.', ar: 'جرّب منطقة قريبة أو تواريخ مختلفة أو عدد غرف أقل.' })}</p>{enquire && <Button className="mt-4" onClick={() => enquire(query)}>{L({ en: 'Ask the Travel Desk to check these dates', ar: 'اطلب من مكتب السفر التحقق من هذه التواريخ' })}</Button>}
       </Card>}
       {!searching && results.length > 0 && <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {results.map((stay, index) => <motion.article key={stay.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index, 8) * 0.035 }}>
@@ -354,7 +367,7 @@ function LiveHotelsScreen({ cityId, initial, web = false }: { cityId?: string; i
             <div className="relative h-48 bg-ink-800">
               {stay.image ? <img src={stay.image} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /> : <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(ellipse_at_top,#284266,#101b2f)]"><MapPin className="size-10 text-orange-200/80" /></div>}
               <span className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-ink-950/85 to-transparent" />
-              <span className="absolute bottom-3 left-4 rounded-full bg-ink-950/65 px-3 py-1 text-xs font-semibold">{L({ en: 'Hostel', ar: 'نزل' })}</span>
+              <span className="absolute bottom-3 left-4 rounded-full bg-ink-950/65 px-3 py-1 text-xs font-semibold">{L({ en: (stay.type || 'accommodation').replace(/^./, type => type.toUpperCase()), ar: 'مكان إقامة' })}</span>
             </div>
             <div className="p-4">
               <h3 className="line-clamp-2 text-lg font-semibold">{stay.name}</h3>
@@ -369,7 +382,7 @@ function LiveHotelsScreen({ cityId, initial, web = false }: { cityId?: string; i
           </Card>
         </motion.article>)}
       </div>}
-      <Sheet open={bookingSheet} onClose={() => setBookingSheet(false)} title={selectedStay?.name || L({ en: 'Choose a room', ar: 'اختر غرفة' })} label={L({ en: 'Hostel room rates', ar: 'أسعار غرف النزل' })} className="max-h-[94%]">
+      <Sheet open={bookingSheet} onClose={() => setBookingSheet(false)} title={selectedStay?.name || L({ en: 'Choose a room', ar: 'اختر غرفة' })} label={L({ en: 'Room rates', ar: 'أسعار الغرف' })} className="max-h-[94%]">
         {selectedStay && <p className="mb-4 text-sm text-fg-muted">{selectedStay.city} · {query.start} – {query.end}</p>}
         {loadingRates && <p className="py-8 text-center text-sm text-fg-muted" role="status">{L({ en: 'Checking available rooms…', ar: 'جارٍ التحقق من الغرف المتاحة…' })}</p>}
         {rateError && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{rateError}</p>}
@@ -453,7 +466,7 @@ function StayGuestForm({ stay, rate, query, onClose }: { stay: StayResult; rate:
 
   return <form onSubmit={(event) => void submit(event)} className="mt-5 space-y-3 border-t border-white/10 pt-5">
     <h3 className="text-lg font-semibold">{copy('Guest and payment details', 'بيانات الضيوف والدفع')}</h3>
-    <p className="text-sm text-fg-muted">{copy('The displayed total is checked again before payment. Any mandatory amount payable at the hostel is shown separately.', 'سيتم التحقق من الإجمالي قبل الدفع. وأي مبلغ إلزامي يُدفع في النزل سيظهر بشكل منفصل.')}</p>
+    <p className="text-sm text-fg-muted">{copy('The displayed total is checked again before payment. Any mandatory amount payable at the property is shown separately.', 'سيتم التحقق من الإجمالي قبل الدفع. وأي مبلغ إلزامي يُدفع في النزل سيظهر بشكل منفصل.')}</p>
     {[...names].map((guest, index) => <fieldset key={index} className="grid grid-cols-2 gap-3 rounded-2xl border border-white/10 p-3">
       <legend className="px-1 text-sm font-semibold">{copy(`Guest ${index + 1}`, `الضيف ${index + 1}`)}</legend>
       <label className="text-xs text-fg-muted">{copy('First name', 'الاسم الأول')}<input className="mt-1 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-fg" required maxLength={50} autoComplete="given-name" value={guest.givenName} onChange={(event) => setNames((current) => current.map((item, i) => i === index ? { ...item, givenName: event.target.value } : item))} /></label>
@@ -461,7 +474,7 @@ function StayGuestForm({ stay, rate, query, onClose }: { stay: StayResult; rate:
     </fieldset>)}
     <label className="block text-sm">{copy('Booking email', 'بريد الحجز')}<input className="mt-1 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-fg" type="email" required maxLength={150} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
     <label className="block text-sm">{copy('Phone with country code', 'الهاتف مع رمز الدولة')}<input className="mt-1 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-fg" type="tel" required maxLength={16} pattern="\+[1-9][0-9]{6,14}" placeholder="+256…" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-sm"><div className="flex justify-between gap-3"><span>{copy('Hostel rate', 'سعر النزل')}</span><strong>{new Intl.NumberFormat(undefined, { style: 'currency', currency: rate.currency }).format(Number(rate.amount))}</strong></div>{rate.dueAtAccommodationAmount && Number(rate.dueAtAccommodationAmount) > 0 && <div className="mt-2 flex justify-between gap-3 text-amber-100"><span>{copy('Due at property', 'مستحق في مكان الإقامة')}</span><strong>{new Intl.NumberFormat(undefined, { style: 'currency', currency: rate.dueAtAccommodationCurrency || rate.currency }).format(Number(rate.dueAtAccommodationAmount))}</strong></div>}<p className="mt-2 text-xs text-fg-muted">{copy('No Cross World service fee has been added to this stay.', 'لم تتم إضافة رسوم خدمة كروس وورلد إلى هذه الإقامة.')}</p></div>
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-sm"><div className="flex justify-between gap-3"><span>{copy('Accommodation total', 'إجمالي الإقامة')}</span><strong>{new Intl.NumberFormat(undefined, { style: 'currency', currency: rate.currency }).format(Number(rate.amount))}</strong></div>{rate.dueAtAccommodationAmount && Number(rate.dueAtAccommodationAmount) > 0 && <div className="mt-2 flex justify-between gap-3 text-amber-100"><span>{copy('Due at property', 'مستحق في مكان الإقامة')}</span><strong>{new Intl.NumberFormat(undefined, { style: 'currency', currency: rate.dueAtAccommodationCurrency || rate.currency }).format(Number(rate.dueAtAccommodationAmount))}</strong></div>}<p className="mt-2 text-xs text-fg-muted">{copy('No Cross World service fee has been added to this stay.', 'لم تتم إضافة رسوم خدمة كروس وورلد إلى هذه الإقامة.')}</p></div>
     <label className="flex items-start gap-3 rounded-2xl border border-white/10 p-3 text-sm"><input className="mt-1 size-4 accent-orange-400" type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{copy('I confirm the guest details and booking dates are correct, and agree to the displayed payment and cancellation terms.', 'أؤكد صحة بيانات الضيوف وتواريخ الحجز وأوافق على شروط الدفع والإلغاء المعروضة.')}</span></label>
     {error && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}
     {accountEmail ? <CheckoutMethods /> : <p className="text-sm text-amber-100">{copy('Sign in to continue with payment.', 'سجّل الدخول للمتابعة إلى الدفع.')}</p>}

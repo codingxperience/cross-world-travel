@@ -3,7 +3,7 @@ import { Plane } from "lucide-react";
 import { searchFlights } from "@/data/flights";
 import type { Cabin, FlightQuery } from "@/data/types";
 import { api } from "@/mobile/api";
-import { useI18n, useLiveApp, useNav } from "@/state/store";
+import { useAppState, useI18n, useLiveApp, useNav } from "@/state/store";
 import { Screen, ScreenHeader } from "@/ui/Screen";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Misc";
@@ -44,6 +44,7 @@ export type LiveOffer = {
   refundBeforeDeparture: boolean | null;
   refundPenaltyAmount: string | null;
   refundPenaltyCurrency: string | null;
+  expiresAt?: string;
   passengers: { id: string; age: number | null; type: string }[];
   slices: {
     from: string;
@@ -145,6 +146,8 @@ export function JourneyResults({
   surfaceClassName?: string;
   onEnquire?: (j: Journey) => void;
 }) {
+  const { currency: preferredCurrency } = useAppState();
+  const [gbpPerUsd, setGbpPerUsd] = useState<number | null>(null);
   const { L, t, duration, date, money } = useI18n(),
     live = useLiveApp(),
     { push } = useNav();
@@ -163,6 +166,25 @@ export function JourneyResults({
   const [arrivalWindow, setArrivalWindow] = useState<Journey["window"]>("any");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const copy = (en: string, ar: string) => L({ en, ar });
+  const displayTotal = (offer: LiveOffer) => {
+    const amount = offerTotal(offer);
+    if (offer.currency === preferredCurrency) return amount;
+    if (!gbpPerUsd) return amount;
+    if (offer.currency === 'USD' && preferredCurrency === 'GBP') return amount * gbpPerUsd;
+    if (offer.currency === 'GBP' && preferredCurrency === 'USD') return amount / gbpPerUsd;
+    return amount;
+  };
+  const displayCurrency = (source: string) => gbpPerUsd && ((source === 'USD' && preferredCurrency === 'GBP') || (source === 'GBP' && preferredCurrency === 'USD')) ? preferredCurrency : source;
+  const priceLabel = (offer: LiveOffer, amount = offerTotal(offer)) => new Intl.NumberFormat(undefined, { style: 'currency', currency: displayCurrency(offer.currency) }).format(displayTotal(offer) * amount / offerTotal(offer));
+  const conversionNote = (offer: LiveOffer) => displayCurrency(offer.currency) !== offer.currency
+    ? copy('Indicative. Pay ' + new Intl.NumberFormat(undefined, { style: 'currency', currency: offer.currency }).format(offerTotal(offer)) + ' at checkout.', 'السعر تقريبي. ستدفع ' + new Intl.NumberFormat(undefined, { style: 'currency', currency: offer.currency }).format(offerTotal(offer)) + ' عند الدفع.')
+    : '';
+  useEffect(() => {
+    if (!live || (preferredCurrency !== 'GBP' && preferredCurrency !== 'USD')) return;
+    let active = true;
+    api<{ gbpPerUsd: number | null }>('flight-display-rate').then(result => { if (active) setGbpPerUsd(typeof result.gbpPerUsd === 'number' && Number.isFinite(result.gbpPerUsd) ? result.gbpPerUsd : null); }).catch(() => { if (active) setGbpPerUsd(null); });
+    return () => { active = false; };
+  }, [live, preferredCurrency]);
   const travellerSummary = [
     `${query.adults} ${copy(query.adults === 1 ? "adult" : "adults", "بالغ")}`,
     ...(query.children ? [`${query.children} ${copy(query.children === 1 ? "child" : "children", "أطفال")}`] : []),
@@ -185,6 +207,15 @@ export function JourneyResults({
     let active = true;
     setError(false);
     if (live) {
+      const key = 'crossworld.flight-results.v1.' + encodeURIComponent(JSON.stringify(query));
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(key) || 'null');
+        if (cached && typeof cached.expires === 'number' && cached.expires > Date.now() && cached.response) {
+          setProvider(cached.response.provider); setProviderMode(cached.response.mode);
+          setOffers(cached.response.offers ?? []); setGroups(cached.response.results ?? []);
+          return () => { active = false; };
+        }
+      } catch { sessionStorage.removeItem(key); }
       setGroups(null);
       setOffers(null);
       setProvider(null);
@@ -195,6 +226,9 @@ export function JourneyResults({
           setProvider(r.provider);
           setProviderMode(r.mode);
           setOffers(r.offers ?? []);
+          const expiries = (r.offers ?? []).map(offer => Date.parse(offer.expiresAt || '')).filter(value => Number.isFinite(value) && value > Date.now());
+          const expires = Math.min(Date.now() + 5 * 60 * 1000, ...(expiries.length ? expiries : [Date.now() + 5 * 60 * 1000]));
+          try { sessionStorage.setItem(key, JSON.stringify({ expires, response: r })); } catch { /* Cache is optional when storage is unavailable. */ }
           setGroups(r.results ?? []);
         })
         .catch(() => {
@@ -239,7 +273,7 @@ export function JourneyResults({
   }, [query, live, retry, L]);
   useEffect(() => setVisibleOfferCount(6), [query, sort, airlineFilters, maxPrice, arrivalWindow]);
   const allOffers = offers ?? [];
-  const availablePrices = allOffers.map(offerTotal).filter(Number.isFinite);
+  const availablePrices = allOffers.map(displayTotal).filter(Number.isFinite);
   const priceFloor = availablePrices.length ? Math.floor(Math.min(...availablePrices)) : 0;
   const priceCeiling = availablePrices.length ? Math.ceil(Math.max(...availablePrices)) : 0;
   const airlines = [...new Map(allOffers.flatMap((offer) =>
@@ -263,11 +297,11 @@ export function JourneyResults({
       (arrivalWindow === "morning" && arrivalHour < 12) ||
       (arrivalWindow === "afternoon" && arrivalHour >= 12 && arrivalHour < 18) ||
       (arrivalWindow === "evening" && arrivalHour >= 18);
-    return matchesAirline && matchesArrival && (maxPrice === null || offerTotal(offer) <= maxPrice);
+    return matchesAirline && matchesArrival && (maxPrice === null || displayTotal(offer) <= maxPrice);
   });
   const minMax = (value: number, min: number, max: number) => max === min ? 0 : (value - min) / (max - min);
   const values = filteredOffers.map((offer) => ({
-    price: offerTotal(offer),
+    price: displayTotal(offer),
     duration: offerDuration(offer),
     stops: offerStops(offer),
   }));
@@ -280,23 +314,23 @@ export function JourneyResults({
     const priceRange = valueRanges.price;
     const durationRange = valueRanges.duration;
     const stopRange = valueRanges.stops;
-    return minMax(offerTotal(offer), priceRange[0], priceRange[1]) * 0.5 +
+    return minMax(displayTotal(offer), priceRange[0], priceRange[1]) * 0.5 +
       minMax(offerDuration(offer), durationRange[0], durationRange[1]) * 0.35 +
       minMax(offerStops(offer), stopRange[0], stopRange[1]) * 0.15;
   };
   const bestOfferId = filteredOffers.length
-    ? [...filteredOffers].sort((a, b) => bestScore(a) - bestScore(b) || offerTotal(a) - offerTotal(b))[0].id
+    ? [...filteredOffers].sort((a, b) => bestScore(a) - bestScore(b) || displayTotal(a) - displayTotal(b))[0].id
     : "";
   const cheapestOfferId = filteredOffers.length
-    ? [...filteredOffers].sort((a, b) => offerTotal(a) - offerTotal(b))[0].id
+    ? [...filteredOffers].sort((a, b) => displayTotal(a) - displayTotal(b))[0].id
     : "";
   const fastestOfferId = filteredOffers.length
     ? [...filteredOffers].sort((a, b) => offerDuration(a) - offerDuration(b))[0].id
     : "";
   const sortedOffers = [...filteredOffers].sort((a, b) =>
-    sort === "fastest" ? offerDuration(a) - offerDuration(b) || offerTotal(a) - offerTotal(b)
-      : sort === "cheapest" ? offerTotal(a) - offerTotal(b) || offerDuration(a) - offerDuration(b)
-        : bestScore(a) - bestScore(b) || offerTotal(a) - offerTotal(b),
+    sort === "fastest" ? offerDuration(a) - offerDuration(b) || displayTotal(a) - displayTotal(b)
+      : sort === "cheapest" ? displayTotal(a) - displayTotal(b) || offerDuration(a) - offerDuration(b)
+        : bestScore(a) - bestScore(b) || displayTotal(a) - displayTotal(b),
   );
   const visibleOffers = sortedOffers.slice(0, visibleOfferCount);
   const activeFilterCount = Number(query.stops !== "any") + Number(query.window !== "any") +
@@ -416,7 +450,7 @@ export function JourneyResults({
               <span>{copy("Maximum price", "الحد الأقصى للسعر")}</span>
               <strong>{maxPrice === null || maxPrice >= priceCeiling
                 ? copy("Any price", "أي سعر")
-                : new Intl.NumberFormat(undefined, { style: "currency", currency: allOffers[0]?.currency || "USD", maximumFractionDigits: 0 }).format(maxPrice)}</strong>
+                : new Intl.NumberFormat(undefined, { style: "currency", currency: displayCurrency(allOffers[0]?.currency || "USD"), maximumFractionDigits: 0 }).format(maxPrice)}</strong>
               <input type="range" min={priceFloor} max={priceCeiling} step="1"
                 value={maxPrice ?? priceCeiling}
                 onChange={(event) => {
@@ -555,8 +589,9 @@ export function JourneyResults({
                         <aside className="flight-offer-fare">
                           <div className="flight-offer-price-block">
                             <strong className="flight-offer-price">
-                              {new Intl.NumberFormat(undefined, { style: "currency", currency: offer.currency }).format(offerTotal(offer))}
+                              {priceLabel(offer)}
                             </strong>
+                            {conversionNote(offer) && <span className="mt-1 block text-[11px] text-fg-muted">{conversionNote(offer)}</span>}
                             <span className="flight-offer-total">
                               {copy(offer.checkoutMode ? "Total for all travellers · service fee included" : "Total for all travellers · fare may change",
                                 offer.checkoutMode ? "الإجمالي لجميع المسافرين · يشمل رسوم الخدمة" : "الإجمالي لجميع المسافرين · قد يتغير السعر")}

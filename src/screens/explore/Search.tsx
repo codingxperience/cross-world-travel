@@ -4,6 +4,8 @@ import { ChevronLeft, Clock3, Compass, MapPin, Search, X } from 'lucide-react'
 import { SERVICES } from '@/navigation/items'
 import { SERVICE_ROUTES } from '@/state/routes'
 import { translate } from '@/lib/i18n'
+import { useDestinations } from '@/data/useDestinations'
+import { CountryFlag } from '@/ui/CountryFlag'
 import { DESTINATIONS } from '@/data/destinations'
 import { cn } from '@/lib/cn'
 import { useI18n, useLiveApp, useNav } from '@/state/store'
@@ -17,7 +19,7 @@ import { Screen } from '@/ui/Screen'
 const RECENT = ['cairo', 'makkah', 'istanbul']
 const POPULAR = ['zanzibar', 'dubai', 'marrakech', 'maldives', 'capetown', 'sharm']
 
-export function SearchScreen({ web = false }: { web?: boolean }) {
+export function SearchScreen({ web = false, onPlace }: { web?: boolean; onPlace?: (place: string) => void }) {
   const live = useLiveApp()
   const { t, L, money } = useI18n()
   const { pop, push, setTab } = useNav()
@@ -30,6 +32,7 @@ export function SearchScreen({ web = false }: { web?: boolean }) {
     return () => window.clearTimeout(timer)
   }, [])
 
+  const world = useDestinations(onPlace ? query : '')
   const normalized = query.trim().toLowerCase()
   const results = useMemo(
     () =>
@@ -141,7 +144,19 @@ export function SearchScreen({ web = false }: { web?: boolean }) {
         </div>
       )}
 
-      {normalized && results.length === 0 && services.length === 0 && (
+      {normalized && onPlace && <section className="px-5 py-4">
+        {world.cities.map(city => {
+          const name = world.cityName(city) + ', ' + world.regionName(city.code)
+          return <button key={city.id} type="button" className="flex w-full items-center gap-3 border-b border-white/10 py-3 text-start text-sm"
+            onClick={() => onPlace(name)}><CountryFlag code={city.code} />{name}</button>
+        })}
+        {world.pending && <p role="status">{L({ en: 'Finding destinations…', ar: 'جارٍ البحث عن الوجهات…' })}</p>}
+        <button className="my-3 block text-start text-sm font-semibold text-orange-300" onClick={() => onPlace(query.trim().slice(0, 100))}>
+          {L({ en: 'Ask the Travel Desk about ', ar: 'اسأل مكتب السفر عن ' })}{query.trim()}
+        </button>
+        {!!world.cities.length && <small className="text-fg-muted">GeoNames · CC BY 4.0</small>}
+      </section>}
+      {normalized && !onPlace && results.length === 0 && services.length === 0 && (
         <EmptyState
           icon={<Compass />}
           title={t('search.empty.title')}

@@ -7,6 +7,9 @@ const flags = import.meta.glob<string>('/node_modules/country-flag-icons/1x1/*.s
   query: '?url&no-inline',
 })
 
+export const regionCodes = Object.keys(flags).map(path => path.split('/').pop()!.slice(0, -4))
+  .filter(code => /^[A-Z]{2}$/.test(code) && !['EU', 'UN', 'AC', 'TA'].includes(code))
+
 export function CountryFlag({ code, className }: { code: string; className?: string }) {
   const asset = flags[`/node_modules/country-flag-icons/1x1/${code}.svg`]
   return asset

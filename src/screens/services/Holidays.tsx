@@ -17,7 +17,7 @@ import { InclusionList } from '../explore/Destination'
 type Filter = 'all' | HolidayTheme
 const FILTERS: Filter[] = ['all', 'beach', 'culture', 'cruise', 'nature']
 
-export function HolidaysScreen() {
+export function HolidaysScreen({ findDestination }: { findDestination?: () => void } = {}) {
   const live = useLiveApp()
   const { t, tp, L, money, lang } = useI18n()
   const { push } = useNav()
@@ -32,6 +32,7 @@ export function HolidaysScreen() {
         </Heading>
         <p className="mt-2 text-[14.5px] leading-relaxed text-fg-muted">{t('holidays.subtitle')}</p>
       </div>
+      {findDestination && <button type="button" onClick={findDestination} className="mx-5 mt-4 flex items-center gap-2 rounded-xl border border-white/15 bg-ink-800 px-4 py-3 text-sm"><MapPin size={16} />{L({ en: 'Find a destination', ar: 'ابحث عن وجهة' })}</button>}
       <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto px-5">
         {FILTERS.map((option) => (
           <Chip key={option} selected={filter === option} onClick={() => setFilter(option)}>

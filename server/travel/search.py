@@ -268,6 +268,7 @@ def duffel_offers(query):
             "price": amount,
             "serviceFee": str(service_fee),
             "checkoutTotal": str(base_amount + service_fee),
+            "expiresAt": offer.get("expires_at"),
             "currency": currency,
             "passengers": passengers,
             "identityDocumentsRequired": offer.get("passenger_identity_documents_required") is True,

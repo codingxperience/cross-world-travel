@@ -45,6 +45,7 @@ import { PaymentMethods } from "./PaymentMethods";
 import { TravellerProfile } from "./Profile";
 import { ProfilePhotoProvider } from "./ProfileAvatar";
 import { TravelSupport } from "./TravelSupport";
+import { FloatingWhatsApp } from "./FloatingWhatsApp";
 import { Policy } from "./Policy";
 import { RequestDetail, RequestForm, RequestList } from "./Requests";
 import { api, clearSession, loadSession, remember, type Detail, type Service, type Session, type TravelOffer } from "./api";
@@ -99,7 +100,10 @@ function move(next: string, state: {
   hotelSearch?: HotelSearch;
 } = {}) {
   if (current() === next) return;
-  history.pushState({ travelBack: current(), ...state }, "", "#" + next);
+  const previous = current();
+  const searchReturn = (next.split('?')[0] === 'account' || next.split('?')[0] === 'signup') && previous === 'flights/results'
+    ? { flightSelection: history.state?.flightSelection, flightDraft: history.state?.flightDraft } : {};
+  history.pushState({ ...searchReturn, ...state, travelBack: previous }, "", "#" + next);
   window.dispatchEvent(new Event("hashchange"));
 }
 function back() {
@@ -443,13 +447,17 @@ function Traveller() {
           remove={() => move("delete")}
           onSession={applySession}
           onDone={() => {
-            if (["account", "signup", "delete"].includes(page)) move("home");
+            if (["account", "signup", "delete"].includes(page)) {
+              const savedSearch = history.state?.flightSelection as FlightSelection | undefined;
+              if (savedSearch?.kind === 'journey') move('flights/results', { flightSelection: savedSearch });
+              else move('home');
+            }
           }}
         />
       );
     }
     if (page === "home" && !wide) return <HomeScreen traveller={email} />;
-    if (page === "search") return <SearchScreen />;
+    if (page === "search") return <SearchScreen onPlace={(place) => plan("holiday", place)} />;
     if (destination)
       return (
         <DestinationScreen
@@ -492,12 +500,14 @@ function Traveller() {
       const initial = history.state?.hotelSearch;
       return wide && !initial
         ? <DesktopHotels open={move} cityId={cityId} initial={history.state?.hotelDraft} search={searchHotels} />
-        : <HotelsScreen cityId={cityId} initial={initial} web={wide} />;
+        : <HotelsScreen cityId={cityId} initial={initial} web={wide}
+            enquire={(hotel) => plan("hotel", hotel.destination + " · " + t("Check-out ", "المغادرة ") + hotel.end,
+              hotel.start, hotel.adults, { rooms: hotel.rooms })} />;
     }
     if (kind === "holidays" && !native)
       return <WebHolidays results={arg === "results"} params={params} open={move}
         enquire={(place, date) => plan("holiday", place, date)} />;
-    if (page === "holidays") return <HolidaysScreen />;
+    if (page === "holidays") return <HolidaysScreen findDestination={() => move("search")} />;
     if (page === "umrah")
       return <UmrahScreen web={wide} onHajj={() => plan("umrah", t("Hajj, Makkah", "الحج، مكة المكرمة"))} />;
     if (page === "visa") return <VisaScreen />;
@@ -612,6 +622,9 @@ function Traveller() {
     );
   }
   const desktopCatalog = wide && !launch && ["home", "flights", "hotels", "holidays"].includes(kind);
+  const showBottomNav = !wide && !launch &&
+    (["home", "requests", "profile", "support"].includes(page) || (!native && page === "flights")) &&
+    (!restricted || Boolean(email));
   return (
     <Locale.Provider value={ar}>
       <NavigationContext.Provider value={navigation}>
@@ -637,13 +650,8 @@ function Traveller() {
               <main key={view} className="travel-main absolute inset-0">
                 {launch && page === "home" ? <SplashScreen onComplete={finishLaunch} /> : contents()}
               </main>
-              <BottomNav
-                visible={
-                  !wide && !launch &&
-                  (["home", "requests", "profile", "support"].includes(page) || (!native && page === "flights")) &&
-                  (!restricted || Boolean(email))
-                }
-              />
+              <BottomNav visible={showBottomNav} />
+              {page !== "support" && <FloatingWhatsApp aboveDock={showBottomNav} />}
               <ToastHost />
             </OverlayRoot>
           </div>

@@ -985,7 +985,7 @@
 }
 
 @media (min-width: 1280px) and (max-width: 1450px) {
-  .travel-masthead-inner { gap: 26px; }
+  .travel-masthead-inner { gap: 20px; }
   .travel-masthead-brand { margin-inline-end: 10px; }
   .travel-service-nav { gap: 14px; }
   .travel-masthead-actions > * { padding-inline: .4rem; }
@@ -1330,22 +1330,10 @@
 }
 
 @media (max-width: 767px) {
-  .travel-web { --web-header: 114px; }
-  .travel-masthead-inner { grid-template-rows: 59px 54px; gap: 0 .5rem; padding-inline: 1rem; }
+  .travel-web { --web-header: 60px; }
+  .travel-masthead-inner { grid-template-areas: "brand utilities"; grid-template-rows: 59px; gap: 0 .5rem; padding-inline: 1rem; }
   .travel-masthead-actions > a:not(.travel-account-link) { display: none; }
-  .travel-service-nav { justify-content: space-between; gap: 0; }
-  .travel-service-nav > a, .travel-service-menu summary {
-    min-height: 51px;
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
-    padding-inline: .45rem;
-    font-size: .73rem;
-  }
-  .travel-service-icon { width: 18px; height: 18px; }
-  .travel-service-chevron, .travel-egypt-label { display: none; }
-  .travel-egypt-short { display: inline; }
-  .travel-menu-list { inset-inline: auto 0; }
+  .travel-service-nav { display: none; }
   .travel-masthead-brand { gap: .5rem; font-size: 1rem; }
   .travel-masthead-brand > svg { width: 2.5rem; }
   .travel-masthead-brand small { font-size: .65rem; }
@@ -1377,7 +1365,7 @@
   .travel-masthead-inner { padding-inline: .7rem; }
   .travel-masthead-brand { gap: .4rem; font-size: .91rem; }
   .travel-masthead-brand > svg { width: 2.25rem; }
-  .travel-service-nav > a, .travel-service-menu summary { padding-inline: .3rem; }
+  .travel-masthead-actions > button { font-size: .78rem; }
 }
 
 @media (min-width: 768px) {

@@ -16,6 +16,7 @@ from . import (
     payments,
     profile,
     search,
+    discovery,
     stays,
     trips,
 )
@@ -38,6 +39,8 @@ def shell(request):
 
 
 endpoints = [
+    ("destinations", discovery.destinations),
+    ("flight-display-rate", discovery.display_rate),
     ("flight-search", search.flights),
     ("flight-explore", search.flight_explore),
     ("flight-bookings/start", flight_booking.start),

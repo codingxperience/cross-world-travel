@@ -2,11 +2,12 @@ import { CalendarDays, Check, ChevronDown, MapPin, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { formatDate } from '@/lib/format'
 import { useI18n } from '@/state/store'
+import { useDestinations } from '@/data/useDestinations'
 import { CountryFlag } from '@/ui/CountryFlag'
 import { holidayMatch, holidaySuggestions, upcomingMonths } from './holidayCatalogue'
 
 export type HolidayQuery = { destination: string; query: string; month: string }
-type Suggestion = (typeof holidaySuggestions)[number]
+type Suggestion = { id: string; code: string; label: { en: string; ar: string }; hint: { en: string; ar: string }; custom?: string }
 
 export function HolidaySearch({ initial, months = upcomingMonths(), search, autoFocus = false }: {
   initial: HolidayQuery
@@ -28,9 +29,23 @@ export function HolidaySearch({ initial, months = upcomingMonths(), search, auto
   const selected = holidaySuggestions.find((place) => place.id === destination)
   const value = selected ? L(selected.label) : typed
   const term = value.trim()
-  const suggestions = destination || !term ? holidaySuggestions : holidaySuggestions.filter((place) =>
+  const world = useDestinations(panel === 'destination' && !destination ? term : '')
+  const catalogue = destination || !term ? holidaySuggestions : holidaySuggestions.filter((place) =>
     [place.label.en, place.label.ar, place.hint.en, place.hint.ar].some((item) => holidayMatch(item, term)),
   )
+  const suggestions: Suggestion[] = [...catalogue]
+  for (const region of world.regions) {
+    if (catalogue.some(item => item.id === region.code)) continue
+    suggestions.push({ id: 'country-' + region.code, code: region.code, label: region,
+      hint: { en: 'Country', ar: 'بلد' }, custom: L(region) })
+  }
+  for (const city of world.cities) {
+    const name = world.cityName(city)
+    const country = world.regionName(city.code)
+    if (catalogue.some(place => place.label.en === city.name && place.code === city.code)) continue
+    suggestions.push({ id: 'city-' + city.id, code: city.code, label: { en: name, ar: name },
+      hint: { en: country, ar: country }, custom: name + ', ' + country })
+  }
   const monthLabel = (key: string) => key
     ? formatDate(lang, key + '-01', { month: 'short', year: 'numeric' })
     : text('Anytime', 'أي وقت')
@@ -49,7 +64,8 @@ export function HolidaySearch({ initial, months = upcomingMonths(), search, auto
   }, [panel])
 
   function choose(place: Suggestion) {
-    setDestination(place.id)
+    setDestination(place.custom ? '' : place.id)
+    setTyped(place.custom ?? '')
     setPanel(null)
     setActive(-1)
   }
@@ -60,8 +76,8 @@ export function HolidaySearch({ initial, months = upcomingMonths(), search, auto
     const exact = suggestions.find((place) =>
       [place.label.en, place.label.ar].some((label) => label.toLowerCase() === term.toLowerCase()),
     )
-    const selectedId = destination || exact?.id || ''
-    search({ destination: selectedId, query: selectedId ? '' : term, month })
+    const selectedId = destination || (exact && !exact.custom ? exact.id : '')
+    search({ destination: selectedId, query: selectedId ? '' : exact?.custom || term, month })
   }
 
   function navigateSuggestions(event: KeyboardEvent<HTMLInputElement>) {
@@ -124,7 +140,9 @@ export function HolidaySearch({ initial, months = upcomingMonths(), search, auto
                 </li>
               ))}
             </ul>
-            {!suggestions.length && <small role="status">{text('No suggestions. Search to check the package catalogue.', 'لا توجد اقتراحات. ابحث في دليل الباقات.')}</small>}
+            {world.pending && <small role="status">{text('Finding destinations…', 'جارٍ البحث عن الوجهات…')}</small>}
+            {!world.pending && !suggestions.length && <small role="status">{text('Search this destination to request a custom holiday.', 'ابحث عن هذه الوجهة لطلب عطلة مخصصة.')}</small>}
+            {!!world.cities.length && <small><a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> · CC BY 4.0</small>}
           </div>
         )}
       </div>

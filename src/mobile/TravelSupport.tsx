@@ -26,10 +26,10 @@ export function TravelSupport({ signedIn, signIn, ...props }: SupportProps) {
         live={{
           messages: [],
           empty: t(
-            "Sign in to see your conversations with the travel desk.",
+            "Already have a trip? Sign in to read or send messages about your booking.",
             "سجّل الدخول للاطلاع على محادثاتك مع مكتب السفر.",
           ),
-          action: { label: t("Sign in", "تسجيل الدخول"), run: signIn },
+          action: { label: t("Sign in for trip messages", "سجّل الدخول لمراسلات الرحلة"), run: signIn },
         }}
       />
     );

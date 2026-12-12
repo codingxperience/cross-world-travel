@@ -35,6 +35,9 @@ ID_PATTERNS = {
 }
 
 
+STAY_TYPES = ["hotel", "apartment", "hostel", "resort"]
+
+
 def _cipher():
     key = base64.urlsafe_b64encode(hashlib.sha256(settings.SECRET_KEY.encode()).digest())
     return Fernet(key)
@@ -111,21 +114,21 @@ def _group(adults, rooms):
 
 def _coordinates(value):
     if not isinstance(value, dict) or set(value) != {"latitude", "longitude"}:
-        raise Invalid("Choose a destination from the hostel suggestions.")
+        raise Invalid("Choose a destination from the hotel suggestions.")
     latitude, longitude = value["latitude"], value["longitude"]
     if (
         isinstance(latitude, bool) or not isinstance(latitude, (float, int))
         or isinstance(longitude, bool) or not isinstance(longitude, (float, int))
         or not -90 <= latitude <= 90 or not -180 <= longitude <= 180
     ):
-        raise Invalid("Choose a destination from the hostel suggestions.")
+        raise Invalid("Choose a destination from the hotel suggestions.")
     return {"latitude": round(float(latitude), 6), "longitude": round(float(longitude), 6)}
 
 
 def _enabled_or_error():
     if not _available():
         raise Invalid(
-            "Duffel Stays is not available for this account yet. Ask the account owner to request Stays access in the Duffel Dashboard.",
+            "Live availability is not connected yet. Ask the travel desk to check these dates.",
             503,
         )
 
@@ -139,22 +142,22 @@ def _safe_amount(value, *, required=True):
     if value is None and not required:
         return None
     if not isinstance(value, (str, int)) or isinstance(value, bool):
-        raise Invalid("This hostel rate is no longer available. Search again.", 409)
+        raise Invalid("This hotel rate is no longer available. Search again.", 409)
     raw = str(value)
     if not re.fullmatch(r"(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,4})?", raw):
-        raise Invalid("This hostel rate is no longer available. Search again.", 409)
+        raise Invalid("This hotel rate is no longer available. Search again.", 409)
     try:
         amount = Decimal(raw)
     except InvalidOperation:
-        raise Invalid("This hostel rate is no longer available. Search again.", 409) from None
+        raise Invalid("This hotel rate is no longer available. Search again.", 409) from None
     if not amount.is_finite() or (required and amount <= 0) or (not required and amount < 0):
-        raise Invalid("This hostel rate is no longer available. Search again.", 409)
+        raise Invalid("This hotel rate is no longer available. Search again.", 409)
     return amount
 
 
 def _currency(value):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Z]{3}", value):
-        raise Invalid("This hostel rate currency is unavailable.", 409)
+        raise Invalid("This hotel rate currency is unavailable.", 409)
     return value
 
 
@@ -182,7 +185,7 @@ def _accommodation_data(item):
     return {
         "id": item.get("id"),
         "accommodationId": accommodation.get("id"),
-        "name": str(accommodation.get("name") or "Hostel")[:180],
+        "name": str(accommodation.get("name") or "Hotel")[:180],
         "type": accommodation.get("type"),
         "city": str(address.get("city_name") or "")[:100],
         "country": str(address.get("country_code") or "")[:2],
@@ -211,13 +214,13 @@ def suggestions(request, data):
     try:
         rows = _duffel("POST", "/stays/accommodation/suggestions", {"data": {
             "query": query,
-            "accommodation_type_includes": ["hostel"],
+            "accommodation_type_includes": STAY_TYPES,
         }})
     except RuntimeError as error:
-        _duffel_error(error, "Hostel suggestions are temporarily unavailable. Try again shortly.")
+        _duffel_error(error, "Hotel suggestions are temporarily unavailable. Try again shortly.")
     result = []
     for row in rows[:12] if isinstance(rows, list) else []:
-        if not isinstance(row, dict) or row.get("accommodation_type") != "hostel":
+        if not isinstance(row, dict) or row.get("accommodation_type") not in STAY_TYPES:
             continue
         location = row.get("accommodation_location") or {}
         coordinates = location.get("geographic_coordinates") or {}
@@ -231,7 +234,7 @@ def suggestions(request, data):
         accommodation_id = row.get("accommodation_id")
         if not isinstance(accommodation_id, str) or not ID_PATTERNS["accommodation"].fullmatch(accommodation_id):
             continue
-        name = str(row.get("accommodation_name") or "Hostel")[:180]
+        name = str(row.get("accommodation_name") or "Hotel")[:180]
         city = str(address.get("city_name") or "")[:100]
         country = str(address.get("country_code") or "")[:2]
         result.append({
@@ -250,14 +253,14 @@ def search(request, data):
     fields(data, ["destination", "location", "checkIn", "checkOut", "adults", "rooms"])
     _enabled_or_error()
     if not allowance("stay-search", remote(request), 20, 60):
-        raise Invalid("Too many hostel searches. Try again shortly.", 429)
+        raise Invalid("Too many hotel searches. Try again shortly.", 429)
     destination = text(data.get("destination"), 1, 100)
     coordinates = _coordinates(data.get("location"))
     start, end = _search_dates(data.get("checkIn"), data.get("checkOut"))
     adults, rooms = data.get("adults"), data.get("rooms")
     _group(adults, rooms)
     payload = {"data": {
-        "accommodation_type_includes": ["hostel"],
+        "accommodation_type_includes": STAY_TYPES,
         "check_in_date": start.isoformat(),
         "check_out_date": end.isoformat(),
         "guests": [{"type": "adult"}] * adults,
@@ -269,7 +272,7 @@ def search(request, data):
     try:
         result = _duffel("POST", "/stays/search", payload)
     except RuntimeError as error:
-        _duffel_error(error, "Hostel availability is temporarily unavailable. Try again shortly.")
+        _duffel_error(error, "Hotel availability is temporarily unavailable. Try again shortly.")
     rows = result.get("results", [])
     stays = []
     for row in rows[:60] if isinstance(rows, list) else []:
@@ -279,7 +282,7 @@ def search(request, data):
         search_id = stay.get("id") if stay else None
         accommodation_id = stay.get("accommodationId") if stay else None
         if (
-            not stay or stay.get("type") != "hostel"
+            not stay or stay.get("type") not in STAY_TYPES
             or not isinstance(search_id, str) or not ID_PATTERNS["search"].fullmatch(search_id)
             or not isinstance(accommodation_id, str) or not ID_PATTERNS["accommodation"].fullmatch(accommodation_id)
         ):
@@ -302,14 +305,14 @@ def rates(request, data):
     _enabled_or_error()
     result_id = data.get("searchResultId")
     if not isinstance(result_id, str) or not ID_PATTERNS["search"].fullmatch(result_id):
-        raise Invalid("Choose a hostel from the search results.")
+        raise Invalid("Choose a hotel from the search results.")
     try:
         result = _duffel("POST", f"/stays/search_results/{result_id}/actions/fetch_all_rates")
     except RuntimeError as error:
         _duffel_error(error, "Room rates are temporarily unavailable. Search again shortly.")
     accommodation = result.get("accommodation") or {}
-    if not isinstance(accommodation, dict) or accommodation.get("type") != "hostel":
-        raise Invalid("Choose a hostel from the search results.", 409)
+    if not isinstance(accommodation, dict) or accommodation.get("type") not in STAY_TYPES:
+        raise Invalid("Choose a hotel from the search results.", 409)
     rates = []
     rooms = accommodation.get("rooms") or []
     if isinstance(rooms, list):
@@ -367,10 +370,10 @@ def _validate_booking_data(data):
     try:
         client_id = UUID(data.get("clientId"))
     except (TypeError, ValueError):
-        raise Invalid("Start again from the hostel results.") from None
+        raise Invalid("Start again from the hotel results.") from None
     search_result_id, rate_id = data.get("searchResultId"), data.get("rateId")
     if not isinstance(search_result_id, str) or not ID_PATTERNS["search"].fullmatch(search_result_id):
-        raise Invalid("Choose a hostel from the results.")
+        raise Invalid("Choose a hotel from the results.")
     if not isinstance(rate_id, str) or not ID_PATTERNS["rate"].fullmatch(rate_id):
         raise Invalid("Choose a room rate from the results.")
     destination = text(data.get("destination"), 1, 100)
@@ -482,10 +485,10 @@ def _public(booking):
         Status.PREPARING: "Preparing secure checkout.",
         Status.OPEN: "Finish payment in the secure checkout window.",
         Status.PENDING: "Payment is still being confirmed.",
-        Status.PAID: "Payment received. Confirming your hostel booking.",
-        Status.BOOKING: "Payment received. Confirming your hostel booking.",
-        Status.BOOKED: "Your hostel booking is confirmed.",
-        Status.REVIEW: "Payment may have been received, but the hostel booking needs staff review. Do not pay again.",
+        Status.PAID: "Payment received. Confirming your hotel booking.",
+        Status.BOOKING: "Payment received. Confirming your hotel booking.",
+        Status.BOOKED: "Your hotel booking is confirmed.",
+        Status.REVIEW: "Payment may have been received, but the hotel booking needs staff review. Do not pay again.",
         Status.EXPIRED: "This checkout expired. Search again for the current rate.",
     }
     return {
@@ -513,7 +516,7 @@ def _public(booking):
 def start(request, data):
     booking_data = _validate_booking_data(data)
     if not _available() or not flutterwave_enabled():
-        raise Invalid("Online hostel booking is unavailable. Contact the travel desk.", 503)
+        raise Invalid("Online hotel booking is unavailable. Contact the travel desk.", 503)
     if not allowance("stay-booking", str(request.actor.pk), 6, 600):
         raise Invalid("Too many booking attempts. Try again later.", 429)
     contact_email = booking_data["contact_email"]
@@ -524,8 +527,8 @@ def start(request, data):
             f"/stays/search_results/{booking_data['search_result_id']}/actions/fetch_all_rates",
         )
         accommodation = fetched.get("accommodation") or {}
-        if not isinstance(accommodation, dict) or accommodation.get("type") != "hostel":
-            raise Invalid("Choose a hostel from the search results.", 409)
+        if not isinstance(accommodation, dict) or accommodation.get("type") not in STAY_TYPES:
+            raise Invalid("Choose a hotel from the search results.", 409)
         chosen_rate = None
         for room in accommodation.get("rooms") or []:
             if isinstance(room, dict):
@@ -533,35 +536,35 @@ def start(request, data):
             if chosen_rate:
                 break
         if not chosen_rate:
-            raise Invalid("This hostel rate is no longer available. Choose another rate.", 409)
+            raise Invalid("This hotel rate is no longer available. Choose another rate.", 409)
         if not _balance_payable(chosen_rate):
-            raise Invalid("This hostel rate cannot be paid from the company’s Duffel Balance. Choose another rate.", 409)
+            raise Invalid("This hotel rate cannot be paid from the company’s Duffel Balance. Choose another rate.", 409)
         try:
             rate_amount = _safe_amount(chosen_rate.get("total_amount"))
             rate_currency = _currency(chosen_rate.get("total_currency"))
         except Invalid:
-            raise Invalid("This hostel rate is no longer available. Search again.", 409) from None
+            raise Invalid("This hotel rate is no longer available. Search again.", 409) from None
         if rate_amount != booking_data["expected_amount"] or rate_currency != booking_data["expected_currency"]:
-            raise Invalid("The hostel price changed. Refresh the room rates and review the updated total before paying.", 409)
+            raise Invalid("The hotel price changed. Refresh the room rates and review the updated total before paying.", 409)
         quote = _duffel("POST", "/stays/quotes", {"data": {"rate_id": booking_data["rate_id"]}})
     except Invalid:
         raise
     except RuntimeError as error:
-        _duffel_error(error, "The hostel price could not be confirmed. Refresh the room rates and try again.")
+        _duffel_error(error, "The hotel price could not be confirmed. Refresh the room rates and try again.")
     quote_id = quote.get("id")
     if not isinstance(quote_id, str) or not ID_PATTERNS["quote"].fullmatch(quote_id):
-        raise Invalid("The hostel price could not be confirmed. Refresh the room rates and try again.", 503)
+        raise Invalid("The hotel price could not be confirmed. Refresh the room rates and try again.", 503)
     try:
         amount = _safe_amount(quote.get("total_amount"))
         currency = _currency(quote.get("total_currency"))
         due_amount = _safe_amount(quote.get("due_at_accommodation_amount"), required=False)
     except Invalid:
-        raise Invalid("The hostel price could not be confirmed. Refresh the room rates and try again.", 409) from None
+        raise Invalid("The hotel price could not be confirmed. Refresh the room rates and try again.", 409) from None
     if amount != booking_data["expected_amount"] or currency != booking_data["expected_currency"]:
-        raise Invalid("The hostel price changed. Refresh the room rates and review the updated total before paying.", 409)
+        raise Invalid("The hotel price changed. Refresh the room rates and review the updated total before paying.", 409)
     duffel_test = settings.DUFFEL_ACCESS_TOKEN.startswith("duffel_test_")
     if supplier_checkout_mode(currency, duffel_test) is None:
-        raise Invalid("Online checkout is not enabled for this hostel currency.", 409)
+        raise Invalid("Online checkout is not enabled for this hotel currency.", 409)
 
     clean = booking_data
     with transaction.atomic():
@@ -585,7 +588,7 @@ def start(request, data):
             except ValueError:
                 same = False
             if not same or existing.amount != amount or existing.currency != currency:
-                raise Invalid("This booking attempt has changed. Start again from the hostel results.", 409)
+                raise Invalid("This booking attempt has changed. Start again from the hotel results.", 409)
             result = _public(existing)
             if existing.checkout_url:
                 result["checkoutUrl"] = existing.checkout_url
@@ -596,7 +599,7 @@ def start(request, data):
             search_result_id=clean["search_result_id"],
             rate_id=clean["rate_id"],
             quote_id=quote_id,
-            accommodation=str(accommodation.get("name") or "Hostel")[:180],
+            accommodation=str(accommodation.get("name") or "Hotel")[:180],
             destination=clean["destination"],
             check_in=clean["check_in"],
             check_out=clean["check_out"],
@@ -617,7 +620,7 @@ def start(request, data):
             booking,
             contact_email,
             settings.PUBLIC_ORIGIN + reverse("flutterwave-stay-return", args=[booking.pk]),
-            description=f"Hostel stay · {booking.accommodation}",
+            description=f"Hotel stay · {booking.accommodation}",
         )
     except flutterwave.Unavailable as error:
         logger.warning("Flutterwave Stays checkout unavailable for %s (%s)", booking.reference, error)
@@ -641,7 +644,7 @@ def _trip_for_review(booking):
     try:
         trip = _trip_for(booking)
         booking.refresh_from_db()
-        body = "A hostel payment or Duffel booking needs reconciliation. Do not ask the traveller to pay again until payment and the supplier booking have been checked."
+        body = "A hotel payment or Duffel booking needs reconciliation. Do not ask the traveller to pay again until payment and the supplier booking have been checked."
         if not Message.objects.filter(trip=trip, staff=True, body=body).exists():
             note = Message.objects.create(trip=trip, body=body, staff=True)
             from .trips import notify_staff
@@ -794,7 +797,7 @@ def _verified(booking, provider_id=None, request=None):
 def check(request, data, booking_id):
     fields(data, ["transactionId"])
     if not flutterwave_enabled():
-        raise Invalid("Online hostel booking is unavailable. Contact the travel desk.", 503)
+        raise Invalid("Online hotel booking is unavailable. Contact the travel desk.", 503)
     if not allowance("stay-booking-check", str(request.actor.pk), 20, 600):
         raise Invalid("Too many status checks. Try again later.", 429)
     booking = DuffelStayBooking.objects.filter(pk=booking_id, owner=request.actor).first()

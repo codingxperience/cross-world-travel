@@ -35,7 +35,7 @@ export function OrbitDock() {
           </motion.span>
           {badges[item.id] && <span aria-hidden className="absolute end-3 top-1 size-2 rounded-full bg-brand-orange ring-2 ring-ink-800" />}
         </span>
-        <span className={cn('max-w-full truncate text-[10.5px] font-semibold transition-colors duration-300', active ? 'text-fg' : 'text-fg-subtle')}>
+        <span className={cn('max-w-full whitespace-nowrap text-[10.5px] max-[385px]:text-[9.5px] font-semibold transition-colors duration-300', active ? 'text-fg' : 'text-fg-subtle')}>
           {t(item.label)}
         </span>
       </button>
@@ -46,7 +46,7 @@ export function OrbitDock() {
     <nav aria-label={t('nav.primary')} className="absolute inset-x-4 bottom-[calc(var(--sab)+6px)] z-40">
       <div className="glass relative flex h-[70px] items-stretch rounded-[28px] px-1.5 shadow-[0_24px_50px_-18px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.07)]">
         <div className="flex min-w-0 flex-1">{TABS.slice(0, TABS.length - 2).map(renderTab)}</div>
-        <div className="w-[82px] shrink-0" aria-hidden />
+        <div className="w-[82px] max-[385px]:w-[68px] shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1">{TABS.slice(-2).map(renderTab)}</div>
       </div>
 
