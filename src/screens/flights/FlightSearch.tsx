@@ -410,11 +410,13 @@ export function FlightSearchScreen({
   to,
   initial,
   onEnquire,
+  onSignIn,
   web = false,
 }: {
   to?: string;
   initial?: FlightSelection;
   onEnquire?: (journey: Journey) => void;
+  onSignIn?: () => void;
   web?: boolean;
 }) {
   const { t } = useI18n();
@@ -430,6 +432,7 @@ export function FlightSearchScreen({
         edit={edit}
         onBack={draft?.kind === "explore" ? () => setSelection(draft) : undefined}
         onEnquire={onEnquire}
+        onSignIn={onSignIn}
       />
     );
   }

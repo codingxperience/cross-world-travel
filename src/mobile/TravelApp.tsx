@@ -80,7 +80,11 @@ function subscribeMedia(query: string) {
 const webMedia = subscribeMedia("(min-width: 768px)");
 if (!notifyGooglePopup()) restoreGoogleReturn();
 const initialToken = new URLSearchParams(location.hash.slice(1)).get("setup") || "";
-if (initialToken) history.replaceState(null, "", "#account");
+if (initialToken) {
+  let authReturn: unknown;
+  try { authReturn = JSON.parse(sessionStorage.getItem("crossworld.auth-return.v1") || "null"); } catch { /* Ignore an invalid interrupted sign-in return. */ }
+  history.replaceState(authReturn ? { authReturn } : null, "", "#account");
+}
 
 function current() {
   const hash = location.hash.slice(1);
@@ -101,10 +105,39 @@ function move(next: string, state: {
 } = {}) {
   if (current() === next) return;
   const previous = current();
-  const searchReturn = (next.split('?')[0] === 'account' || next.split('?')[0] === 'signup') && previous === 'flights/results'
-    ? { flightSelection: history.state?.flightSelection, flightDraft: history.state?.flightDraft } : {};
-  history.pushState({ ...searchReturn, ...state, travelBack: previous }, "", "#" + next);
+  const enteringAuth = ["account", "signup"].includes(next.split("?")[0]);
+  const existingAuthReturn = history.state?.authReturn;
+  const authReturn = enteringAuth
+    ? existingAuthReturn ?? {
+        hash: location.hash || "#home",
+        state: history.state,
+        scrollTop: document.querySelector<HTMLElement>(".travel-screen-scroll")?.scrollTop ?? window.scrollY,
+      }
+    : undefined;
+  if (authReturn && enteringAuth) {
+    try { sessionStorage.setItem("crossworld.auth-return.v1", JSON.stringify(authReturn)); } catch { /* Session storage is optional. */ }
+  }
+  history.pushState({ ...state, ...(authReturn ? { authReturn } : {}), travelBack: previous }, "", "#" + next);
   window.dispatchEvent(new Event("hashchange"));
+}
+function returnFromAuth() {
+  let saved = history.state?.authReturn;
+  if (!saved) {
+    try { saved = JSON.parse(sessionStorage.getItem("crossworld.auth-return.v1") || "null"); } catch { /* Ignore an invalid interrupted sign-in return. */ }
+  }
+  if (!saved || typeof saved.hash !== "string" || !saved.hash.startsWith("#")) {
+    try { sessionStorage.removeItem("crossworld.auth-return.v1"); } catch { /* Storage is optional. */ }
+    move("home");
+    return;
+  }
+  try { sessionStorage.removeItem("crossworld.auth-return.v1"); } catch { /* Storage is optional. */ }
+  history.replaceState(saved.state ?? null, "", saved.hash);
+  window.dispatchEvent(new Event("hashchange"));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const screen = document.querySelector<HTMLElement>(".travel-screen-scroll");
+    if (screen) screen.scrollTop = Number(saved.scrollTop) || 0;
+    else window.scrollTo(0, Number(saved.scrollTop) || 0);
+  }));
 }
 function back() {
   if (history.state?.travelBack) history.back();
@@ -228,8 +261,11 @@ function Traveller() {
   useEffect(() => listenForGoogle((session) => {
     remember(session);
     applySession(session);
-    const destination = googleReturnView(location.hash).slice(1);
-    move(destination);
+    if (history.state?.authReturn) returnFromAuth();
+    else {
+      const destination = googleReturnView(location.hash).slice(1);
+      move(destination);
+    }
     setLaunch(false);
     setRetry((attempt) => attempt + 1);
   }, () => move("account?google=failed")), [applySession]);
@@ -448,9 +484,8 @@ function Traveller() {
           onSession={applySession}
           onDone={() => {
             if (["account", "signup", "delete"].includes(page)) {
-              const savedSearch = history.state?.flightSelection as FlightSelection | undefined;
-              if (savedSearch?.kind === 'journey') move('flights/results', { flightSelection: savedSearch });
-              else move('home');
+              if (page === "delete") move("home");
+              else returnFromAuth();
             }
           }}
         />
@@ -482,6 +517,7 @@ function Traveller() {
         <FlightSearchScreen
           initial={initial}
           web={wide}
+          onSignIn={() => move("account")}
           onEnquire={(j) =>
             plan(
               "flight",
@@ -500,7 +536,7 @@ function Traveller() {
       const initial = history.state?.hotelSearch;
       return wide && !initial
         ? <DesktopHotels open={move} cityId={cityId} initial={history.state?.hotelDraft} search={searchHotels} />
-        : <HotelsScreen cityId={cityId} initial={initial} web={wide}
+        : <HotelsScreen cityId={cityId} initial={initial} web={wide} onSignIn={() => move("account")}
             enquire={(hotel) => plan("hotel", hotel.destination + " · " + t("Check-out ", "المغادرة ") + hotel.end,
               hotel.start, hotel.adults, { rooms: hotel.rooms })} />;
     }

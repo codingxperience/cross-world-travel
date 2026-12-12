@@ -42,6 +42,14 @@ function resultsPage(query: HolidayQuery, theme: Theme = 'all') {
   if (theme !== 'all') params.set('theme', theme)
   return 'holidays/results' + (params.size ? '?' + params : '')
 }
+const holidayViewKey = (params: URLSearchParams) => `crossworld.holiday-view.v1.${encodeURIComponent(params.toString())}`
+function readHolidayView(key: string) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) || 'null')
+    if (!saved || saved.expiresAt <= Date.now() || !saved.view) return null
+    return saved.view as { theme?: Theme; city?: string; maxNights?: string; sort?: string }
+  } catch { return null }
+}
 
 function HolidayCard({ item, onEnquire }: {
   item: (typeof holidayPackages)[number]
@@ -82,6 +90,8 @@ export function WebHolidays({ results, params, open, enquire }: {
 }) {
   const { L, t, tp, lang, num } = useI18n()
   const tx = (en: string, ar: string) => L({ en, ar })
+  const savedViewKey = holidayViewKey(params)
+  const [savedView] = useState(() => results ? readHolidayView(savedViewKey) : null)
   const [months] = useState(upcomingMonths)
   const destination = holidaySuggestions.find(({ id }) => id === params.get('destination'))
   const rawMonth = params.get('month') || ''
@@ -91,10 +101,10 @@ export function WebHolidays({ results, params, open, enquire }: {
     month: months.includes(rawMonth) ? rawMonth : '',
   }
   const [editing, setEditing] = useState(false)
-  const [theme, setTheme] = useState<Theme>(() => themes.find(({ id }) => id === params.get('theme'))?.id ?? 'all')
-  const [city, setCity] = useState('')
-  const [maxNights, setMaxNights] = useState('')
-  const [sort, setSort] = useState('recommended')
+  const [theme, setTheme] = useState<Theme>(() => savedView?.theme ?? themes.find(({ id }) => id === params.get('theme'))?.id ?? 'all')
+  const [city, setCity] = useState(() => savedView?.city ?? '')
+  const [maxNights, setMaxNights] = useState(() => savedView?.maxNights ?? '')
+  const [sort, setSort] = useState(() => savedView?.sort ?? 'recommended')
   const heading = useRef<HTMLHeadingElement>(null)
   const modify = useRef<HTMLButtonElement>(null)
   const themeTrack = useRef<HTMLDivElement>(null)
@@ -110,6 +120,15 @@ export function WebHolidays({ results, params, open, enquire }: {
   useEffect(() => {
     if (results) heading.current?.focus({ preventScroll: true })
   }, [results])
+  useEffect(() => {
+    if (!results) return
+    try {
+      sessionStorage.setItem(savedViewKey, JSON.stringify({
+        expiresAt: Date.now() + 2 * 60 * 60 * 1000,
+        view: { theme, city, maxNights, sort },
+      }))
+    } catch { /* Filter restoration is optional when browser storage is unavailable. */ }
+  }, [results, savedViewKey, theme, city, maxNights, sort])
 
   const placeName = destination ? L(destination.label) : query.query
   const monthName = query.month

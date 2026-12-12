@@ -90,6 +90,40 @@ export type HotelSearch = {
   location?: { latitude: number; longitude: number }
 }
 
+type StayGuestDraft = {
+  email: string;
+  phone: string;
+  names: { givenName: string; familyName: string }[];
+  consent: boolean;
+  clientId: string;
+};
+type StayBookingResume = {
+  expiresAt: number;
+  searchKey: string;
+  query: HotelSearch;
+  results: StayResult[];
+  stay: StayResult;
+  rates: StayRate[];
+  rate: StayRate;
+  guest: StayGuestDraft;
+};
+const stayBookingResumeKey = 'crossworld.stay-booking-return.v1';
+const staySearchCacheKey = (query: HotelSearch) => `crossworld.stay-search.v1.${encodeURIComponent(JSON.stringify(query))}`;
+function readStayBookingResume(query: HotelSearch): StayBookingResume | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(stayBookingResumeKey) || 'null') as StayBookingResume | null;
+    if (saved && saved.expiresAt > Date.now() && saved.searchKey === staySearchCacheKey(query)) return saved;
+    if (saved && saved.expiresAt <= Date.now()) sessionStorage.removeItem(stayBookingResumeKey);
+  } catch { /* Resume data is optional when browser storage is unavailable. */ }
+  return null;
+}
+function readStaySearchCache(query: HotelSearch) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(staySearchCacheKey(query)) || 'null');
+    return saved && saved.expiresAt > Date.now() && Array.isArray(saved.results) ? saved.results as StayResult[] : null;
+  } catch { return null; }
+}
+
 export function makeHotelSearch(cityId = 'cairo'): HotelSearch {
   const city = HOTEL_CITIES.find((item) => item.id === cityId) ?? HOTEL_CITIES[0]
   return {
@@ -254,9 +288,9 @@ export function HotelSearchForm({ initial, onSearch }: {
   )
 }
 
-export function HotelsScreen({ cityId, initial, web = false, enquire }: { cityId?: string; initial?: HotelSearch; web?: boolean; enquire?: (query: HotelSearch) => void }) {
+export function HotelsScreen({ cityId, initial, web = false, enquire, onSignIn }: { cityId?: string; initial?: HotelSearch; web?: boolean; enquire?: (query: HotelSearch) => void; onSignIn?: () => void }) {
   const live = useLiveApp()
-  if (live) return <LiveHotelsScreen cityId={cityId} initial={initial} web={web} enquire={enquire} />
+  if (live) return <LiveHotelsScreen cityId={cityId} initial={initial} web={web} enquire={enquire} onSignIn={onSignIn} />
   const { t, tp, L, num } = useI18n()
   const { push } = useNav()
   const [shown, setShown] = useState(() => initial ?? makeHotelSearch(cityId))
@@ -286,25 +320,39 @@ export function HotelsScreen({ cityId, initial, web = false, enquire }: { cityId
   )
 }
 
-function LiveHotelsScreen({ cityId, initial, web = false, enquire }: { cityId?: string; initial?: HotelSearch; web?: boolean; enquire?: (query: HotelSearch) => void }) {
+function LiveHotelsScreen({ cityId, initial, web = false, enquire, onSignIn }: { cityId?: string; initial?: HotelSearch; web?: boolean; enquire?: (query: HotelSearch) => void; onSignIn?: () => void }) {
   const { t, tp, L, num } = useI18n()
-  const [query, setQuery] = useState<HotelSearch>(() => initial ?? makeHotelSearch(cityId))
-  const [results, setResults] = useState<StayResult[]>([])
+  const startingQuery = initial ?? makeHotelSearch(cityId)
+  const [resume] = useState(() => readStayBookingResume(startingQuery))
+  const [cachedResults] = useState(() => readStaySearchCache(startingQuery))
+  const [query, setQuery] = useState<HotelSearch>(() => resume?.query ?? startingQuery)
+  const [results, setResults] = useState<StayResult[]>(() => resume?.results ?? cachedResults ?? [])
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState('')
-  const [hasSearched, setHasSearched] = useState(false)
-  const [selectedStay, setSelectedStay] = useState<StayResult | null>(null)
-  const [rates, setRates] = useState<StayRate[]>([])
+  const [hasSearched, setHasSearched] = useState(() => Boolean(resume || cachedResults))
+  const [selectedStay, setSelectedStay] = useState<StayResult | null>(() => resume?.stay ?? null)
+  const [rates, setRates] = useState<StayRate[]>(() => resume?.rates ?? [])
   const [loadingRates, setLoadingRates] = useState(false)
   const [rateError, setRateError] = useState('')
-  const [bookingSheet, setBookingSheet] = useState(false)
-  const [selectedRate, setSelectedRate] = useState<StayRate | null>(null)
+  const [bookingSheet, setBookingSheet] = useState(() => Boolean(resume))
+  const [selectedRate, setSelectedRate] = useState<StayRate | null>(() => resume?.rate ?? null)
+
+  useEffect(() => {
+    if (resume) {
+      try { sessionStorage.removeItem(stayBookingResumeKey) } catch { /* Storage is optional. */ }
+      return
+    }
+    if (cachedResults) return
+    if (initial?.destination && initial.location) void search(initial)
+  }, [])
 
   async function search(query: HotelSearch) {
     const fallback = HOTEL_CITIES.find((city) => city.id === query.cityId) ?? HOTEL_CITIES[0]
     const location = query.location ?? { latitude: fallback.latitude, longitude: fallback.longitude }
     const destination = query.destination || fallback.name.en
-    setQuery({ ...query, destination, location })
+    const searchedQuery = { ...query, destination, location }
+    setQuery(searchedQuery)
+    history.replaceState({ ...history.state, hotelSearch: searchedQuery, hotelDraft: searchedQuery }, '')
     setSearching(true)
     setHasSearched(true)
     setSearchError('')
@@ -314,6 +362,9 @@ function LiveHotelsScreen({ cityId, initial, web = false, enquire }: { cityId?: 
         destination, location, checkIn: query.start, checkOut: query.end, adults: query.adults, rooms: query.rooms,
       })
       setResults(response.stays)
+      try {
+        sessionStorage.setItem(staySearchCacheKey(searchedQuery), JSON.stringify({ expiresAt: Date.now() + 5 * 60 * 1000, results: response.stays }))
+      } catch { /* Search result restoration is optional when storage is unavailable. */ }
     } catch (error) {
       setSearchError(error instanceof ApiError ? error.message : 'Stay availability is temporarily unavailable. Ask the travel desk for help.')
     } finally {
@@ -321,7 +372,24 @@ function LiveHotelsScreen({ cityId, initial, web = false, enquire }: { cityId?: 
     }
   }
 
-  useEffect(() => { if (initial?.destination && initial.location) void search(initial) }, [])
+  function signInToContinue(guest: StayGuestDraft) {
+    if (selectedStay && selectedRate) {
+      try {
+        sessionStorage.setItem(stayBookingResumeKey, JSON.stringify({
+          expiresAt: Date.now() + 5 * 60 * 1000,
+          searchKey: staySearchCacheKey(query),
+          query,
+          results,
+          stay: selectedStay,
+          rates,
+          rate: selectedRate,
+          guest,
+        } satisfies StayBookingResume))
+      } catch { /* The sign-in handoff still works if browser storage is unavailable. */ }
+    }
+    if (onSignIn) onSignIn()
+    else window.location.hash = 'account'
+  }
 
   async function showRates(stay: StayResult) {
     setSelectedStay(stay)
@@ -397,21 +465,23 @@ function LiveHotelsScreen({ cityId, initial, web = false, enquire }: { cityId?: 
           </div>
           <Button block className="mt-4" variant={selectedRate?.id === rate.id ? 'secondary' : 'primary'} onClick={() => setSelectedRate(rate)}>{selectedRate?.id === rate.id ? L({ en: 'Selected', ar: 'تم الاختيار' }) : L({ en: 'Choose this room', ar: 'اختر هذه الغرفة' })}</Button>
         </Card>)}
-        {selectedRate && selectedStay && <StayGuestForm stay={selectedStay} rate={selectedRate} query={query} onClose={() => setBookingSheet(false)} />}
+        {selectedRate && selectedStay && <StayGuestForm stay={selectedStay} rate={selectedRate} query={query}
+          initialDraft={resume?.stay.id === selectedStay.id && resume.rate.id === selectedRate.id ? resume.guest : undefined}
+          onSignIn={signInToContinue} onClose={() => setBookingSheet(false)} />}
       </Sheet>
     </Screen>
   )
 }
 
-function StayGuestForm({ stay, rate, query, onClose }: { stay: StayResult; rate: StayRate; query: HotelSearch; onClose: () => void }) {
+function StayGuestForm({ stay, rate, query, initialDraft, onSignIn, onClose }: { stay: StayResult; rate: StayRate; query: HotelSearch; initialDraft?: StayGuestDraft; onSignIn: (draft: StayGuestDraft) => void; onClose: () => void }) {
   const { L } = useI18n()
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [names, setNames] = useState(() => Array.from({ length: query.rooms }, () => ({ givenName: '', familyName: '' })))
-  const [consent, setConsent] = useState(false)
+  const [email, setEmail] = useState(initialDraft?.email ?? '')
+  const [phone, setPhone] = useState(initialDraft?.phone ?? '')
+  const [names, setNames] = useState(() => initialDraft?.names ?? Array.from({ length: query.rooms }, () => ({ givenName: '', familyName: '' })))
+  const [consent, setConsent] = useState(initialDraft?.consent ?? false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [clientId, setClientId] = useState(() => crypto.randomUUID())
+  const [clientId, setClientId] = useState(() => initialDraft?.clientId ?? crypto.randomUUID())
   const [accountEmail, setAccountEmail] = useState('')
   const copy = (en: string, ar: string) => L({ en, ar })
 
@@ -426,7 +496,7 @@ function StayGuestForm({ stay, rate, query, onClose }: { stay: StayResult; rate:
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!accountEmail) {
-      window.location.hash = 'account'
+      onSignIn({ email, phone, names, consent, clientId })
       return
     }
     setError('')

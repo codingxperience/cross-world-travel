@@ -51,11 +51,13 @@ const blankPassenger = (id: string, email: string): Passenger => ({
 export function FlightCheckout({
   open,
   onClose,
+  onSignIn,
   offer,
   journey,
 }: {
   open: boolean;
   onClose: () => void;
+  onSignIn?: () => void;
   offer: Offer | null;
   journey: Journey;
 }) {
@@ -165,7 +167,13 @@ export function FlightCheckout({
       {!offer ? null : !accountEmail ? (
         <div className="space-y-4 py-4">
           <p>{copy("Sign in before booking so we can save the confirmation in your trips.", "سجّل الدخول قبل الحجز حتى نحفظ التأكيد ضمن رحلاتك.")}</p>
-          <Button block onClick={() => { window.location.hash = "account"; window.dispatchEvent(new Event("hashchange")); }}>
+          <Button block onClick={() => {
+            if (onSignIn) onSignIn();
+            else {
+              window.location.hash = "account";
+              window.dispatchEvent(new Event("hashchange"));
+            }
+          }}>
             {copy("Go to sign in", "الانتقال إلى تسجيل الدخول")}
           </Button>
         </div>

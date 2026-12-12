@@ -9,6 +9,22 @@ const valuePattern = /^[A-Za-z0-9_-]{43}$/;
 const attemptLifetime = 10 * 60 * 1000;
 let googlePopup: Window | null = null;
 
+function returnHash(target: { hash?: unknown; state?: any } | null | undefined) {
+  const saved = target?.state?.authReturn;
+  if (typeof saved?.hash === "string" && saved.hash.startsWith("#")) return saved.hash;
+  return typeof target?.hash === "string" && target.hash.startsWith("#")
+    ? googleReturnView(target.hash)
+    : "#home";
+}
+function returnState(target: { state?: any } | null | undefined) {
+  const saved = target?.state?.authReturn;
+  if (typeof saved?.hash === "string" && saved.hash.startsWith("#")) {
+    try { sessionStorage.removeItem("crossworld.auth-return.v1"); } catch { /* Storage is optional. */ }
+    return saved.state ?? null;
+  }
+  return target?.state ?? null;
+}
+
 function urlSafe(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -128,10 +144,8 @@ export function restoreGooglePopupReturn() {
   sessionStorage.removeItem(returnKey);
   try {
     const target = saved && JSON.parse(saved);
-    const hash = typeof target?.hash === "string" && target.hash.startsWith("#")
-      ? googleReturnView(target.hash)
-      : "#home";
-    history.replaceState(target?.state ?? null, "", hash);
+    const hash = returnHash(target);
+    history.replaceState(returnState(target), "", hash);
   } catch {
     history.replaceState(null, "", "#home");
   }
@@ -150,7 +164,7 @@ export function restoreGoogleReturn() {
   try {
     const target = saved && JSON.parse(saved);
     if (typeof target?.hash === "string" && target.hash.startsWith("#")) {
-      history.replaceState(target.state, "", googleReturnView(target.hash));
+      history.replaceState(returnState(target), "", returnHash(target));
       return;
     }
   } catch {

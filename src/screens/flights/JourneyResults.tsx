@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plane } from "lucide-react";
 import { searchFlights } from "@/data/flights";
 import type { Cabin, FlightQuery } from "@/data/types";
@@ -67,6 +67,34 @@ export type LiveOffer = {
 };
 
 type FlightSort = "best" | "cheapest" | "fastest";
+type SavedFlightView = {
+  query: Journey;
+  sort: FlightSort;
+  airlineFilters: string[];
+  maxPrice: number | null;
+  arrivalWindow: Journey["window"];
+  visibleOfferCount: number;
+};
+const flightViewKey = (query: Journey) => `crossworld.flight-view.v1.${encodeURIComponent(JSON.stringify(query))}`;
+const flightBookingReturnKey = "crossworld.flight-booking-return.v1";
+function readSavedFlightView(key: string): SavedFlightView | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) || "null");
+    if (!saved || saved.expiresAt <= Date.now() || !saved.view) return null;
+    const view = saved.view;
+    if (!view.query || !Array.isArray(view.query.legs)) return null;
+    return {
+      query: view.query,
+      sort: ["best", "cheapest", "fastest"].includes(view.sort) ? view.sort : "best",
+      airlineFilters: Array.isArray(view.airlineFilters) ? view.airlineFilters.filter((code: unknown) => typeof code === "string") : [],
+      maxPrice: typeof view.maxPrice === "number" && Number.isFinite(view.maxPrice) ? view.maxPrice : null,
+      arrivalWindow: ["any", "morning", "afternoon", "evening"].includes(view.arrivalWindow) ? view.arrivalWindow : "any",
+      visibleOfferCount: Number.isFinite(view.visibleOfferCount) ? Math.max(6, Math.min(60, view.visibleOfferCount)) : 6,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function sortPublishedOptions(options: Option[], sort: FlightSort) {
   const prices = options.map((option) => option.price).filter((price): price is number => Number.isFinite(price));
@@ -138,6 +166,7 @@ export function JourneyResults({
   edit,
   onBack,
   onEnquire,
+  onSignIn,
   surfaceClassName,
 }: {
   initial: Journey;
@@ -145,26 +174,45 @@ export function JourneyResults({
   onBack?: () => void;
   surfaceClassName?: string;
   onEnquire?: (j: Journey) => void;
+  onSignIn?: () => void;
 }) {
   const { currency: preferredCurrency } = useAppState();
   const [gbpPerUsd, setGbpPerUsd] = useState<number | null>(null);
   const { L, t, duration, date, money } = useI18n(),
     live = useLiveApp(),
     { push } = useNav();
-  const [query, setQuery] = useState(initial),
+  const viewKey = flightViewKey(initial);
+  const [savedView] = useState(() => readSavedFlightView(viewKey));
+  const [query, setQuery] = useState(() => savedView?.query ?? initial),
     [groups, setGroups] = useState<Option[][] | null>(null),
     [offers, setOffers] = useState<LiveOffer[] | null>(null),
     [provider, setProvider] = useState<SearchResponse["provider"] | null>(null),
     [providerMode, setProviderMode] = useState<SearchResponse["mode"]>(),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
-  const [sort, setSort] = useState<FlightSort>("best");
-  const [visibleOfferCount, setVisibleOfferCount] = useState(6);
+  const [sort, setSort] = useState<FlightSort>(() => savedView?.sort ?? "best");
+  const [visibleOfferCount, setVisibleOfferCount] = useState(() => savedView?.visibleOfferCount ?? 6);
   const [bookingOffer, setBookingOffer] = useState<LiveOffer | null>(null);
-  const [airlineFilters, setAirlineFilters] = useState<string[]>([]);
-  const [maxPrice, setMaxPrice] = useState<number | null>(null);
-  const [arrivalWindow, setArrivalWindow] = useState<Journey["window"]>("any");
+  const [airlineFilters, setAirlineFilters] = useState<string[]>(() => savedView?.airlineFilters ?? []);
+  const [maxPrice, setMaxPrice] = useState<number | null>(() => savedView?.maxPrice ?? null);
+  const [arrivalWindow, setArrivalWindow] = useState<Journey["window"]>(() => savedView?.arrivalWindow ?? "any");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const skipInitialVisibleReset = useRef(true);
+  const restorePendingBooking = (response: SearchResponse) => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(flightBookingReturnKey) || "null");
+      if (!saved || saved.expiresAt <= Date.now()) {
+        if (saved) sessionStorage.removeItem(flightBookingReturnKey);
+        return;
+      }
+      if (saved.queryKey !== viewKey) return;
+      const selected = response.offers?.find((offer) => offer.id === saved.offerId);
+      if (selected) setBookingOffer(selected);
+      sessionStorage.removeItem(flightBookingReturnKey);
+    } catch {
+      sessionStorage.removeItem(flightBookingReturnKey);
+    }
+  };
   const copy = (en: string, ar: string) => L({ en, ar });
   const displayTotal = (offer: LiveOffer) => {
     const amount = offerTotal(offer);
@@ -213,6 +261,7 @@ export function JourneyResults({
         if (cached && typeof cached.expires === 'number' && cached.expires > Date.now() && cached.response) {
           setProvider(cached.response.provider); setProviderMode(cached.response.mode);
           setOffers(cached.response.offers ?? []); setGroups(cached.response.results ?? []);
+          restorePendingBooking(cached.response);
           return () => { active = false; };
         }
       } catch { sessionStorage.removeItem(key); }
@@ -226,6 +275,7 @@ export function JourneyResults({
           setProvider(r.provider);
           setProviderMode(r.mode);
           setOffers(r.offers ?? []);
+          restorePendingBooking(r);
           const expiries = (r.offers ?? []).map(offer => Date.parse(offer.expiresAt || '')).filter(value => Number.isFinite(value) && value > Date.now());
           const expires = Math.min(Date.now() + 5 * 60 * 1000, ...(expiries.length ? expiries : [Date.now() + 5 * 60 * 1000]));
           try { sessionStorage.setItem(key, JSON.stringify({ expires, response: r })); } catch { /* Cache is optional when storage is unavailable. */ }
@@ -271,7 +321,21 @@ export function JourneyResults({
       active = false;
     };
   }, [query, live, retry, L]);
-  useEffect(() => setVisibleOfferCount(6), [query, sort, airlineFilters, maxPrice, arrivalWindow]);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(viewKey, JSON.stringify({
+        expiresAt: Date.now() + 2 * 60 * 60 * 1000,
+        view: { query, sort, airlineFilters, maxPrice, arrivalWindow, visibleOfferCount },
+      }));
+    } catch { /* Search view restoration is optional when storage is unavailable. */ }
+  }, [viewKey, query, sort, airlineFilters, maxPrice, arrivalWindow, visibleOfferCount]);
+  useEffect(() => {
+    if (skipInitialVisibleReset.current) {
+      skipInitialVisibleReset.current = false;
+      return;
+    }
+    setVisibleOfferCount(6);
+  }, [query, sort, airlineFilters, maxPrice, arrivalWindow]);
   const allOffers = offers ?? [];
   const availablePrices = allOffers.map(displayTotal).filter(Number.isFinite);
   const priceFloor = availablePrices.length ? Math.floor(Math.min(...availablePrices)) : 0;
@@ -598,7 +662,7 @@ export function JourneyResults({
                             </span>
                           </div>
                           {offer.checkoutMode ? (
-                            <Button size="md" onClick={() => setBookingOffer(offer)}>{copy("Book now", "احجز الآن")}</Button>
+                          <Button size="md" onClick={() => setBookingOffer(offer)}>{copy("Book now", "احجز الآن")}</Button>
                           ) : (
                             <span className="flight-offer-unavailable">{copy("Online booking unavailable", "الحجز الإلكتروني غير متاح")}</span>
                           )}
@@ -778,6 +842,21 @@ export function JourneyResults({
           offer={bookingOffer}
           journey={query}
           onClose={() => setBookingOffer(null)}
+          onSignIn={() => {
+            if (bookingOffer) {
+              try {
+                const providerExpiry = Date.parse(bookingOffer.expiresAt || "");
+                sessionStorage.setItem(flightBookingReturnKey, JSON.stringify({
+                  queryKey: viewKey,
+                  offerId: bookingOffer.id,
+                  expiresAt: Number.isFinite(providerExpiry) && providerExpiry > Date.now()
+                    ? providerExpiry
+                    : Date.now() + 5 * 60 * 1000,
+                }));
+              } catch { /* The sign-in handoff still works without this optional marker. */ }
+            }
+            onSignIn?.();
+          }}
         />
       </div>
     </Screen>
