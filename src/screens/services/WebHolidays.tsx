@@ -66,7 +66,7 @@ function HolidayCard({ item, onEnquire }: {
         <p className="holiday-package-duration"><Moon size={15} aria-hidden />{tp('common.nights', pkg.nights)}{pkg.theme && <> · {t(`holidays.filter.${pkg.theme}`)}</>}</p>
         <InclusionList includes={pkg.includes} />
         <details>
-          <summary>{L({ en: 'View details', ar: 'عرض التفاصيل' })}<ChevronDown size={14} aria-hidden /></summary>
+          <summary>{L({ en: 'View details', ar: 'عرض التفاصيل' })}<ChevronDown size={18} className="shrink-0 stroke-[2.5] text-orange-300" aria-hidden /></summary>
           <p>{L(pkg.summary)}</p>
           <p><strong>{L({ en: 'Meal plan', ar: 'نظام الوجبات' })}</strong> · {L(pkg.board)}</p>
         </details>

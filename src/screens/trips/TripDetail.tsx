@@ -43,7 +43,7 @@ function Itinerary({ booking }: { booking: Booking }) {
                 {L(day.label)}
               </span>
               <span className="min-w-0 flex-1 text-[15px] font-semibold">{L(day.title)}</span>
-              <ChevronDown className={cn('size-5 text-fg-subtle transition-transform duration-300', expanded && 'rotate-180')} />
+              <ChevronDown aria-hidden className={cn('size-5 stroke-[2.5] text-orange-300 transition-transform duration-300', expanded && 'rotate-180')} />
             </button>
             <AnimatePresence initial={false}>
               {expanded && (

@@ -138,7 +138,8 @@ export function FlightCheckout({
     }
   }
 
-  const input = "mt-1 w-full rounded-xl border border-white/10 bg-ink-800 p-3 text-fg placeholder:text-fg-subtle";
+  const input = "mt-1.5 block min-h-12 w-full min-w-0 max-w-full rounded-xl border border-white/25 bg-ink-800 p-3 text-base text-fg scheme-dark placeholder:text-fg-subtle focus:border-orange-300";
+  const detailGrid = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-end gap-3 [&>label]:min-w-0";
   const total = offer ? new Intl.NumberFormat(undefined, {
     style: "currency", currency: offer.currency,
   }).format(Number(offer.checkoutTotal)) : "";
@@ -155,9 +156,9 @@ export function FlightCheckout({
       onClose={onClose}
       label={copy("Flight checkout", "الدفع مقابل الرحلة")}
       title={copy("Complete your booking", "أكمل حجزك")}
-      className="mx-auto max-w-2xl flight-checkout-sheet"
+      className="mx-auto w-full min-w-0 max-w-2xl flight-checkout-sheet"
       footer={offer && accountEmail ? (
-        <Button block loading={loading} disabled={!consent} onClick={() => document.querySelector<HTMLFormElement>("#flight-checkout-form")?.requestSubmit()}>
+        <Button block className="h-auto min-h-14 py-2 [overflow-wrap:anywhere]" loading={loading} disabled={!consent} onClick={() => document.querySelector<HTMLFormElement>("#flight-checkout-form")?.requestSubmit()}>
           {offer.checkoutMode === "live"
             ? copy("Pay now", "ادفع الآن")
             : copy("Complete test booking", "إكمال الحجز التجريبي")} · {total}
@@ -178,7 +179,7 @@ export function FlightCheckout({
           </Button>
         </div>
       ) : (
-        <form id="flight-checkout-form" className="space-y-5 pb-3" onSubmit={submit}>
+        <form id="flight-checkout-form" className="min-w-0 space-y-5 pb-3" onSubmit={submit}>
           {offer.checkoutMode === "test" && (
             <div className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-3 text-sm" role="status">
               <strong>{copy("Test checkout", "دفع تجريبي")}</strong>
@@ -269,9 +270,9 @@ export function FlightCheckout({
               : index < journey.adults + journey.children ? copy(`Child ${index - journey.adults + 1}`, `طفل ${index - journey.adults + 1}`)
                 : copy(`Infant ${index - journey.adults - journey.children + 1}`, `رضيع ${index - journey.adults - journey.children + 1}`);
             return (
-              <fieldset key={offered.id} className="space-y-3 rounded-2xl border border-white/10 p-4">
+              <fieldset key={offered.id} className="min-w-0 max-w-full space-y-3 rounded-2xl border border-white/10 p-4">
                 <legend className="px-2 font-semibold">{label}{offered.age !== null ? ` · ${offered.age}` : ""}</legend>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.25rem),1fr))] items-end gap-3 [&>label]:min-w-0">
                   <label className="text-sm">{copy("Title", "اللقب")}
                     <select className={input} required value={person.title} onChange={(e) => changePassenger(index, "title", e.target.value)}>
                       <option value="">{copy("Choose", "اختر")}</option><option value="mr">Mr</option><option value="mrs">Mrs</option><option value="ms">Ms</option><option value="miss">Miss</option>
@@ -283,7 +284,7 @@ export function FlightCheckout({
                     </select>
                   </label>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className={detailGrid}>
                   <label className="text-sm">{copy("First and middle names", "الاسم الأول والأوسط")}
                     <input className={input} autoComplete="given-name" required maxLength={50} value={person.givenName} onChange={(e) => changePassenger(index, "givenName", e.target.value)} />
                   </label>
@@ -291,7 +292,7 @@ export function FlightCheckout({
                     <input className={input} autoComplete="family-name" required maxLength={50} value={person.familyName} onChange={(e) => changePassenger(index, "familyName", e.target.value)} />
                   </label>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className={detailGrid}>
                   <label className="text-sm">{copy("Date of birth", "تاريخ الميلاد")}
                     <input className={input} type="date" required max={journey.legs[0].date} value={person.birthDate} onChange={(e) => changePassenger(index, "birthDate", e.target.value)} />
                   </label>
@@ -300,7 +301,7 @@ export function FlightCheckout({
                   </label>
                 </div>
                 {offer.identityDocumentsRequired && (
-                  <div className="grid grid-cols-2 gap-3 border-t border-white/10 pt-3">
+                  <div className={`${detailGrid} border-t border-white/10 pt-3`}>
                     <label className="text-sm">{copy("Passport number", "رقم جواز السفر")}
                       <input className={input} required minLength={5} maxLength={20} pattern="[A-Za-z0-9]{5,20}" value={person.passportNumber} onChange={(e) => changePassenger(index, "passportNumber", e.target.value.toUpperCase())} />
                     </label>

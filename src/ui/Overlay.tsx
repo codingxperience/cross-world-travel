@@ -100,14 +100,14 @@ export function Sheet({ open, onClose, title, label, children, footer, className
               <div className="mx-auto h-1.5 w-10 rounded-full bg-white/20" />
               {title && (
                 <div className="flex items-center justify-between gap-3 px-5 pt-3">
-                  <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{title}</h2>
+                  <h2 className="min-w-0 text-[18px] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{title}</h2>
                   <IconButton label={t('common.close')} size="sm" onClick={onClose} onPointerDown={(event) => event.stopPropagation()}>
                     <X />
                   </IconButton>
                 </div>
               )}
             </div>
-            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1">{children}</div>
+            <div className="no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pb-5 pt-1">{children}</div>
             {footer ? (
               <div className="shrink-0 border-t border-white/[0.07] px-5 pb-[calc(var(--sab)+12px)] pt-3.5">{footer}</div>
             ) : (

@@ -77,7 +77,7 @@ function MoreServices({ section, open }: { section: string; open: OpenPage }) {
       >
         <Ellipsis className="travel-service-icon" aria-hidden />
         <span>{L({ en: "More", ar: "المزيد" })}</span>
-        <ChevronDown className="travel-service-chevron" size={14} aria-hidden />
+        <ChevronDown className="travel-service-chevron stroke-[2.5] text-orange-300" size={17} aria-hidden />
       </summary>
       <div className="travel-menu-list">
         {extraServices.map(({ id, label, icon: Icon }) => (
@@ -232,7 +232,7 @@ export function DesktopMasthead({
               <summary ref={accountTrigger} className="travel-account-link" aria-label={L({ en: "Account menu", ar: "قائمة الحساب" })}>
                 <span className="travel-account-avatar" aria-hidden="true">{photo ? <img src={photo} alt="" /> : initials || <UserRound size={16} />}</span>
                 <span className="travel-account-trigger-label">{fullName?.trim().split(/\s+/)[0] || account}</span>
-                <ChevronDown size={14} aria-hidden="true" />
+                <ChevronDown className="stroke-[2.5] text-orange-300" size={17} aria-hidden="true" />
               </summary>
               <div className="travel-account-popover">
                 <div className="travel-account-summary">

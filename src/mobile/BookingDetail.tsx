@@ -159,7 +159,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
                   className="inline-flex items-center gap-1 text-[13px] font-semibold text-orange-300 transition-colors hover:text-orange-200"
                 >
                   {timeline ? t("Hide timeline", "إخفاء المراحل") : t("Timeline", "المراحل")}
-                  <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-300", timeline && "rotate-180")} />
+                  <ChevronDown aria-hidden className={cn("size-5 stroke-[2.5] text-orange-300 transition-transform duration-300", timeline && "rotate-180")} />
                 </button>
               </div>
               <div className="mt-3.5">

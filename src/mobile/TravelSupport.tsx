@@ -52,12 +52,12 @@ function RequestSupport({
     && allRequests[0].id === activeId && allRequests[0].service === "approval";
   const controls =
     activeId && data && !onlyApproval ? (
-      <div className="my-4 flex items-center gap-2">
+      <div className="my-4 flex flex-wrap items-center gap-2">
         <select
           aria-label={t("Travel request", "طلب السفر")}
           value={activeId}
           onChange={(event) => selectRequest(event.target.value)}
-          className="glass h-10 min-w-0 flex-1 truncate rounded-xl bg-ink-850 px-3 text-[13px]"
+          className="min-w-0 flex-[1_1_13rem] truncate rounded-xl bg-ink-850 px-3 text-sm"
         >
           {!allRequests.some((trip) => trip.id === activeId) && (
             <option value={activeId}>{t("Selected request", "الطلب المحدد")}</option>

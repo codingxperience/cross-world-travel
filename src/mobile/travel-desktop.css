@@ -1626,7 +1626,7 @@
   min-height: 44px; border: 1px solid var(--web-line); border-radius: .65rem; background: var(--web-panel); color: var(--web-ink);
 }
 .trip-search select { padding-inline: .65rem; color-scheme: dark; }
-.trip-search-field { display: flex; align-items: center; gap: .5rem; padding-inline: .65rem; }
+.trip-search-field { display: flex; min-width: 0; max-width: 100%; align-items: center; gap: .5rem; padding-inline: .65rem; }
 .trip-search-field input { width: 12rem; min-width: 0; flex: 1; outline-offset: 2px; }
 .trip-search-field > svg { color: var(--web-secondary); flex-shrink: 0; }
 .trip-search-field button { display: grid; width: 28px; height: 36px; place-items: center; }
@@ -1664,7 +1664,7 @@
 }
 .checkout-methods .checkout-methods-title { display: flex; align-items: center; gap: .6rem; font-weight: 650; color: #fff; }
 .checkout-methods svg { flex-shrink: 0; width: 1.05rem; height: 1.05rem; color: #ffad82; }
-.checkout-methods ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .5rem; margin-block: .85rem; }
+.checkout-methods ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .5rem; margin-block: .85rem; }
 .checkout-methods li { display: flex; align-items: center; gap: .55rem; padding: .65rem; border-radius: .65rem; background: #1b2e48; font-size: .82rem; }
 .checkout-methods p:last-child { color: #bccfe8; font-size: .83rem; line-height: 1.55; }
 .checkout-methods-compact .checkout-methods-title { margin-bottom: .45rem; }

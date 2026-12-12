@@ -1,4 +1,5 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
 type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
@@ -17,7 +18,7 @@ export function TextField({ label, icon, trailing, error, hint, containerClassNa
   const inputId = id ?? autoId
   const messageId = `${inputId}-message`
   return (
-    <div className={containerClassName}>
+    <div className={cn('min-w-0', containerClassName)}>
       <label htmlFor={inputId} className="mb-2 block text-[13px] font-medium text-fg-muted">
         {label}
       </label>
@@ -51,6 +52,32 @@ export function TextField({ label, icon, trailing, error, hint, containerClassNa
   )
 }
 
+type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'multiple' | 'size'> & {
+  label: string
+  leading?: ReactNode
+}
+
+/** Keep the native picker and make the entire control, including the arrow, tappable. */
+export function SelectField({ label, leading, className, children, ...select }: SelectFieldProps) {
+  return (
+    <label className={cn('block min-w-0 text-sm font-medium', className)}>
+      {label}
+      <span className="relative mt-1.5 block min-w-0">
+        <select
+          {...select}
+          className={cn(
+            'block w-full truncate rounded-xl bg-ink-800 py-3 text-base text-fg',
+            leading ? 'ps-12' : 'ps-3',
+          )}
+        >
+          {children}
+        </select>
+        {leading && <span aria-hidden className="pointer-events-none absolute inset-y-0 start-3 flex items-center">{leading}</span>}
+      </span>
+    </label>
+  )
+}
+
 /** Read-only field styled like an input that opens a picker. */
 export function PickerField({
   label,
@@ -58,6 +85,7 @@ export function PickerField({
   placeholder,
   icon,
   onClick,
+  disabled = false,
   className,
 }: {
   label: string
@@ -65,20 +93,23 @@ export function PickerField({
   placeholder?: string
   icon?: ReactNode
   onClick: () => void
+  disabled?: boolean
   className?: string
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
         'flex min-w-0 flex-col items-start rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-start transition-colors hover:bg-white/[0.07]',
         className,
       )}
     >
-      <span className="flex items-center gap-1.5 text-[12px] font-medium text-fg-subtle [&_svg]:size-3.5">
+      <span className="flex w-full items-center gap-1.5 text-[12px] font-medium text-fg-muted [&>svg:first-child]:size-3.5">
         {icon}
         {label}
+        {!disabled && <ChevronDown aria-hidden className="ms-auto size-[18px] shrink-0 stroke-[2.5] text-orange-300" />}
       </span>
       <span className={cn('mt-1 w-full truncate text-[15px] font-semibold', !value && 'text-fg-subtle')}>{value ?? placeholder}</span>
     </button>

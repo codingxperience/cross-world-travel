@@ -355,11 +355,11 @@ export function PassengersSheet({
         ))}
       </ul>
       {draft.childAges.length > 0 && (
-        <fieldset className="mt-3 rounded-2xl border border-white/10 p-4">
+        <fieldset className="mt-3 min-w-0 rounded-2xl border border-white/10 p-4">
           <legend className="px-1 text-sm font-semibold">
             {L({ en: live ? "Child ages" : "Child ages (optional)", ar: "أعمار الأطفال" })}
           </legend>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3 [&>label]:min-w-0">
             {draft.childAges.map((age, index) => (
               <label key={`child-${index}`} className="text-sm">
                 {L({ en: `Child ${index + 1}`, ar: `الطفل ${index + 1}` })}
@@ -400,11 +400,11 @@ export function PassengersSheet({
         </fieldset>
       )}
       {draft.infantAges.length > 0 && (
-        <fieldset className="mt-3 rounded-2xl border border-white/10 p-4">
+        <fieldset className="mt-3 min-w-0 rounded-2xl border border-white/10 p-4">
           <legend className="px-1 text-sm font-semibold">
             {L({ en: live ? "Infant ages" : "Infant ages (optional)", ar: "أعمار الرضع" })}
           </legend>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3 [&>label]:min-w-0">
             {draft.infantAges.map((age, index) => (
               <label key={`infant-${index}`} className="text-sm">
                 {L({ en: `Infant ${index + 1}`, ar: `الرضيع ${index + 1}` })}

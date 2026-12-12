@@ -14,7 +14,7 @@ import { useAppState, useDispatch, useI18n, useNav } from '@/state/store'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Controls'
 import { CountryFlag } from '@/ui/CountryFlag'
-import { PickerField, TextField } from '@/ui/Field'
+import { PickerField, SelectField, TextField } from '@/ui/Field'
 import { Flag } from '@/ui/Flag'
 import { Heading } from '@/ui/Heading'
 import { Card } from '@/ui/Misc'
@@ -529,18 +529,16 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
               {live ? (
                 <Card className="p-4" aria-live="polite">
                   {isEgypt && Object.keys(availablePrices).length > 1 && (
-                    <label className="mb-4 block text-[13px] font-medium text-fg-muted">
-                      {L({ en: 'Payment currency', ar: 'عملة الدفع' })}
-                      <select
-                        className="mt-2 w-full rounded-xl border border-white/10 bg-ink-850 p-3 text-fg"
-                        value={activeCurrency}
-                        onChange={(event) => setApprovalCurrency(event.target.value as 'USD' | 'GBP')}
-                      >
-                        {(['GBP', 'USD'] as const).filter((code) => availablePrices[code]).map((code) => (
-                          <option key={code} value={code}>{code === 'GBP' ? 'GBP (£)' : 'USD ($)'}</option>
-                        ))}
-                      </select>
-                    </label>
+                    <SelectField
+                      className="mb-4"
+                      label={L({ en: 'Payment currency', ar: 'عملة الدفع' })}
+                      value={activeCurrency}
+                      onChange={(event) => setApprovalCurrency(event.target.value as 'USD' | 'GBP')}
+                    >
+                      {(['GBP', 'USD'] as const).filter((code) => availablePrices[code]).map((code) => (
+                        <option key={code} value={code}>{code === 'GBP' ? 'GBP (£)' : 'USD ($)'}</option>
+                      ))}
+                    </SelectField>
                   )}
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[15px] font-semibold">{t('app.fee')}</span>

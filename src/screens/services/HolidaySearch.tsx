@@ -111,7 +111,7 @@ export function HolidaySearch({ initial, months = upcomingMonths(), search, auto
     >
       <div className="holiday-search-field">
         <MapPin size={21} aria-hidden />
-        <label>
+        <label className="relative pe-7">
           <span>{text('Destination', 'الوجهة')}</span>
           <input ref={field} type="text" role="combobox" value={value} maxLength={80} autoComplete="off"
             placeholder={text('Find a destination', 'ابحث عن وجهة')}
@@ -125,6 +125,7 @@ export function HolidaySearch({ initial, months = upcomingMonths(), search, auto
             }}
             onKeyDown={navigateSuggestions}
           />
+          <ChevronDown size={20} aria-hidden className="pointer-events-none absolute end-0 top-1/2 -translate-y-1/2 stroke-[2.5] text-orange-300" />
         </label>
         {panel === 'destination' && (
           <div className="holiday-search-popover">
@@ -153,7 +154,7 @@ export function HolidaySearch({ initial, months = upcomingMonths(), search, auto
         >
           <CalendarDays size={21} aria-hidden />
           <span><small>{text('Travel month', 'شهر السفر')}</small><strong>{monthLabel(month)}</strong></span>
-          <ChevronDown size={15} aria-hidden />
+          <ChevronDown size={20} className="shrink-0 stroke-[2.5] text-orange-300" aria-hidden />
         </button>
         {panel === 'month' && (
           <div className="holiday-search-popover">

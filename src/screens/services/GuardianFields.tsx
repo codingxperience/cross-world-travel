@@ -21,7 +21,7 @@ export function GuardianFields({ value, onChange, rules, nameValid, companionVal
   const { L } = useI18n()
   const birthInvalid = value.birthDate && (value.birthDate < rules.earliestBirth || value.birthDate > rules.latestAdultBirth)
   return (
-    <fieldset className="space-y-4 rounded-[22px] border border-white/10 bg-white/[0.03] px-4 pb-4">
+    <fieldset className="min-w-0 space-y-4 rounded-[22px] border border-white/10 bg-white/[0.03] px-4 pb-4">
       <legend className="px-2 text-[15px] font-semibold">
         {L({ en: 'Parent or legal guardian', ar: 'الوالد أو الوصي القانوني' })}
       </legend>

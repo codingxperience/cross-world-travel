@@ -115,7 +115,7 @@ export function AddCardSheet({ open, onClose, onAdded }: { open: boolean; onClos
           error={submitted && errors.name ? t('card.nameError') : undefined}
           ltr
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
           <TextField
             label={t('card.expiry')}
             inputMode="numeric"

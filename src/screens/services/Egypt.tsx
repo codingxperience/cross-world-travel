@@ -10,6 +10,7 @@ import { useLoad } from '@/mobile/Requests'
 import { useAppState, useI18n, useLiveApp, useNav } from '@/state/store'
 import { Button, IconButton } from '@/ui/Button'
 import { CountryFlag } from '@/ui/CountryFlag'
+import { SelectField } from '@/ui/Field'
 import { Flag } from '@/ui/Flag'
 import { Heading } from '@/ui/Heading'
 import { Img } from '@/ui/Img'
@@ -41,12 +42,12 @@ export function EgyptScreen({ web = false }: { web?: boolean }) {
       label={t('egypt.title')}
       surfaceClassName="travel-egypt-surface"
       footer={
-        <StickyFooter className="flex items-center justify-between gap-4">
+        <StickyFooter className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[12px] text-fg-subtle">{t('egypt.fee')}</p>
             <p className="flex items-baseline gap-2">
               {live ? price
-                ? <bdi className="text-[22px] font-semibold tabular-nums">{displayPrice?.format(Number(price.amount))}</bdi>
+                ? <bdi className="text-[22px] font-semibold tabular-nums max-[374px]:text-lg">{displayPrice?.format(Number(price.amount))}</bdi>
                 : <span className="text-sm text-fg-muted">{L({ en: 'Quote from the travel desk', ar: 'عرض سعر من مكتب السفر' })}</span>
                 : <>
                     <span className="text-[22px] font-semibold tabular-nums">{money(EGYPT_APPROVAL.fee)}</span>
@@ -54,7 +55,7 @@ export function EgyptScreen({ web = false }: { web?: boolean }) {
                   </>}
             </p>
           </div>
-          <Button disabled={live && !countries?.includes(nationality)} onClick={() => push({ name: 'application', service: 'egypt', countryId: live ? nationality : 'egypt' })} className="shrink-0" iconEnd={<ArrowRight className={cn('size-5', FLIP_RTL)} />}>
+          <Button disabled={live && !countries?.includes(nationality)} onClick={() => push({ name: 'application', service: 'egypt', countryId: live ? nationality : 'egypt' })} className="max-w-full max-[374px]:grow max-[374px]:px-3 max-[374px]:text-sm" iconEnd={<ArrowRight className={cn('size-5', FLIP_RTL)} />}>
             {t('egypt.start')}
           </Button>
         </StickyFooter>
@@ -106,7 +107,7 @@ export function EgyptScreen({ web = false }: { web?: boolean }) {
             <CircleQuestionMark className="size-5 text-sky" />
             <h2 className="text-[15.5px] font-semibold">{t('egypt.who')}</h2>
           </div>
-          <p className="mt-2.5 text-[13.5px] leading-relaxed text-fg-muted">{L({en:'Eligibility follows the passport-country list published by the agency.',ar:'تتحدد الأهلية وفق قائمة دول الجوازات التي ينشرها المكتب.'})}</p>
+          <p className="mt-2.5 text-[13.5px] leading-relaxed text-fg-muted">{L({en:'Choose the country that issued your passport from the list of eligible countries.',ar:'اختر الدولة التي أصدرت جواز سفرك من قائمة الدول المؤهلة.'})}</p>
           {live && (
             <div className="mt-3 text-[13.5px]">
               {failed ? <p role="status">
@@ -114,16 +115,15 @@ export function EgyptScreen({ web = false }: { web?: boolean }) {
                 <button onClick={retry} className="font-semibold text-orange-300">{L({ en: 'Try again', ar: 'إعادة المحاولة' })}</button>
               </p> : countries === null ? <p role="status">{L({ en: 'Checking passport countries…', ar: 'جارٍ تحميل دول جواز السفر…' })}</p>
                 : countries.length === 0 ? <p role="status">{L({ en: 'Applications open when the desk publishes the eligible passport countries.', ar: 'تُفتح الطلبات عندما ينشر المكتب دول جواز السفر المؤهلة.' })}</p>
-                : <label className="block font-medium text-fg-muted">
-                    {L({ en: 'Passport country', ar: 'دولة جواز السفر' })}
-                    <span className="relative mt-2 block">
-                      {nationality && <CountryFlag code={nationality} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2" />}
-                      <select className={cn("w-full rounded-xl border border-white/10 bg-ink-850 p-3 text-fg", nationality && "ps-12")} value={nationality} onChange={(event) => setNationality(event.target.value)}>
-                        <option value="">{L({ en: 'Select your passport country', ar: 'اختر دولة جواز السفر' })}</option>
-                        {countries.map((code) => <option value={code} key={code}>{new Intl.DisplayNames([lang], { type: 'region' }).of(code)}</option>)}
-                      </select>
-                    </span>
-                  </label>}
+                : <SelectField
+                    label={L({ en: 'Passport country', ar: 'دولة جواز السفر' })}
+                    leading={nationality && <CountryFlag code={nationality} />}
+                    value={nationality}
+                    onChange={(event) => setNationality(event.target.value)}
+                  >
+                    <option value="">{L({ en: 'Choose a country', ar: 'اختر دولة' })}</option>
+                    {countries.map((code) => <option value={code} key={code}>{new Intl.DisplayNames([lang], { type: 'region' }).of(code)}</option>)}
+                  </SelectField>}
             </div>
           )}
         </Card>

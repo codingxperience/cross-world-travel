@@ -453,7 +453,7 @@ export function JourneyResults({
               }}>{copy("Clear all", "مسح الكل")}</button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] items-end gap-3 [&>label]:min-w-0">
             <label className="text-sm">
               {copy("Stops", "التوقفات")}
               <select

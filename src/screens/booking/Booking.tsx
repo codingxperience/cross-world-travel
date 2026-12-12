@@ -149,15 +149,16 @@ function PackageBooking({ packageId }: { packageId: string }) {
       />
 
       <Section title={t('booking.dates')}>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3">
           <PickerField
             label={t('booking.start')}
+            disabled={Boolean(fixed)}
             icon={<CalendarDays />}
             value={fmt(start)}
             onClick={() => !fixed && setDatesOpen(true)}
             className={cn(fixed && 'cursor-default opacity-80 hover:bg-white/[0.04]')}
           />
-          <PickerField label={t('booking.end')} icon={<CalendarDays />} value={fmt(end)} onClick={() => !fixed && setDatesOpen(true)} className={cn(fixed && 'cursor-default opacity-80 hover:bg-white/[0.04]')} />
+          <PickerField label={t('booking.end')} disabled={Boolean(fixed)} icon={<CalendarDays />} value={fmt(end)} onClick={() => !fixed && setDatesOpen(true)} className={cn(fixed && 'cursor-default opacity-80 hover:bg-white/[0.04]')} />
         </div>
         {fixed && <p className="mt-2.5 text-[12.5px] leading-relaxed text-fg-subtle">{t('booking.fixedDates')}</p>}
       </Section>
@@ -268,7 +269,7 @@ function HotelBooking({ hotelId, checkIn, checkOut, adults: initialAdults, rooms
       />
 
       <Section title={t('booking.dates')}>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3">
           <PickerField label={t('booking.checkIn')} icon={<CalendarDays />} value={fmt(range.start)} onClick={() => setDatesOpen(true)} />
           <PickerField label={t('booking.checkOut')} icon={<CalendarDays />} value={fmt(range.end)} onClick={() => setDatesOpen(true)} />
         </div>
