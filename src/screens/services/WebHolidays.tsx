@@ -1,4 +1,4 @@
-import { ArrowDownUp, ArrowUpRight, CalendarDays, ChevronDown, MapPin, Moon, SlidersHorizontal, TreePalm } from 'lucide-react'
+import { ArrowDownUp, ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MapPin, Moon, SlidersHorizontal, TreePalm } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { HolidayTheme } from '@/data/types'
 import { formatDate } from '@/lib/format'
@@ -12,6 +12,7 @@ import { InclusionList } from '../explore/Destination'
 import { HolidaySearch, type HolidayQuery } from './HolidaySearch'
 import { holidayDestinations, holidayMatch, holidayPackages, holidaySuggestions, preferredHolidayDate, upcomingMonths } from './holidayCatalogue'
 import './web-holidays.css'
+import './holiday-carousel.css'
 
 type Theme = 'all' | HolidayTheme
 const themes: { id: Theme; photo: string }[] = [
@@ -96,6 +97,15 @@ export function WebHolidays({ results, params, open, enquire }: {
   const [sort, setSort] = useState('recommended')
   const heading = useRef<HTMLHeadingElement>(null)
   const modify = useRef<HTMLButtonElement>(null)
+  const themeTrack = useRef<HTMLDivElement>(null)
+
+  function scrollThemes(direction: -1 | 1) {
+    const track = themeTrack.current
+    if (!track) return
+    const localeDirection = lang === 'ar' ? -1 : 1
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    track.scrollBy({ left: direction * localeDirection * track.clientWidth * 0.82, behavior: reducedMotion ? 'auto' : 'smooth' })
+  }
 
   useEffect(() => {
     if (results) heading.current?.focus({ preventScroll: true })
@@ -135,7 +145,11 @@ export function WebHolidays({ results, params, open, enquire }: {
   }
 
   const themeChoices = (
-    <div className="holiday-themes" aria-label={tx('Holiday styles', 'أنواع العطلات')} role="group">
+    <div className="holiday-theme-carousel" role="group" aria-label={tx('Holiday styles', 'أنواع العطلات')}>
+      <button className="holiday-theme-nav" type="button" aria-label={tx('Previous holiday styles', 'أنواع العطلات السابقة')} onClick={() => scrollThemes(-1)}>
+        <ChevronLeft size={19} className={lang === 'ar' ? 'rotate-180' : undefined} aria-hidden />
+      </button>
+      <div className="holiday-themes" ref={themeTrack}>
       {themes.map(({ id, photo }) => (
         <button key={id} type="button" aria-pressed={results ? theme === id : undefined}
           onClick={() => results ? setTheme(id) : open(resultsPage(query, id))}>
@@ -143,6 +157,10 @@ export function WebHolidays({ results, params, open, enquire }: {
           <span>{id === 'all' ? tx('All packages', 'كل الباقات') : t(`holidays.filter.${id}`)}</span>
         </button>
       ))}
+      </div>
+      <button className="holiday-theme-nav" type="button" aria-label={tx('Next holiday styles', 'أنواع العطلات التالية')} onClick={() => scrollThemes(1)}>
+        <ChevronRight size={19} className={lang === 'ar' ? 'rotate-180' : undefined} aria-hidden />
+      </button>
     </div>
   )
 
