@@ -666,6 +666,29 @@ class TravelTests(TestCase):
         self.assertNotContains(travel, "Staff and access")
         self.assertContains(travel, "Published flights")
 
+    def test_staff_navigation_on_message_and_inbox(self):
+        message = Message.objects.create(trip=self.trip(), body="Please check " + "X" * 100)
+        self.other.is_staff = True
+        self.other.first_name = "Amina"
+        self.other.last_name = "Hassan"
+        self.other.save(update_fields=["is_staff", "first_name", "last_name"])
+        self.other.user_permissions.add(Permission.objects.get(codename="view_message"))
+        self.client.force_login(self.other)
+
+        inbox = self.client.get("/staff/travel/message/")
+        detail = self.client.get(f"/staff/travel/message/{message.pk}/change/")
+        for response in (inbox, detail):
+            self.assertContains(response, 'href="/staff/travel/message/" aria-current="page"', count=1)
+            self.assertContains(response, 'class="desk-account__name">Amina Hassan')
+            self.assertContains(response, 'id="logout-form" method="post"')
+            self.assertNotContains(response, 'href="/staff/travel/trip/"')
+            html = response.content.decode()
+            self.assertLess(html.index("admin/css/responsive.css"), html.index("travel/admin.css"))
+        self.assertContains(inbox, "travel/admin/changelist.js")
+        self.assertNotContains(detail, "travel/admin/changelist.js")
+        self.assertContains(detail, message.body)
+        self.assertNotContains(Client().get("/staff/login/"), "desk-account")
+
     def test_desk_overview_respects_staff_roles(self):
         trip = self.trip()
         self.other.is_staff = True

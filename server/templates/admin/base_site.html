@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% load static desk_navigation %}
+{% load static i18n desk_navigation %}
 
 {% block title %}{{ title }} | Cross World Travel desk{% endblock %}
 
@@ -13,22 +13,67 @@
   </div>
 {% endblock %}
 
-{% block welcome-msg %}
-  {% desk_staff_name user as staff_name %}
-  Hello, <strong>{{ staff_name }}</strong>
+{% block usertools %}
+  {% if has_permission %}
+    {% desk_staff_name user as staff_name %}
+    <div id="user-tools">
+      <details class="desk-account">
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+          <span class="visually-hidden">Staff account for </span>
+          <span class="desk-account__name">{{ staff_name }}</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="desk-account__panel">
+          <strong>{{ staff_name }}</strong>
+          {% if site_url %}<a href="{{ site_url }}">{% translate 'View site' %}</a>{% endif %}
+          {% url 'django-admindocs-docroot' as docsroot %}
+          {% if docsroot %}<a href="{{ docsroot }}">{% translate 'Documentation' %}</a>{% endif %}
+          {% if user.has_usable_password %}
+            <a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a>
+          {% endif %}
+          <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+            {% csrf_token %}
+            <button type="submit">{% translate 'Log out' %}</button>
+          </form>
+        </div>
+      </details>
+      {% include "admin/color_theme_toggle.html" %}
+    </div>
+  {% endif %}
 {% endblock %}
 
 {% block nav-global %}
   {% desk_tabs available_apps request.path as desk_tabs %}
   <nav class="cwt-work-nav" aria-label="Staff work areas">
-    <a class="cwt-work-nav__dashboard{% if request.path == '/staff/' %} is-active{% endif %}" href="{% url 'admin:index' %}"{% if request.path == '/staff/' %} aria-current="page"{% endif %}>Dashboard</a>
+    <a class="cwt-work-nav__dashboard" href="{% url 'admin:index' %}"{% if request.path == '/staff/' %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/></svg>
+      Dashboard
+    </a>
     {% for tab in desk_tabs %}
-      <a class="cwt-work-nav__link{% if tab.active %} is-active{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.name }}</a>
+      <a href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          {% if tab.name == 'Bookings' %}
+            <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>
+          {% elif tab.name == 'Offers' %}
+            <path d="M3 3h9l10 10-9 9L3 12z"/><circle cx="8" cy="8" r="1.5"/>
+          {% elif tab.name == 'Payments' %}
+            <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>
+          {% elif tab.name == 'Support' %}
+            <path d="M3 14v-3a9 9 0 0 1 18 0v6c0 3-2 4-5 4h-4M3 12h4v6H5a2 2 0 0 1-2-2zM21 12h-4v6h3"/>
+          {% endif %}
+        </svg>
+        {{ tab.name }}
+      </a>
     {% endfor %}
   </nav>
 {% endblock %}
 
-{% block extrastyle %}
+{% block responsive %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'travel/admin.css' %}">
+  {% if has_permission %}<script src="{% static 'travel/admin/account.js' %}" defer></script>{% endif %}
+  {% if cl %}
+    <script src="{% static 'travel/admin/changelist.js' %}" defer{% if cl.has_active_filters %} data-filtered{% endif %}></script>
+  {% endif %}
 {% endblock %}
