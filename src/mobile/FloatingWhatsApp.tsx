@@ -1,4 +1,4 @@
-import { CONTACT } from "@/data/demo";
+import { CONTACT } from "@/data/contact";
 import { useI18n } from "@/state/store";
 import { WhatsAppIcon } from "@/ui/Icons";
 

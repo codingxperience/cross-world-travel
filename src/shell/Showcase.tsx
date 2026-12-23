@@ -12,7 +12,7 @@ import {
   Route,
 } from "lucide-react";
 import { LogoLockup, LogoMark } from "@/brand/Logo";
-import { CONTACT } from "@/data/demo";
+import { CONTACT } from "@/data/contact";
 import { cn } from "@/lib/cn";
 import { translate, type Lang } from "@/lib/i18n";
 import type { NavStyle } from "@/state/routes";

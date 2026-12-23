@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { LogoMark } from "@/brand/Logo";
-import { CONTACT } from "@/data/demo";
+import { CONTACT } from "@/data/contact";
 import type { ChatMessage } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { toIso } from "@/lib/dates";

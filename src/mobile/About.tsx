@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronRight, FileText, Globe, Headset, Landmark, Languages, Mail, Phone, ShieldCheck, UsersRound } from "lucide-react";
 import { LogoLockup } from "@/brand/Logo";
-import { CONTACT } from "@/data/demo";
+import { CONTACT } from "@/data/contact";
 import { cn } from "@/lib/cn";
 import { SERVICES } from "@/navigation/items";
 import { useI18n } from "@/state/store";

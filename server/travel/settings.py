@@ -8,7 +8,7 @@ from django.core.management.utils import get_random_secret_key
 from django.core.validators import validate_email
 
 from .database import database_config_from_url, selected_database_url
-from .deployment import deployment_security_settings, validate_smtp_settings
+from .deployment import deployment_security_settings, resolve_public_origins, validate_smtp_settings
 
 BASE = Path(__file__).resolve().parents[1]
 LOCAL = os.environ.get("TRAVEL_ENV") == "local"
@@ -35,9 +35,8 @@ FLUTTERWAVE_CURRENCIES = frozenset(
 )
 if VERCEL and len(CRON_SECRET) < 32:
     raise ImproperlyConfigured("Set CRON_SECRET to at least 32 random characters.")
-SUPPORT_INBOX_EMAIL = os.environ.get(
-    "SUPPORT_INBOX_EMAIL", "cwt@crossworldtravelagency.com"
-).strip()
+TRAVEL_DESK_EMAIL = "info@crossworldtravel.com"
+SUPPORT_INBOX_EMAIL = os.environ.get("SUPPORT_INBOX_EMAIL", TRAVEL_DESK_EMAIL).strip()
 try:
     validate_email(SUPPORT_INBOX_EMAIL)
 except ValidationError as error:
@@ -63,6 +62,9 @@ PUBLIC_ORIGIN = (
     or os.environ.get("PUBLIC_ORIGIN", "http://localhost:8000" if LOCAL else "")
 ).strip().rstrip("/")
 LEGACY_PUBLIC_ORIGIN = os.environ.get("LEGACY_PUBLIC_ORIGIN", "").strip().rstrip("/")
+PUBLIC_ORIGIN, LEGACY_PUBLIC_ORIGIN = resolve_public_origins(
+    PUBLIC_ORIGIN, LEGACY_PUBLIC_ORIGIN, vercel=VERCEL and not LOCAL, environment=VERCEL_ENV
+)
 origin = urlsplit(PUBLIC_ORIGIN)
 if (
     not origin.hostname

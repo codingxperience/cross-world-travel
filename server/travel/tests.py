@@ -16,7 +16,7 @@ from django.test import Client, RequestFactory, SimpleTestCase, TestCase, overri
 from django.utils import timezone
 from PIL import Image
 
-from .deployment import deployment_security_settings, validate_smtp_settings
+from .deployment import deployment_security_settings, resolve_public_origins, validate_smtp_settings
 from .models import (
     Attachment,
     DeviceSession,
@@ -68,6 +68,42 @@ class DeploymentBoundaryTests(SimpleTestCase):
         )
 
         self.assertEqual(remote(request), "198.51.100.4")
+
+    def test_production_uses_www_and_keeps_existing_mobile_host(self):
+        old = "https://crossworldtravel.vercel.app"
+        website = "https://www.crossworldtravel.com"
+        for configured in (old, "https://crossworldtravel.com", website):
+            for environment in ("production", ""):
+                with self.subTest(configured=configured, environment=environment):
+                    public, legacy = resolve_public_origins(
+                        configured, "", vercel=True, environment=environment
+                    )
+                    self.assertEqual((public, legacy), (website, old))
+        config = deployment_security_settings(website, "", vercel=True, legacy_origin=old)
+        self.assertEqual(config["CSRF_TRUSTED_ORIGINS"], [website])
+        with self.settings(PUBLIC_ORIGIN=website, LEGACY_PUBLIC_ORIGIN=old, **config):
+            self.assertEqual(self.client.get(
+                "/staff/login/", secure=True, HTTP_HOST="www.crossworldtravel.com"
+            ).status_code, 200)
+            response = self.client.get(
+                "/privacy?lang=ar", secure=True, HTTP_HOST="crossworldtravel.vercel.app"
+            )
+            self.assertRedirects(response, website + "/privacy?lang=ar", fetch_redirect_response=False)
+            self.assertEqual(self.client.get(
+                "/", secure=True, HTTP_HOST="other.crossworldtravel.com"
+            ).status_code, 400)
+
+    def test_production_domain_migration_is_scoped_to_known_hosts(self):
+        old = "https://crossworldtravel.vercel.app"
+        for origin, vercel, environment in (
+            (old, True, "preview"),
+            (old, False, "production"),
+            ("https://travel.example.org", True, "production"),
+        ):
+            self.assertEqual(
+                resolve_public_origins(origin, "", vercel=vercel, environment=environment),
+                (origin, ""),
+            )
 
     def test_vercel_preview_host_and_https_origin_are_allowed_explicitly(self):
         config = deployment_security_settings(
@@ -540,7 +576,7 @@ class TravelTests(TestCase):
         )
         self.assertEqual(
             EmailDelivery.objects.filter(purpose="support").values_list("email", flat=True).get(),
-            "cwt@crossworldtravelagency.com",
+            "info@crossworldtravel.com",
         )
         self.assertFalse(self.client.get(route).json()["messages"][0]["staff"])
         self.assertEqual(

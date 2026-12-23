@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.db import connection, connections, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -117,10 +117,14 @@ def deliver(job):
             subject, plain, html = support_email(
                 reference(message.trip), message.trip.get_service_display(), message.trip.destination, body, link
             )
-            send_mail(subject, plain, settings.DEFAULT_FROM_EMAIL, [job.email], html_message=html)
+            sender = settings.DEFAULT_FROM_EMAIL
+            reply_to = None
         else:
             subject, plain, html, sender = account_email(job.purpose, token)
-            send_mail(subject, plain, sender, [job.email], html_message=html)
+            reply_to = [settings.TRAVEL_DESK_EMAIL]
+        email = EmailMultiAlternatives(subject, plain, sender, [job.email], reply_to=reply_to)
+        email.attach_alternative(html, "text/html")
+        email.send()
     except (OSError, SMTPException):
         if token:
             EmailLink.objects.filter(digest=digest(token)).delete()

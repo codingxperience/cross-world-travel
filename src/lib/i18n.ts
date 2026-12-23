@@ -5,13 +5,15 @@
  * `.many`, `.other`) and fall back to `.other`.
  */
 
+import { CONTACT } from '@/data/contact'
+
 export type Lang = 'en' | 'ar'
 export type Localized = { en: string; ar: string }
 
 export const LOCALES: Record<Lang, string> = { en: 'en-GB', ar: 'ar-EG-u-nu-latn' }
 
 // Keeps phone numbers in left-to-right order inside Arabic sentences.
-const PHONE = '\u2066+44 7393 877430\u2069'
+const PHONE = `\u2066${CONTACT.phone}\u2069`
 
 const en = {
   // Brand

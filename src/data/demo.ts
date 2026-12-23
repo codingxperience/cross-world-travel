@@ -20,16 +20,6 @@ export const USER = {
   avatar: PHOTOS.ahmed,
 }
 
-export const CONTACT = {
-  phone: '+44 7393 877430',
-  phoneHref: 'tel:+447393877430',
-  whatsappHref: 'https://wa.me/447393877430',
-  email: 'cwt@crossworldtravelagency.com',
-  emailHref: 'mailto:cwt@crossworldtravelagency.com',
-  website: 'crossworldtravelagency.com',
-  websiteHref: 'https://crossworldtravelagency.com',
-}
-
 const day = (n: number) => both((lang) => translate(lang, 'trip.day', { n }))
 const days = (a: number, b: number) => both((lang) => translate(lang, 'trip.days', { a, b }))
 

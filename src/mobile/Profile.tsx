@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { version } from "../../package.json";
 import { LogoLockup } from "@/brand/Logo";
-import { CONTACT } from "@/data/demo";
+import { CONTACT } from "@/data/contact";
 import { cn } from "@/lib/cn";
 import { translate, type Lang } from "@/lib/i18n";
 import { TAB_BAR_SPACE } from "@/navigation/BottomNav";

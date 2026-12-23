@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, CircleCheck, Copy, Phone, Plane, RefreshCw, RotateCcw, Share2 } from "lucide-react";
-import { CONTACT } from "@/data/demo";
+import { CONTACT } from "@/data/contact";
 import { cn } from "@/lib/cn";
 import { useI18n, useToast } from "@/state/store";
 import { Button, IconButton } from "@/ui/Button";

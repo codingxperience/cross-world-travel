@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { CalendarDays, IdCard, MessageCircle, Phone, UserRound } from 'lucide-react'
-import { CONTACT, USER } from '@/data/demo'
+import { CONTACT } from '@/data/contact'
+import { USER } from '@/data/demo'
 import type { Application, ApplicationStatus, FlagCode } from '@/data/types'
 import { useAppState, useDispatch, useI18n, useNav } from '@/state/store'
 import { Button } from '@/ui/Button'

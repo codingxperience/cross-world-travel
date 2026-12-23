@@ -1,6 +1,6 @@
 # Cross World Travel
 
-Open the [live app](https://crossworldtravel.vercel.app) or browse the [Cross World Travel repository](https://github.com/codingxperience/cross-world-travel).
+Open the [live app](https://www.crossworldtravel.com) or browse the [Cross World Travel repository](https://github.com/codingxperience/cross-world-travel).
 
 The traveller app runs on Android, iOS and the web from one React and TypeScript client. Capacitor packages the interface into Android Studio and Xcode projects. A Django API, staff desk and email worker share a PostgreSQL database. The traveller app uses the original home screen, destination catalogue and globe navigation. The interactive prototype is also available at `?showcase` in the Vite dev server.
 
@@ -58,7 +58,7 @@ Staff start at `/staff/`; the Travel workspace provides the in-app traveller con
 | PUBLIC_ORIGIN | Canonical HTTPS origin for account email and public pages. |
 | PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD | Private PostgreSQL connection. Production requires verified database TLS. Install the provider CA for libpq, for example through a mounted PGSSLROOTCERT file. |
 | SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD | Authenticated agency email over STARTTLS, normally on port 587. |
-| MAIL_FROM, SUPPORT_INBOX_EMAIL | Verified sender and staff notification recipient. Both default to `cwt@crossworldtravelagency.com`. |
+| MAIL_FROM, SUPPORT_INBOX_EMAIL | Verified sender and staff notification recipient. Customer replies and new support notifications go to `info@crossworldtravel.com` by default. |
 | TRUSTED_PROXY_IP | Exact IP of the TLS ingress. Block direct public access to Waitress. Configure that single proxy to overwrite X-Forwarded-For and X-Forwarded-Proto. The app uses the resulting trusted client address for rate limits. |
 | BIND_HOST, PORT, WEB_THREADS | Web listener and worker-thread count. Defaults are 0.0.0.0, 8000 and four threads. Size the number of processes/connections to match the database capacity. |
 | HSTS_INCLUDE_SUBDOMAINS, HSTS_PRELOAD | Optional flags for an owner who controls HTTPS across the entire domain. Default is off. HSTS for the application host is enabled in production. |
@@ -80,8 +80,8 @@ The container marks itself as running on Vercel. In production, `TRAVEL_PUBLIC_O
 | Variable | Use |
 | --- | --- |
 | `DJANGO_SECRET_KEY` | Random key of at least 50 characters. |
-| `TRAVEL_PUBLIC_ORIGIN` | Exact HTTPS production origin, such as `https://crossworldtravel.vercel.app`. This takes precedence over `PUBLIC_ORIGIN`. |
-| `LEGACY_PUBLIC_ORIGIN` | Optional previous HTTPS origin used by installed clients. |
+| `TRAVEL_PUBLIC_ORIGIN` | Set to `https://www.crossworldtravel.com`. This takes precedence over `PUBLIC_ORIGIN`. Vercel redirects the bare domain to www. The production app also recognises the previous Vercel address and resolves it to www. |
+| `LEGACY_PUBLIC_ORIGIN` | Defaults to `https://crossworldtravel.vercel.app` on the Cross World production deployment. Web pages redirect to www and the mobile API continues to accept existing clients. |
 | `DATABASE_URL` | Supabase shared transaction-pool URL on port 6543 with `pgbouncer=true`. The app forces verified TLS and disables prepared statements. |
 | `CRON_SECRET` | Random secret of at least 32 characters for Vercel's scheduled requests. |
 | `TRAVEL_INVITE_ONLY` | Defaults to `0` in the Vercel image, which enables public signup with email verification. Set to `1` for invitation-only testing. |
@@ -90,7 +90,7 @@ The container marks itself as running on Vercel. In production, `TRAVEL_PUBLIC_O
 | `SMTP_PASSWORD` | Required for email delivery. Add the Hostinger mailbox password as a Production secret. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | Optional overrides. The Vercel image uses Hostinger SMTP over STARTTLS on port 587 and signs in as `cwt@crossworldtravelagency.com`. |
 | `MAIL_FROM` | Optional override. The Vercel image sends from `cwt@crossworldtravelagency.com`. |
-| `SUPPORT_INBOX_EMAIL` | Destination for traveller message notifications; defaults to `cwt@crossworldtravelagency.com`. |
+| `SUPPORT_INBOX_EMAIL` | Staff destination for new traveller messages. Defaults to `info@crossworldtravel.com`. An override only changes internal routing. |
 | `DUFFEL_ACCESS_TOKEN` | Duffel API credential. A `duffel_test_…` token enables sandbox search and test orders in Preview and Production. A `duffel_live_…` credential is accepted only by Production after Duffel live access is activated. |
 | `FLUTTERWAVE_ENABLED` | Set to `1` to enable hosted Flutterwave checkout after the matching database migration is applied. |
 | `FLUTTERWAVE_SECRET_KEY` | Server-only Flutterwave key. Use a test key with a Duffel test token, or a live key with a Duffel live token. |
@@ -106,7 +106,7 @@ For a one-off schema migration, temporarily add the Supabase session-pool URL as
 
 Invite-only mode keeps guest search and password sign-in open. With the review environment variables set, run `python server/manage.py issue_invite tester@example.com` and give the tester the code privately. Select **Create an account**, enter the invitation email and code, and choose a password. The code expires after 24 hours or its first successful use. Issuing a new code replaces the previous one for that email. Existing testers can sign in with their current password.
 
-To enable Google sign-up and sign-in during the beta, create an OAuth client of type **Web application** in Google Cloud. Add the production origin followed by `/auth/google/callback` to **Authorized redirect URIs** (for example, `https://crossworldtravel.vercel.app/auth/google/callback`). Choose an External audience so client accounts outside your organisation can sign in. The app only requests the basic identity scopes `openid`, `email` and `profile`. Apply the Django migrations and redeploy after adding the Google credentials.
+Use a **Web application** OAuth client in Google Cloud for Google sign-up and sign-in. Add `https://www.crossworldtravel.com/auth/google/callback` to **Authorized redirect URIs** on the existing client. Keep the previous callback during the transition. Choose an External audience so client accounts outside your organisation can sign in. The app only requests the basic identity scopes `openid`, `email` and `profile`. Apply the Django migrations and redeploy after adding the Google credentials.
 
 Google can create a traveller account with the user's verified email and name while `TRAVEL_INVITE_ONLY=1`. Email and password testers can still use their existing accounts. Installed clients must include the Google callback handler. Rebuild them after changing the bundle identifier or public origin.
 

@@ -21,7 +21,10 @@ def account_email(purpose, token):
     minutes = settings.PASSWORD_RESET_TIMEOUT // 60
     expiry = f"This link expires in {minutes} minutes and can only be used once."
     notice = "If you didn’t request this email, you can ignore it."
-    plain = f"Cross World Travel\n\n{title}\n\n{intro}\n\n{action}:\n{url}\n\n{expiry}\n{notice}\n"
+    plain = (
+        f"Cross World Travel\n\n{title}\n\n{intro}\n\n{action}:\n{url}\n\n{expiry}\n{notice}\n"
+        f"\nNeed help? Contact {settings.TRAVEL_DESK_EMAIL}\n"
+    )
     html = render_to_string(
         "travel/email/account.html",
         {
@@ -32,6 +35,7 @@ def account_email(purpose, token):
             "url": url,
             "expiry": expiry,
             "notice": notice,
+            "contact_email": settings.TRAVEL_DESK_EMAIL,
             "logo_url": f"{origin}/favicon.png",
         },
     )

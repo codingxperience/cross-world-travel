@@ -4,6 +4,21 @@ from django.conf import settings
 from django.http import HttpResponseRedirect
 
 
+def resolve_public_origins(public_origin, legacy_origin, *, vercel, environment):
+    """Migrate only the agency's existing production addresses, never a preview."""
+    website = "https://www.crossworldtravel.com"
+    previous = "https://crossworldtravel.vercel.app"
+    # The Vercel container may run without VERCEL_ENV. Match known origins
+    # explicitly instead of inferring a trusted address from the request.
+    if (
+        vercel
+        and environment in ("", "production")
+        and public_origin in (previous, "https://crossworldtravel.com", website)
+    ):
+        return website, legacy_origin or previous
+    return public_origin, legacy_origin
+
+
 def deployment_security_settings(public_origin, deployment_url, *, vercel, legacy_origin=""):
     canonical = urlsplit(public_origin)
     if (

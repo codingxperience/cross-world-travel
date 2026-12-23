@@ -47,6 +47,9 @@ class OperationsTests(TestCase):
                 start.assert_called_once_with(job.pk)
                 self.assertTrue(deliver(claim(job.pk)))
                 self.assertEqual(mail.outbox[-1].to, [email])
+                self.assertEqual(mail.outbox[-1].reply_to, ["info@crossworldtravel.com"])
+                self.assertIn("info@crossworldtravel.com", mail.outbox[-1].body)
+                self.assertIn('href="mailto:info@crossworldtravel.com"', mail.outbox[-1].alternatives[0].content)
         self.assertEqual(EmailDelivery.objects.get().pk, earlier.pk)
 
     def test_operator_quote_and_traveller_acceptance(self):
@@ -124,7 +127,7 @@ class OperationsTests(TestCase):
             email="mail@example.test", purpose="register", due=timezone.now()
         )
         with patch(
-            "travel.mail_delivery.send_mail", side_effect=OSError
+            "travel.mail_delivery.EmailMultiAlternatives.send", side_effect=OSError
         ):
             call_command("deliver_mail")
         row.refresh_from_db()
@@ -152,7 +155,7 @@ class OperationsTests(TestCase):
         )
         message = Message.objects.create(trip=trip, body="Please call me tomorrow.")
         EmailDelivery.objects.create(
-            email="cwt@crossworldtravelagency.com",
+            email="info@crossworldtravel.com",
             purpose="support",
             message=message,
             due=timezone.now(),
@@ -162,7 +165,7 @@ class OperationsTests(TestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         notification = mail.outbox[0]
-        self.assertEqual(notification.to, ["cwt@crossworldtravelagency.com"])
+        self.assertEqual(notification.to, ["info@crossworldtravel.com"])
         self.assertIn("Please call me tomorrow.", notification.body)
         self.assertIn("Open support conversation", notification.alternatives[0].content)
         self.assertIn(f'/staff/travel/message/{message.pk}/change/"', notification.alternatives[0].content)
@@ -185,14 +188,14 @@ class OperationsTests(TestCase):
         )
         message = Message.objects.create(trip=trip, body="Please call me tomorrow.")
         job = EmailDelivery.objects.create(
-            email="cwt@crossworldtravelagency.com",
+            email="info@crossworldtravel.com",
             purpose="support",
             message=message,
             due=timezone.now(),
             attempts=3,
         )
         with patch(
-            "travel.mail_delivery.send_mail", side_effect=OSError
+            "travel.mail_delivery.EmailMultiAlternatives.send", side_effect=OSError
         ):
             call_command("deliver_mail")
 
@@ -281,7 +284,7 @@ class MailCronTests(TestCase):
         )
 
         with patch(
-            "travel.mail_delivery.send_mail",
+            "travel.mail_delivery.EmailMultiAlternatives.send",
             side_effect=OSError("temporary provider failure"),
         ):
             response = self.client.get(

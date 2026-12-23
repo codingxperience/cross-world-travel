@@ -1,3 +1,4 @@
+import { CONTACT } from "@/data/contact";
 import { useText } from "./ui";
 export function Policy({ terms, remove }: { terms: boolean; remove: () => void }) {
   const t = useText();
@@ -87,7 +88,7 @@ export function Policy({ terms, remove }: { terms: boolean; remove: () => void }
         </>
       )}
       <h2>{t("Contact", "للتواصل")}</h2>
-      <a href="mailto:cwt@crossworldtravelagency.com">cwt@crossworldtravelagency.com</a>
+      <a href={CONTACT.emailHref} dir="ltr">{CONTACT.email}</a>
     </article>
   );
 }
