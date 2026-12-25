@@ -23,12 +23,26 @@ from django.test import (
 from django.utils import timezone
 
 from .models import DeviceSession, EmailDelivery, EmailLink, Message, Quote, Trip, Window
-from .mail_delivery import claim, deliver
+from .mail_delivery import claim, deliver, start_account_delivery
 from .security import allowance
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class OperationsTests(TestCase):
+    def test_account_delivery_finishes_attempt_before_returning(self):
+        job = EmailDelivery(
+            email="mail@example.test",
+            purpose="reset",
+            due=timezone.now(),
+        )
+        with (
+            patch("travel.mail_delivery.claim", return_value=job) as claim_job,
+            patch("travel.mail_delivery.deliver", return_value=True) as send,
+        ):
+            self.assertTrue(start_account_delivery(job.pk))
+        claim_job.assert_called_once_with(job.pk)
+        send.assert_called_once_with(job)
+
     @override_settings(VERCEL=True, INVITE_ONLY=False)
     def test_account_email_schedules_only_its_queued_job_after_commit(self):
         existing = "existing@example.test"

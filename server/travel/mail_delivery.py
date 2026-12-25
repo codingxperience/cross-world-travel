@@ -2,13 +2,12 @@ import logging
 import secrets
 from datetime import timedelta
 from smtplib import SMTPException
-from threading import BoundedSemaphore, Thread
 from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import EmailMultiAlternatives
-from django.db import connection, connections, transaction
+from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -18,30 +17,18 @@ from travel.request_status import reference
 from travel.security import digest
 
 log = logging.getLogger(__name__)
-immediate_slots = BoundedSemaphore(2)
 
 
 def start_account_delivery(job_id):
-    """Try delivery after commit. The scheduled worker can recover any unclaimed or expired job."""
-    if not immediate_slots.acquire(blocking=False):
-        return
-
-    def send():
-        try:
-            job = claim(job_id)
-            if job:
-                deliver(job)
-        except Exception:
-            log.exception("Immediate account email delivery failed.")
-        finally:
-            connections.close_all()
-            immediate_slots.release()
-
+    """Attempt delivery in the request; the scheduled worker retries failures."""
     try:
-        Thread(target=send, name="account-email", daemon=True).start()
-    except RuntimeError:
-        immediate_slots.release()
-        log.warning("Account email will be sent by the scheduled worker.")
+        job = claim(job_id)
+        if job:
+            return deliver(job)
+    except Exception:
+        log.exception("Immediate account email delivery failed.")
+        return False
+    return None
 
 
 def claim(job_id=None):
@@ -128,7 +115,12 @@ def deliver(job):
     except (OSError, SMTPException):
         if token:
             EmailLink.objects.filter(digest=digest(token)).delete()
-        log.warning("Email delivery failed for %s (attempt %d).", job.purpose, job.attempts)
+        log.warning(
+            "Email delivery failed for %s (attempt %d).",
+            job.purpose,
+            job.attempts,
+            exc_info=True,
+        )
         if job.attempts >= 4 and job.purpose == "support":
             current.update(due=timezone.now() + timedelta(hours=6), lease=None)
         elif job.attempts >= 4:
