@@ -1,7 +1,22 @@
+import logging
 from email.utils import formataddr, parseaddr
 
 from django.conf import settings
 from django.template.loader import render_to_string
+
+
+log = logging.getLogger(__name__)
+
+
+def outbound_sender():
+    """Keep Hostinger's authenticated mailbox and the From address aligned."""
+    configured_name, configured_email = parseaddr(settings.DEFAULT_FROM_EMAIL)
+    smtp_user = settings.EMAIL_HOST_USER.strip()
+    is_smtp = settings.EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend"
+    if is_smtp and smtp_user and configured_email.casefold() != smtp_user.casefold():
+        log.warning("MAIL_FROM does not match SMTP_USER; using the authenticated mailbox as sender.")
+        return formataddr((configured_name or "Cross World Travel", smtp_user))
+    return settings.DEFAULT_FROM_EMAIL
 
 
 def account_email(purpose, token):
@@ -39,7 +54,7 @@ def account_email(purpose, token):
             "logo_url": f"{origin}/favicon.png",
         },
     )
-    sender = formataddr(("Cross World Travel", parseaddr(settings.DEFAULT_FROM_EMAIL)[1]))
+    sender = outbound_sender()
     return subject, plain, html, sender
 
 

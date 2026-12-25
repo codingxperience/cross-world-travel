@@ -25,8 +25,8 @@ RUN TRAVEL_ENV=local python manage.py collectstatic --noinput && rm .local-key
 ENV VERCEL=1 TRAVEL_INVITE_ONLY=0
 ENV SMTP_HOST=smtp.hostinger.com \
     SMTP_PORT=587 \
-    SMTP_USER=cwt@crossworldtravelagency.com \
-    MAIL_FROM=cwt@crossworldtravelagency.com
+    SMTP_USER=info@crossworldtravel.com \
+    MAIL_FROM=info@crossworldtravel.com
 USER travel
 EXPOSE 80
 CMD ["python", "serve.py"]

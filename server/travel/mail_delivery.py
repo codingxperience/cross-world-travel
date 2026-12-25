@@ -11,7 +11,7 @@ from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from travel.emailing import account_email, support_email
+from travel.emailing import account_email, outbound_sender, support_email
 from travel.models import EmailDelivery, EmailLink, Message
 from travel.request_status import reference
 from travel.security import digest
@@ -90,6 +90,7 @@ def deliver(job):
         else:
             current.delete()
             return None
+    sender = settings.DEFAULT_FROM_EMAIL
     try:
         if message:
             media_kind = getattr(message, "media", None)
@@ -104,7 +105,7 @@ def deliver(job):
             subject, plain, html = support_email(
                 reference(message.trip), message.trip.get_service_display(), message.trip.destination, body, link
             )
-            sender = settings.DEFAULT_FROM_EMAIL
+            sender = outbound_sender()
             reply_to = None
         else:
             subject, plain, html, sender = account_email(job.purpose, token)
@@ -116,9 +117,12 @@ def deliver(job):
         if token:
             EmailLink.objects.filter(digest=digest(token)).delete()
         log.warning(
-            "Email delivery failed for %s (attempt %d).",
+            "Email delivery failed for %s (attempt %d; SMTP host=%s, authenticated user=%s, sender=%s).",
             job.purpose,
             job.attempts,
+            settings.EMAIL_HOST,
+            settings.EMAIL_HOST_USER,
+            sender,
             exc_info=True,
         )
         if job.attempts >= 4 and job.purpose == "support":

@@ -88,8 +88,8 @@ The container marks itself as running on Vercel. In production, `TRAVEL_PUBLIC_O
 | `GOOGLE_OAUTH_CLIENT_ID` | Optional Google Web application client ID. Enables Google sign-in when both Google values are set. |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Secret for the same Google OAuth client. Set only in the backend environment. |
 | `SMTP_PASSWORD` | Required for email delivery. Add the Hostinger mailbox password as a Production secret. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | Optional overrides. The Vercel image uses Hostinger SMTP over STARTTLS on port 587 and signs in as `cwt@crossworldtravelagency.com`. |
-| `MAIL_FROM` | Optional override. The Vercel image sends from `cwt@crossworldtravelagency.com`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | Optional overrides. The Vercel image uses Hostinger SMTP over STARTTLS on port 587 and signs in as `info@crossworldtravel.com`. |
+| `MAIL_FROM` | Optional override. The Vercel image sends from `info@crossworldtravel.com`. SMTP deployments use the authenticated mailbox as the sender if these addresses differ. |
 | `SUPPORT_INBOX_EMAIL` | Staff destination for new traveller messages. Defaults to `info@crossworldtravel.com`. An override only changes internal routing. |
 | `DUFFEL_ACCESS_TOKEN` | Duffel API credential. A `duffel_test_…` token enables sandbox search and test orders in Preview and Production. A `duffel_live_…` credential is accepted only by Production after Duffel live access is activated. |
 | `FLUTTERWAVE_ENABLED` | Set to `1` to enable hosted Flutterwave checkout after the matching database migration is applied. |

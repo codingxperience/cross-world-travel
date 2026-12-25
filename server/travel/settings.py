@@ -229,9 +229,9 @@ EMAIL_BACKEND = (
     else "django.core.mail.backends.smtp.EmailBackend"
 )
 EMAIL_FILE_PATH = BASE / ".mail"
-EMAIL_HOST = os.environ.get("SMTP_HOST", "")
+EMAIL_HOST = os.environ.get("SMTP_HOST", "").strip()
 EMAIL_PORT = int(os.environ.get("SMTP_PORT", "587"))
-EMAIL_HOST_USER = os.environ.get("SMTP_USER", "")
+EMAIL_HOST_USER = os.environ.get("SMTP_USER", "").strip()
 EMAIL_HOST_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 EMAIL_USE_TLS = True
 EMAIL_TIMEOUT = 8

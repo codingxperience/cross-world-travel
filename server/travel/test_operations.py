@@ -22,6 +22,7 @@ from django.test import (
 )
 from django.utils import timezone
 
+from .emailing import outbound_sender
 from .models import DeviceSession, EmailDelivery, EmailLink, Message, Quote, Trip, Window
 from .mail_delivery import claim, deliver, start_account_delivery
 from .security import allowance
@@ -29,6 +30,17 @@ from .security import allowance
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class OperationsTests(TestCase):
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST_USER="info@crossworldtravel.com",
+        DEFAULT_FROM_EMAIL="cwt@crossworldtravelagency.com",
+    )
+    def test_smtp_sender_matches_authenticated_mailbox(self):
+        self.assertEqual(
+            outbound_sender(),
+            "Cross World Travel <info@crossworldtravel.com>",
+        )
+
     def test_account_delivery_finishes_attempt_before_returning(self):
         job = EmailDelivery(
             email="mail@example.test",
