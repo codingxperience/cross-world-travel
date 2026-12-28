@@ -324,7 +324,11 @@ def _public(booking):
         Status.BOOKING: "Payment received. Confirming your airline booking.",
         Status.BOOKED: "Your airline booking is confirmed.",
         Status.REVIEW: "Payment may have been received, but the airline booking needs staff review. Please do not pay again.",
-        Status.EXPIRED: "This checkout expired. Search again for the current fare.",
+        Status.EXPIRED: (
+            "We couldn't open secure checkout. Search again for the current fare."
+            if booking.failure_reason == "checkout_unavailable"
+            else "This checkout expired. Search again for the current fare."
+        ),
     }
     return {
         "id": str(booking.pk),

@@ -179,6 +179,19 @@ class StripeCheckoutTests(TestCase):
         self.assertEqual(self.post().json()["payment"]["status"], "review")
         self.assertNotIn("checkoutUrl", self.post().json())
 
+    def test_hosted_url_is_opaque_but_origin_and_session_are_checked(self):
+        self.row.started = timezone.now()
+        for link in ["https://checkout.stripe.com/c/pay/opaque#checkout", LINK + "-fragment"]:
+            self.api.create.return_value["url"] = link
+            self.assertEqual(stripe_checkout.checkout(self.row, self.user.email, "https://example.test/"), link)
+            self.assertEqual(self.row.stripe_session_id, SESSION)
+        for link in ["http://checkout.stripe.com/pay", "https://checkout.stripe.com@bad.example/pay",
+                     "https://checkout.stripe.com//bad.example", LINK.replace(SESSION, "cs_test_other"),
+                     "https://checkout.stripe.com/", "https://checkout.stripe.com/pay\n"]:
+            with self.subTest(link=link), self.assertRaises(stripe_checkout.Unavailable):
+                self.api.create.return_value["url"] = link
+                stripe_checkout.checkout(self.row, self.user.email, "https://example.test/")
+
     def test_mismatch_and_refunded_charge_never_release_booking(self):
         self.post()
         for field, value in [

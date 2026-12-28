@@ -5,7 +5,8 @@ import { Capacitor } from "@capacitor/core";
 // authenticated status check, even when the customer cancels or loses signal.
 export async function openCheckout(link: string, returnPage: string) {
   const url = new URL(link);
-  if (url.origin !== "https://checkout.stripe.com" || !url.pathname.startsWith("/c/pay/") || url.username || url.password) {
+  if (url.origin !== "https://checkout.stripe.com" || url.protocol !== "https:" ||
+      url.pathname === "/" || url.pathname.startsWith("//") || url.username || url.password) {
     throw new Error("Could not open secure checkout. Check payment status in My trips.");
   }
   if (!Capacitor.isNativePlatform()) {

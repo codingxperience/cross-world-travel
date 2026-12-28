@@ -489,7 +489,11 @@ def _public(booking):
         Status.BOOKING: "Payment received. Confirming your hotel booking.",
         Status.BOOKED: "Your hotel booking is confirmed.",
         Status.REVIEW: "Payment may have been received, but the hotel booking needs staff review. Do not pay again.",
-        Status.EXPIRED: "This checkout expired. Search again for the current rate.",
+        Status.EXPIRED: (
+            "We couldn't open secure checkout. Search again for the current rate."
+            if booking.failure_reason == "checkout_unavailable"
+            else "This checkout expired. Search again for the current rate."
+        ),
     }
     return {
         "id": str(booking.pk),

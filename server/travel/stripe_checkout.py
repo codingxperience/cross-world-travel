@@ -88,12 +88,23 @@ def checkout(row, email, return_url, *, description="Travel desk quote"):
         target = urlsplit(link) if isinstance(link, str) else None
     except ValueError:
         target = None
-    if (not target or target.scheme != "https" or target.netloc != "checkout.stripe.com"
-            or len(link) > 4096 or not isinstance(identifier, str) or len(identifier) > 255
-            or not identifier.startswith("cs_test_" if row.test else "cs_live_")
-            or target.path != f"/c/pay/{identifier}" or not matches(row, session)
-            or session.get("status") != "open" or session.get("payment_status") != "unpaid"):
-        raise Unavailable("unexpected Stripe session")
+    # Stripe owns the hosted path and fragment. Only use the URL returned by
+    # the authenticated create call. Never infer the session ID from the URL.
+    if not target or target.scheme != "https" or target.netloc != "checkout.stripe.com":
+        raise Unavailable("invalid Stripe checkout origin")
+    if (not link.startswith("https://checkout.stripe.com/") or len(link) > 4096
+            or target.path in ("", "/") or target.path.startswith("//")
+            or "\\" in link or any(c.isspace() or ord(c) < 32 for c in link)):
+        raise Unavailable("invalid Stripe checkout URL")
+    if (not isinstance(identifier, str) or len(identifier) > 255
+            or not identifier.startswith("cs_test_" if row.test else "cs_live_")):
+        raise Unavailable("invalid Stripe session identifier")
+    if any(part.startswith("cs_") and part != identifier for part in target.path.split("/")):
+        raise Unavailable("conflicting Stripe session identifier")
+    if not matches(row, session):
+        raise Unavailable("Stripe checkout details mismatch")
+    if session.get("status") != "open" or session.get("payment_status") != "unpaid":
+        raise Unavailable("unexpected Stripe checkout status")
     row.stripe_session_id = identifier
     return link
 
