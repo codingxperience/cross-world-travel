@@ -1,3 +1,4 @@
+import { openCheckout } from "@/mobile/checkout";
 import { useEffect, useState, type FormEvent } from "react";
 import { Plane } from "lucide-react";
 import { ApiError, api, loadSession } from "@/mobile/api";
@@ -122,7 +123,7 @@ export function FlightCheckout({
         consent,
       });
       if (result.booking.checkoutUrl) {
-        window.location.assign(result.booking.checkoutUrl);
+        await openCheckout(result.booking.checkoutUrl, "flight-booking/" + result.booking.id);
         return;
       }
       if (["booked", "booking", "paid", "review"].includes(result.booking.status)) {
@@ -238,7 +239,7 @@ export function FlightCheckout({
             </p>
             {offer.checkoutMode === "live" && (
               <p className="flight-checkout-payment-note">
-                {copy("You’ll continue to Flutterwave to complete payment securely.", "ستنتقل إلى Flutterwave لإكمال الدفع بأمان.")}
+                {copy("You’ll continue to Stripe to complete payment securely.", "ستنتقل إلى Stripe لإكمال الدفع بأمان.")}
               </p>
             )}
           </div>
@@ -319,7 +320,7 @@ export function FlightCheckout({
           <CheckoutMethods />
           <label className="flex items-start gap-3 rounded-2xl border border-white/10 p-4 text-sm">
             <input className="mt-1 size-4 accent-orange-400" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
-            <span>{copy("I confirm these traveller details are correct and allow Cross World Travel to share them with Duffel, the airline and Flutterwave to take payment and book this flight. I have reviewed the service-fee and airline cancellation information shown above.", "أؤكد صحة بيانات المسافرين وأسمح لكروس وورلد ترافل بمشاركتها مع Duffel وشركة الطيران وFlutterwave لتحصيل الدفع وحجز الرحلة. وقد راجعت معلومات رسوم الخدمة وإلغاء شركة الطيران الموضحة أعلاه.")}</span>
+            <span>{copy("I confirm these traveller details are correct and allow Cross World Travel to share passenger details with Duffel and the airline for booking, and my contact email and payment information with Stripe for checkout. I have reviewed the service-fee and airline cancellation information shown above.", "أؤكد صحة بيانات المسافرين وأسمح لكروس وورلد ترافل بمشاركة بيانات المسافرين مع Duffel وشركة الطيران للحجز وبريدي الإلكتروني ومعلومات الدفع مع Stripe لتحصيل الدفعة. وقد راجعت معلومات رسوم الخدمة وإلغاء شركة الطيران الموضحة أعلاه.")}</span>
           </label>
           {error && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}
         </form>

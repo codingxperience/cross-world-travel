@@ -1,3 +1,4 @@
+import { openCheckout } from "@/mobile/checkout";
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from '@/mobile/api'
 import { useI18n } from '@/state/store'
@@ -64,12 +65,18 @@ export function StayBookingStatus({
     const check = async () => {
       const result = await refresh()
       attempt += 1
-      if (!active || !result || ['booked', 'review', 'expired'].includes(result.status) || attempt >= 36) return
+      if (!active || !result || ['booked', 'review', 'expired'].includes(result.status) || attempt >= 12) return
       timer = setTimeout(check, 4000)
     }
     void check()
     return () => { active = false; if (timer) clearTimeout(timer) }
   }, [refresh])
+
+  useEffect(() => {
+    const check = () => void refresh();
+    window.addEventListener("checkout-closed", check);
+    return () => window.removeEventListener("checkout-closed", check);
+  }, [refresh]);
 
   const amount = booking ? new Intl.NumberFormat(undefined, {
     style: 'currency', currency: booking.currency,
@@ -85,7 +92,7 @@ export function StayBookingStatus({
         {booking && <div className="space-y-2 border-t border-white/10 pt-3 text-sm"><p><strong>{copy('Hostel', 'النزل')}:</strong> {booking.accommodation}</p><p><strong>{copy('Destination', 'الوجهة')}:</strong> {booking.destination}</p><p><strong>{copy('Dates', 'التواريخ')}:</strong> {booking.checkIn} – {booking.checkOut}</p>{booking.dueAtAccommodationAmount && Number(booking.dueAtAccommodationAmount) > 0 && <p className="text-amber-100"><strong>{copy('Due at property', 'مستحق في مكان الإقامة')}:</strong> {new Intl.NumberFormat(undefined, { style: 'currency', currency: booking.dueAtAccommodationCurrency || booking.currency }).format(Number(booking.dueAtAccommodationAmount))}</p>}{booking.status === 'booked' && booking.bookingReference && <p><strong>{copy('Hostel reference', 'مرجع النزل')}:</strong> <bdi>{booking.bookingReference}</bdi></p>}{booking.status === 'booked' && Object.keys(booking.checkInInformation || {}).length > 0 && <div className="rounded-xl bg-white/[0.04] p-3"><strong>{copy('Check-in information', 'معلومات تسجيل الوصول')}</strong>{booking.checkInInformation.check_in_after_time && <p>{copy('Check-in after', 'تسجيل الوصول بعد')} {booking.checkInInformation.check_in_after_time}</p>}{booking.checkInInformation.check_in_before_time && <p>{copy('Check-in before', 'تسجيل الوصول قبل')} {booking.checkInInformation.check_in_before_time}</p>}{booking.checkInInformation.check_out_before_time && <p>{copy('Check-out before', 'تسجيل المغادرة قبل')} {booking.checkInInformation.check_out_before_time}</p>}</div>}{booking.status === 'booked' && booking.keyCollectionInstructions && <div className="rounded-xl bg-white/[0.04] p-3"><strong>{copy('Key collection', 'استلام المفتاح')}</strong><p className="mt-1">{booking.keyCollectionInstructions}</p></div>}</div>}
         {error && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}
         {booking?.status === 'review' && <p className="rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-sm">{copy('Do not pay again. The travel desk will reconcile the payment and hostel reservation.', 'لا تدفع مرة أخرى. سيطابق مكتب السفر الدفعة مع حجز النزل.')}</p>}
-        {booking?.status === 'open' && booking.checkoutUrl && <Button block onClick={() => window.location.assign(booking.checkoutUrl!)}>{copy('Continue to payment', 'المتابعة إلى الدفع')}</Button>}
+        {booking?.status === 'open' && booking.checkoutUrl && <Button block onClick={() => void openCheckout(booking.checkoutUrl!, "stay-booking/" + id).catch(() => setError(copy("Could not open checkout. Check your payment status.", "تعذر فتح صفحة الدفع. تحقق من حالة الدفع.")))}>{copy('Continue to payment', 'المتابعة إلى الدفع')}</Button>}
         {booking?.tripId && <Button block variant="secondary" onClick={() => onTrip(booking.tripId!)}>{copy('Open booking details', 'فتح تفاصيل الحجز')}</Button>}
         <Button block variant="ghost" loading={loading} onClick={() => void refresh()}>{copy('Check status', 'التحقق من الحالة')}</Button>
       </Card>

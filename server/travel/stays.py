@@ -11,16 +11,16 @@ from uuid import UUID
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse, HttpResponseRedirect
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
-from . import flutterwave
+from . import flutterwave, stripe_checkout
 from .api import Invalid, email_address, endpoint, fields, text
 from .models import Confirmation, DuffelStayBooking, Message, Trip
-from .payments import enabled as flutterwave_enabled, supplier_checkout_mode, test_mode, transaction_id
+from .payments import current_mode, enabled, open_checkout, supplier_matches, supplier_checkout_mode, transaction_id
 from .search import duffel_enabled
 from .security import allowance, remote
 
@@ -508,14 +508,18 @@ def _public(booking):
         "checkOut": booking.check_out.isoformat(),
         "bookingReference": booking.booking_reference or None,
         "tripId": str(booking.trip_id) if booking.trip_id else None,
-        "checkoutUrl": booking.checkout_url or None,
+        "processor": booking.processor,
+        "checkoutUrl": booking.checkout_url if (
+            booking.status == Status.OPEN and booking.processor == settings.PAYMENT_PROVIDER
+            and supplier_matches(booking) and not booking.payment_alert
+        ) else None,
     }
 
 
 @endpoint("POST", private=True)
 def start(request, data):
     booking_data = _validate_booking_data(data)
-    if not _available() or not flutterwave_enabled():
+    if not _available() or not enabled():
         raise Invalid("Online hotel booking is unavailable. Contact the travel desk.", 503)
     if not allowance("stay-booking", str(request.actor.pk), 6, 600):
         raise Invalid("Too many booking attempts. Try again later.", 429)
@@ -568,6 +572,8 @@ def start(request, data):
 
     clean = booking_data
     with transaction.atomic():
+        # Serialise concurrent first submissions even before a booking row exists.
+        get_user_model().objects.select_for_update().only("pk").get(pk=request.actor.pk)
         existing = DuffelStayBooking.objects.select_for_update().filter(
             owner=request.actor, client_id=clean["client_id"]
         ).first()
@@ -590,8 +596,6 @@ def start(request, data):
             if not same or existing.amount != amount or existing.currency != currency:
                 raise Invalid("This booking attempt has changed. Start again from the hotel results.", 409)
             result = _public(existing)
-            if existing.checkout_url:
-                result["checkoutUrl"] = existing.checkout_url
             return {"booking": result}
         booking = DuffelStayBooking.objects.create(
             owner=request.actor,
@@ -612,29 +616,30 @@ def start(request, data):
             phone=clean["phone"],
             guest_data=_encrypt({"email": contact_email, "guests": clean["guests"]}),
             test=duffel_test,
+            processor=settings.PAYMENT_PROVIDER,
             status=Status.PREPARING,
             started=timezone.now(),
         )
     try:
-        checkout_url = flutterwave.checkout(
+        checkout_url = open_checkout(
             booking,
             contact_email,
-            settings.PUBLIC_ORIGIN + reverse("flutterwave-stay-return", args=[booking.pk]),
-            description=f"Hotel stay · {booking.accommodation}",
+            "stay-return", booking.pk,
+            native=request.native,
+            description="Cross World Travel stay",
         )
-    except flutterwave.Unavailable as error:
-        logger.warning("Flutterwave Stays checkout unavailable for %s (%s)", booking.reference, error)
+    except (flutterwave.Unavailable, stripe_checkout.Unavailable) as error:
+        logger.warning("Hosted Stays checkout unavailable for %s (%s)", booking.reference, error)
         DuffelStayBooking.objects.filter(pk=booking.pk, status=Status.PREPARING).update(
             status=Status.EXPIRED, guest_data="", failure_reason="checkout_unavailable"
         )
         booking.refresh_from_db()
         return {"booking": _public(booking)}
     DuffelStayBooking.objects.filter(pk=booking.pk, status=Status.PREPARING).update(
-        status=Status.OPEN, checkout_url=checkout_url
+        status=Status.OPEN, checkout_url=checkout_url, stripe_session_id=booking.stripe_session_id
     )
     booking.refresh_from_db()
     result = _public(booking)
-    result["checkoutUrl"] = booking.checkout_url
     return {"booking": result}
 
 
@@ -670,7 +675,7 @@ def _create_booking(booking, request=None):
             return locked
         if locked.status != Status.PAID:
             return locked
-        if locked.test != settings.DUFFEL_ACCESS_TOKEN.startswith("duffel_test_") or locked.test != test_mode():
+        if locked.payment_alert or not supplier_matches(locked):
             return _review(locked, "payment_mode_changed")
         locked.status = Status.BOOKING
         locked.booking_started = timezone.now()
@@ -740,13 +745,17 @@ def _create_booking(booking, request=None):
 def _verified(booking, provider_id=None, request=None):
     if booking.status in (Status.BOOKED, Status.REVIEW):
         return booking
+    if booking.processor == "stripe":
+        booking = stripe_checkout.verify(booking)
+        if booking.status != Status.PAID:
+            return booking
     if booking.status == Status.PAID:
         return _create_booking(booking, request)
     if booking.status not in (Status.OPEN, Status.PENDING):
         return booking
     try:
         item = flutterwave.verify(booking.reference, provider_id)
-    except flutterwave.Unavailable:
+    except (flutterwave.Unavailable, stripe_checkout.Unavailable):
         raise
     if item is None or item.get("tx_ref") != booking.reference:
         return booking
@@ -779,7 +788,7 @@ def _verified(booking, provider_id=None, request=None):
                 return row
             if row.status not in (Status.OPEN, Status.PENDING):
                 return row
-            if row.test != test_mode():
+            if row.processor != "flutterwave" or not current_mode(row):
                 return _review(row, "payment_mode_changed")
             row.status = Status.PAID
             row.provider_id = actual_id
@@ -796,14 +805,12 @@ def _verified(booking, provider_id=None, request=None):
 @endpoint("POST", private=True)
 def check(request, data, booking_id):
     fields(data, ["transactionId"])
-    if not flutterwave_enabled():
-        raise Invalid("Online hotel booking is unavailable. Contact the travel desk.", 503)
     if not allowance("stay-booking-check", str(request.actor.pk), 20, 600):
         raise Invalid("Too many status checks. Try again later.", 429)
     booking = DuffelStayBooking.objects.filter(pk=booking_id, owner=request.actor).first()
     if booking is None:
         raise Invalid("Booking unavailable.", 404)
-    if booking.test != test_mode() or booking.test != settings.DUFFEL_ACCESS_TOKEN.startswith("duffel_test_"):
+    if not supplier_matches(booking):
         if booking.status in (Status.OPEN, Status.PENDING, Status.PAID):
             booking = _review(booking, "payment_mode_changed")
         return {"booking": _public(booking)}
@@ -817,7 +824,7 @@ def check(request, data, booking_id):
         raise Invalid("Payment status unavailable. Check again before paying.", 400)
     try:
         booking = _verified(booking, transaction_id(raw_transaction) if raw_transaction else None, request)
-    except flutterwave.Unavailable as error:
+    except (flutterwave.Unavailable, stripe_checkout.Unavailable) as error:
         raise Invalid("Payment status is temporarily unavailable. Check again before paying.", 503) from error
     return {"booking": _public(booking)}
 
@@ -827,11 +834,11 @@ def handle_webhook(reference, provider_id):
         booking = DuffelStayBooking.objects.filter(pk=UUID(hex=reference[5:])).first()
     except (ValueError, TypeError):
         return 200
-    if booking is None or booking.test != test_mode():
+    if booking is None or booking.processor != "flutterwave" or not current_mode(booking):
         return 200
     try:
         booking = _verified(booking, provider_id)
-    except flutterwave.Unavailable:
+    except (flutterwave.Unavailable, stripe_checkout.Unavailable):
         return 503
     return 503 if booking.status == Status.PENDING else 200
 

@@ -82,6 +82,7 @@ export type AccountDetails = {
   googleSignIn: boolean;
 };
 export type PaymentRecord = {
+  processor: "stripe" | "flutterwave";
   reference: string;
   kind: "quote" | "flight" | "stay";
   description: string;
@@ -112,6 +113,7 @@ export type AppRating = { rating: number; comment: string; updated: string };
 export type EgyptApprovalPrice = { id: number; amount: string; currency: "USD" | "GBP"; checkout: "live" | "test" | null };
 export type EgyptApprovalPrices = { prices: Partial<Record<EgyptApprovalPrice["currency"], EgyptApprovalPrice>> };
 export type QuotePayment = {
+  processor: "stripe" | "flutterwave";
   reference: string;
   status: "ready" | "preparing" | "open" | "pending" | "review" | "paid";
   paidAt: string | null;

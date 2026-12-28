@@ -117,7 +117,18 @@ class Quote(models.Model):
         ]
 
 
-class QuotePayment(models.Model):
+class PaymentRecord(models.Model):
+    # Old deployments can continue inserting Flutterwave records during migration.
+    processor = models.CharField(max_length=16, default="flutterwave", db_default="flutterwave", editable=False)
+    stripe_session_id = models.CharField(max_length=255, unique=True, null=True, editable=False)
+    stripe_payment_intent = models.CharField(max_length=255, unique=True, null=True, editable=False)
+    payment_alert = models.CharField(max_length=32, blank=True, db_default="", editable=False)
+
+    class Meta:
+        abstract = True
+
+
+class QuotePayment(PaymentRecord):
     class Status(models.TextChoices):
         READY = "ready", "Ready for payment"
         PREPARING = "preparing", "Preparing checkout"
@@ -132,7 +143,7 @@ class QuotePayment(models.Model):
     currency = models.CharField(max_length=3)
     test = models.BooleanField(default=False, editable=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.READY)
-    checkout_url = models.URLField(max_length=500, blank=True)
+    checkout_url = models.URLField(max_length=4096, blank=True)
     provider_id = models.PositiveBigIntegerField(null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     started = models.DateTimeField(null=True, blank=True)
@@ -144,8 +155,15 @@ class QuotePayment(models.Model):
             models.CheckConstraint(condition=Q(amount__gt=0), name="payment_positive"),
             models.UniqueConstraint(fields=["test", "provider_id"], name="payment_provider_transaction"),
             models.CheckConstraint(
-                condition=(Q(status="paid", paid_at__isnull=False, provider_id__isnull=False)
-                           | (~Q(status="paid") & Q(paid_at__isnull=True, provider_id__isnull=True))),
+                condition=(
+                    Q(status="paid", paid_at__isnull=False) & (
+                        Q(processor="flutterwave", provider_id__isnull=False, stripe_payment_intent__isnull=True)
+                        | Q(processor="stripe", stripe_session_id__isnull=False,
+                            stripe_payment_intent__isnull=False, provider_id__isnull=True)
+                    )
+                    | (~Q(status="paid") & Q(paid_at__isnull=True, provider_id__isnull=True,
+                                              stripe_payment_intent__isnull=True))
+                ),
                 name="payment_verified_fields",
             ),
         ]
@@ -155,7 +173,7 @@ class QuotePayment(models.Model):
         return f"cwt-{self.pk.hex}"
 
 
-class DuffelFlightBooking(models.Model):
+class DuffelFlightBooking(PaymentRecord):
     class Status(models.TextChoices):
         READY = "ready", "Ready for payment"
         PREPARING = "preparing", "Preparing checkout"
@@ -183,7 +201,7 @@ class DuffelFlightBooking(models.Model):
     journey = models.JSONField()
     test = models.BooleanField(default=False, editable=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.READY)
-    checkout_url = models.URLField(max_length=500, blank=True)
+    checkout_url = models.URLField(max_length=4096, blank=True)
     provider_id = models.PositiveBigIntegerField(null=True, blank=True)
     duffel_order_id = models.CharField(max_length=64, blank=True)
     booking_reference = models.CharField(max_length=32, blank=True)
@@ -213,7 +231,7 @@ class DuffelFlightBooking(models.Model):
         return f"cwtf-{self.pk.hex}"
 
 
-class DuffelStayBooking(models.Model):
+class DuffelStayBooking(PaymentRecord):
     class Status(models.TextChoices):
         PREPARING = "preparing", "Preparing checkout"
         OPEN = "open", "Checkout open"
@@ -251,7 +269,7 @@ class DuffelStayBooking(models.Model):
     guest_data = models.TextField()
     test = models.BooleanField(default=False, editable=False)
     status = models.CharField(max_length=10, choices=Status.choices)
-    checkout_url = models.URLField(max_length=500, blank=True)
+    checkout_url = models.URLField(max_length=4096, blank=True)
     provider_id = models.PositiveBigIntegerField(null=True, blank=True)
     duffel_booking_id = models.CharField(max_length=64, blank=True)
     booking_reference = models.CharField(max_length=64, blank=True)

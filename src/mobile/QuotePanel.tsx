@@ -1,3 +1,4 @@
+import { openCheckout } from "@/mobile/checkout";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, CircleCheck, LockKeyhole } from "lucide-react";
 import { api, type Detail, type QuotePayment } from "./api";
@@ -10,8 +11,8 @@ type PaymentResponse = { payment: QuotePayment; checkoutUrl?: string; result?: R
 
 const feedback: Record<Result, [string, string]> = {
   received: ["", ""],
-  pending: ["Flutterwave is still processing your payment. Check again shortly.", "لا يزال Flutterwave يعالج دفعتك. تحقق مرة أخرى بعد قليل."],
-  unconfirmed: ["Flutterwave hasn't confirmed a payment. If your account was debited, check again before paying.", "لم يؤكد Flutterwave استلام دفعة. إذا خُصم المبلغ من حسابك، فتحقق مجدداً قبل الدفع."],
+  pending: ["Your payment is still processing. Check again shortly.", "لا تزال دفعتك قيد المعالجة. تحقق مرة أخرى بعد قليل."],
+  unconfirmed: ["Payment hasn't been confirmed. If your account was debited, check again before paying.", "لم يتم تأكيد استلام دفعة. إذا خُصم المبلغ من حسابك، فتحقق مجدداً قبل الدفع."],
   review: ["The travel desk needs to check this payment. Share the payment reference with them.", "يحتاج مكتب السفر إلى مراجعة هذه الدفعة. شارك معه مرجع الدفع."],
 };
 
@@ -64,7 +65,7 @@ export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paym
         ? { quoteId: quote.id }
         : { transactionId: "" });
       if (reply.checkoutUrl) {
-        window.location.assign(reply.checkoutUrl);
+        await openCheckout(reply.checkoutUrl, "trip/" + route.split("/").pop());
         return;
       }
       setChecked(reply.payment);
@@ -77,9 +78,15 @@ export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paym
     }
   }
 
+  useEffect(() => {
+    const check = () => void act("check");
+    window.addEventListener("checkout-closed", check);
+    return () => window.removeEventListener("checkout-closed", check);
+  });
+
   const paid = payment?.status === "paid";
   const pending = payment?.status === "pending" || payment?.status === "preparing";
-  const canStart = payment?.available && !quote.expired && !confirmed && (payment.status === "ready" || payment.status === "open");
+  const canStart = payment?.processor === "stripe" && payment.available && !quote.expired && !confirmed && (payment.status === "ready" || payment.status === "open");
   const canCheck = payment?.available && payment.status !== "ready" && !paid;
   const locked = busy || operation !== null;
 
@@ -123,7 +130,7 @@ export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paym
               <CheckoutMethods compact />
               <button type="button" className="primary flex items-center justify-center gap-2" disabled={locked} onClick={() => void act("start")}>
                 <LockKeyhole aria-hidden className="size-4" />
-                {payment.status === "open" ? t("Resume Flutterwave checkout", "متابعة الدفع عبر Flutterwave") : t("Continue to Flutterwave", "المتابعة إلى Flutterwave")}
+                {payment.status === "open" ? t("Resume Stripe checkout", "متابعة الدفع عبر Stripe") : t("Continue to Stripe", "المتابعة إلى Stripe")}
                 <ArrowUpRight aria-hidden className="size-4" />
               </button>
               <small>{approval

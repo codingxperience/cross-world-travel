@@ -258,6 +258,7 @@ class ServiceSearchTests(TestCase):
         self.assertEqual(FlightTicket.objects.get().nationality, "SD")
 
     @override_settings(
+        PAYMENT_PROVIDER="flutterwave",
         FLUTTERWAVE_ENABLED=True, FLUTTERWAVE_SECRET_KEY="FLWSECK_TEST-qa",
         FLUTTERWAVE_WEBHOOK_SECRET="local-test", FLUTTERWAVE_CURRENCIES={"USD"},
     )
@@ -326,6 +327,7 @@ class ServiceSearchTests(TestCase):
             self.assertContains(result, expected, status_code=400)
         self.assertFalse(Trip.objects.exists())
     @override_settings(
+        PAYMENT_PROVIDER="flutterwave",
         FLUTTERWAVE_ENABLED=True, FLUTTERWAVE_SECRET_KEY="FLWSECK_TEST-qa",
         FLUTTERWAVE_WEBHOOK_SECRET="local-test", FLUTTERWAVE_CURRENCIES={"USD"},
     )

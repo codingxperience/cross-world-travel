@@ -19,6 +19,15 @@ GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
 GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
 GOOGLE_SIGN_IN = bool(GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET)
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
+# New sessions can only be enabled on Stripe. Legacy credentials are for reconciliation.
+PAYMENT_PROVIDER = "stripe" if os.environ.get("PAYMENT_PROVIDER", "stripe").strip().lower() == "stripe" else "disabled"
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+STRIPE_MODE = os.environ.get("STRIPE_MODE", "test").strip().lower()
+STRIPE_CURRENCIES = frozenset(
+    code.strip().upper() for code in os.environ.get("STRIPE_CURRENCIES", "GBP,USD").split(",")
+    if code.strip()
+)
 FLUTTERWAVE_SECRET_KEY = os.environ.get("FLUTTERWAVE_SECRET_KEY", "").strip()
 FLUTTERWAVE_WEBHOOK_SECRET = os.environ.get("FLUTTERWAVE_WEBHOOK_SECRET", "").strip()
 FLUTTERWAVE_ENABLED = os.environ.get("FLUTTERWAVE_ENABLED") == "1"

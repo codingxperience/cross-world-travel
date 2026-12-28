@@ -369,7 +369,7 @@ def booked_stay(trip):
 def detail(request, data, trip_id):
     trip = owned(request, trip_id)
     quote = trip.quotes.order_by("-created", "-pk").first()
-    payment = None if request.native else quote_payment(quote)
+    payment = quote_payment(quote)
     applicant = (
         EgyptApprovalApplication.objects.filter(trip=trip)
         .values("applicant", "passport_number").first()
@@ -568,7 +568,7 @@ def approval_price(request, data):
                 "id": price.pk,
                 "amount": str(price.amount),
                 "currency": currency,
-                "checkout": None if request.native else online_payment_mode(currency),
+                "checkout": online_payment_mode(currency),
             }
     # Keep the original single-price response for clients that haven't updated
     # yet; current clients use the explicit per-currency map.

@@ -97,7 +97,7 @@ function History({ openTrip }: { openTrip: (id: string) => void }) {
             title={<span dir="auto">{payment.description || fallback[payment.kind]}</span>}
             subtitle={
               <>
-                {shortDate(payment.at.slice(0, 10), arabic)} · <bdi dir="ltr">{payment.reference}</bdi>
+                {payment.processor === "stripe" ? "Stripe" : "Flutterwave"} · {shortDate(payment.at.slice(0, 10), arabic)} · <bdi dir="ltr">{payment.reference}</bdi>
               </>
             }
             trailing={
@@ -117,7 +117,7 @@ function History({ openTrip }: { openTrip: (id: string) => void }) {
   );
 }
 
-/** How payment works, honestly: Flutterwave hosted checkout, no stored cards, and the traveller's payment history. */
+/** How payment works, honestly: Stripe hosted checkout, no stored cards, and the traveller's payment history. */
 export function PaymentMethods({ signedIn, signIn, openTrip }: {
   /** Null while the session is still loading. */
   signedIn: boolean | null;
@@ -137,8 +137,8 @@ export function PaymentMethods({ signedIn, signIn, openTrip }: {
         <Card className="p-5">
           <ol>
             <Step index={1} title={t("Accept your quote", "اقبل عرض السعر")} body={t("Open the trip and accept the price the travel desk sent you.", "افتح الرحلة واقبل السعر الذي أرسله مكتب السفر.")} />
-            <Step index={2} title={t("Pay securely", "ادفع بأمان")} body={t("Continue to Flutterwave and choose how you’d like to pay.", "تابع إلى Flutterwave واختر طريقة الدفع المناسبة لك.")} />
-            <Step index={3} title={t("Booking confirmed", "تأكيد الحجز")} body={t("Once payment is verified, your confirmation appears in My trips.", "بعد التحقق من الدفع، يظهر تأكيد الحجز في رحلاتي.")} />
+            <Step index={2} title={t("Pay securely", "ادفع بأمان")} body={t("Continue to Stripe and choose how you’d like to pay.", "تابع إلى Stripe واختر طريقة الدفع المناسبة لك.")} />
+            <Step index={3} title={t("Booking confirmed", "تأكيد الحجز")} body={t("Check My trips for supplier confirmation after payment. A payment receipt alone does not confirm a booking.", "تحقق من تأكيد المورّد في رحلاتي بعد الدفع. إيصال الدفع وحده لا يؤكد الحجز.")} />
           </ol>
         </Card>
       </section>

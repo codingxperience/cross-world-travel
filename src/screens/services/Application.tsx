@@ -1,3 +1,4 @@
+import { openCheckout } from "@/mobile/checkout";
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, Check, FileText, IdCard, ImageIcon, LockKeyhole, CloudUpload, UserRound } from 'lucide-react'
@@ -221,7 +222,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
             await api(route + '/accept', { quoteId: quote.id })
             const payment = await api<{ checkoutUrl?: string }>(route + '/payment/start', { quoteId: quote.id })
             if (payment.checkoutUrl) {
-              window.location.assign(payment.checkoutUrl)
+              await openCheckout(payment.checkoutUrl, "trip/" + result.id)
               return
             }
           }
@@ -549,7 +550,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                       ? price?.checkout === 'test'
                         ? L({ en: 'Test checkout. No money is collected.', ar: 'دفع تجريبي. لن يُحصّل أي مبلغ.' })
                         : price?.checkout
-                          ? L({ en: 'Pay this service fee securely on Flutterwave.', ar: 'ادفع رسوم الخدمة بأمان عبر Flutterwave.' })
+                          ? L({ en: 'Pay this service fee securely on Stripe.', ar: 'ادفع رسوم الخدمة بأمان عبر Stripe.' })
                           : L({ en: 'The travel desk will send payment instructions.', ar: 'سيرسل مكتب السفر تعليمات الدفع.' })
                       : priceData
                         ? L({ en: 'The travel desk will send a quote for your application.', ar: 'سيرسل مكتب السفر عرض سعر لطلبك.' })

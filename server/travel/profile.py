@@ -113,7 +113,7 @@ def journey_route(journey):
 
 @endpoint("GET", private=True)
 def payments(request, data):
-    """Payments that reached Flutterwave, newest first. Unstarted or expired checkouts are omitted."""
+    """Payments that reached hosted checkout, newest first. Unstarted or expired checkouts are omitted."""
     user = request.actor
     rows = []
     for payment in (
@@ -140,7 +140,8 @@ def payment_row(record, kind, description, service, trip_id):
         "service": service,
         "amount": str(record.amount),
         "currency": record.currency,
-        "status": "paid" if record.status in PAID else record.status,
+        "processor": record.processor,
+        "status": "review" if record.payment_alert else ("paid" if record.status in PAID else record.status),
         "test": record.test,
         "at": record.paid_at or record.started or record.created,
         "tripId": str(trip_id) if trip_id else None,

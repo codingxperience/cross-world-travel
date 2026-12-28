@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from . import flutterwave
+from . import flutterwave, stripe_checkout
 from .api import Invalid, endpoint, fields
 from .models import Confirmation, QuotePayment, Trip
 from .security import allowance
@@ -27,31 +27,63 @@ Status = QuotePayment.Status
 
 
 def installed():
-    return settings.FLUTTERWAVE_ENABLED
+    return settings.PAYMENT_PROVIDER == "stripe" or settings.FLUTTERWAVE_ENABLED or stripe_checkout.enabled()
 
 
-def enabled():
+def enabled(processor=None):
+    processor = processor or settings.PAYMENT_PROVIDER
+    if processor == "stripe":
+        return stripe_checkout.enabled()
     return bool(
-        installed()
+        processor == "flutterwave" and settings.FLUTTERWAVE_ENABLED
         and settings.FLUTTERWAVE_SECRET_KEY.startswith(("FLWSECK_TEST-", "FLWSECK-"))
         and settings.FLUTTERWAVE_WEBHOOK_SECRET
     )
 
 
-def test_mode():
+def test_mode(processor=None):
+    if (processor or settings.PAYMENT_PROVIDER) == "stripe":
+        return settings.STRIPE_MODE == "test"
     return settings.FLUTTERWAVE_SECRET_KEY.startswith("FLWSECK_TEST")
+
+
+def currencies():
+    if settings.PAYMENT_PROVIDER == "stripe":
+        return settings.STRIPE_CURRENCIES & stripe_checkout.CURRENCIES
+    return settings.FLUTTERWAVE_CURRENCIES
+
+
+def current_mode(row):
+    return enabled(row.processor) and row.test == test_mode(row.processor)
+
+
+def supplier_matches(row):
+    token = settings.DUFFEL_ACCESS_TOKEN
+    return current_mode(row) and token.startswith("duffel_test_" if row.test else "duffel_live_")
+
+
+def open_checkout(row, email, route, pk, *, native=False, **kwargs):
+    if row.processor != settings.PAYMENT_PROVIDER or not current_mode(row) or row.currency not in currencies():
+        raise Invalid("Online payment is unavailable. Contact the travel desk.", 503)
+    provider = stripe_checkout if row.processor == "stripe" else flutterwave
+    return_url = settings.PUBLIC_ORIGIN + reverse(f"{row.processor}-{route}", args=[pk])
+    if native and row.processor == "stripe":
+        return_url = settings.PUBLIC_ORIGIN + reverse("stripe-device-return")
+    return provider.checkout(row, email, return_url, **kwargs)
 
 
 def summary(payment):
     status = payment.status
     if status == Status.PREPARING and payment.started < timezone.now() - timedelta(minutes=2):
         status = Status.REVIEW
-    return {"reference": payment.reference, "status": status, "paidAt": payment.paid_at,
-            "test": payment.test, "available": enabled() and payment.test == test_mode()}
+    processor = settings.PAYMENT_PROVIDER if status == Status.READY else payment.processor
+    return {"reference": payment.reference, "status": Status.REVIEW if payment.payment_alert else status,
+            "paidAt": payment.paid_at, "processor": processor, "test": payment.test,
+            "available": enabled(processor) and payment.test == test_mode(processor) and not payment.payment_alert}
 
 
 def quote_payment(quote):
-    if not installed() or quote is None:
+    if quote is None:
         return None
     return QuotePayment.objects.filter(quote=quote).first()
 
@@ -59,12 +91,13 @@ def quote_payment(quote):
 def add_online_payment(quote):
     if online_payment_mode(quote.currency):
         QuotePayment.objects.create(
-            quote=quote, amount=quote.amount, currency=quote.currency, test=test_mode()
+            quote=quote, amount=quote.amount, currency=quote.currency, test=test_mode(),
+            processor=settings.PAYMENT_PROVIDER,
         )
 
 
 def online_payment_mode(currency):
-    if not enabled() or currency not in settings.FLUTTERWAVE_CURRENCIES:
+    if not enabled() or currency not in currencies():
         return None
     return "test" if test_mode() else "live"
 
@@ -76,7 +109,7 @@ def flight_checkout_mode(currency, duffel_test):
 def flight_checkout_unavailable_reason(currency, duffel_test):
     if not enabled():
         return "payments"
-    if currency not in settings.FLUTTERWAVE_CURRENCIES:
+    if currency not in currencies():
         return "currency"
     if bool(duffel_test) != test_mode():
         return "mode"
@@ -119,7 +152,9 @@ def begin(request, data, trip_id):
         payment = QuotePayment.objects.select_for_update().filter(quote=quote).first()
         if payment is None:
             raise Invalid("Online payment is unavailable for this quote.", 409)
-        if payment.test != test_mode():
+        if payment.status == Status.READY:
+            payment.processor = settings.PAYMENT_PROVIDER
+        if payment.processor != settings.PAYMENT_PROVIDER or not current_mode(payment) or payment.payment_alert:
             raise Invalid("Payment mode has changed. Contact the travel desk.", 409)
         if payment.status == Status.PAID:
             return {"payment": summary(payment)}
@@ -127,7 +162,7 @@ def begin(request, data, trip_id):
             raise Invalid("This quote can no longer be paid online. Contact the travel desk.", 409)
         if payment.status not in (Status.READY, Status.OPEN):
             return {"payment": summary(payment)}
-        if payment.currency not in settings.FLUTTERWAVE_CURRENCIES:
+        if payment.currency not in currencies():
             raise Invalid("Online payment is unavailable in the quoted currency.", 409)
         if payment.amount != quote.amount or payment.currency != quote.currency:
             raise Invalid("The quote needs review before payment. Contact the travel desk.", 409)
@@ -135,12 +170,12 @@ def begin(request, data, trip_id):
         if not resume:
             payment.status = Status.PREPARING
             payment.started = timezone.now()
-            payment.save(update_fields=["status", "started"])
+            payment.save(update_fields=["status", "started", "processor"])
 
     if resume:
         try:
             verified(payment)
-        except flutterwave.Unavailable as error:
+        except (flutterwave.Unavailable, stripe_checkout.Unavailable) as error:
             raise Invalid("Payment status is temporarily unavailable. Check again before paying.", 503) from error
         payment.refresh_from_db()
         response = {"payment": summary(payment)}
@@ -149,18 +184,16 @@ def begin(request, data, trip_id):
         return response
 
     try:
-        link = flutterwave.checkout(
-            payment,
-            request.actor.email,
-            settings.PUBLIC_ORIGIN + reverse("flutterwave-return", args=[trip.pk]),
-        )
-    except flutterwave.Unavailable as error:
-        logger.warning("Flutterwave checkout unavailable for %s (%s)", payment.reference, error)
+        link = open_checkout(payment, request.actor.email, "return", trip.pk, native=request.native)
+    except (flutterwave.Unavailable, stripe_checkout.Unavailable) as error:
+        logger.warning("Hosted checkout unavailable for %s (%s)", payment.reference, error)
         QuotePayment.objects.filter(pk=payment.pk, status=Status.PREPARING).update(status=Status.REVIEW)
         payment.refresh_from_db()
         return {"payment": summary(payment)}
 
-    QuotePayment.objects.filter(pk=payment.pk, status=Status.PREPARING).update(status=Status.OPEN, checkout_url=link)
+    QuotePayment.objects.filter(pk=payment.pk, status=Status.PREPARING).update(
+        status=Status.OPEN, checkout_url=link, stripe_session_id=payment.stripe_session_id,
+    )
     payment.refresh_from_db()
     result = {"payment": summary(payment)}
     if payment.status == Status.OPEN:
@@ -174,6 +207,15 @@ def transaction_id(value):
 
 
 def verified(payment, provider_id=None):
+    if not current_mode(payment):
+        raise Invalid("Payment mode has changed. Contact the travel desk.", 409)
+    if payment.payment_alert:
+        return "review"
+    if payment.processor == "stripe":
+        row = stripe_checkout.verify(payment)
+        return {Status.PAID: "received", Status.PENDING: "pending", Status.REVIEW: "review"}.get(
+            row.status, "unconfirmed"
+        )
     if payment.status in (Status.READY, Status.PAID):
         return "received" if payment.status == Status.PAID else "unconfirmed"
     item = flutterwave.verify(payment.reference, provider_id)
@@ -200,17 +242,17 @@ def verified(payment, provider_id=None):
         and item.get("currency") == payment.currency
     ):
         logger.warning("Flutterwave verification mismatch for %s", payment.reference)
-        QuotePayment.objects.filter(pk=payment.pk).exclude(status=Status.PAID).update(status=Status.REVIEW)
+        QuotePayment.objects.filter(pk=payment.pk, processor="flutterwave").exclude(status=Status.PAID).update(status=Status.REVIEW)
         payment.refresh_from_db()
         return "received" if payment.status == Status.PAID else "review"
     try:
         with transaction.atomic():
-            QuotePayment.objects.filter(pk=payment.pk).exclude(status=Status.PAID).update(
+            QuotePayment.objects.filter(pk=payment.pk, processor="flutterwave").exclude(status=Status.PAID).update(
                 status=Status.PAID, provider_id=actual_id, paid_at=timezone.now(), checkout_url="",
             )
     except IntegrityError:
         logger.warning("Flutterwave transaction already recorded for %s", payment.reference)
-        QuotePayment.objects.filter(pk=payment.pk).exclude(status=Status.PAID).update(status=Status.REVIEW)
+        QuotePayment.objects.filter(pk=payment.pk, processor="flutterwave").exclude(status=Status.PAID).update(status=Status.REVIEW)
     payment.refresh_from_db()
     return "received" if payment.status == Status.PAID else "review"
 
@@ -218,8 +260,6 @@ def verified(payment, provider_id=None):
 @endpoint("POST", private=True)
 def check(request, data, trip_id):
     fields(data, ["transactionId"])
-    if not enabled():
-        raise Invalid("Online payment is unavailable. Contact the travel desk.", 503)
     if not allowance("payment-check", str(request.actor.pk), 12, 600):
         raise Invalid("Too many attempts. Try again later.", 429)
     payment = QuotePayment.objects.filter(
@@ -227,11 +267,11 @@ def check(request, data, trip_id):
     ).first()
     if payment is None:
         raise Invalid("Payment unavailable.", 404)
-    if payment.test != test_mode():
+    if not current_mode(payment):
         raise Invalid("Payment mode has changed. Contact the travel desk.", 409)
     try:
         result = verified(payment, transaction_id(data["transactionId"]))
-    except flutterwave.Unavailable as error:
+    except (flutterwave.Unavailable, stripe_checkout.Unavailable) as error:
         raise Invalid("Payment status is temporarily unavailable. Check again before paying.", 503) from error
     return {"payment": summary(payment), "result": result}
 
@@ -251,7 +291,7 @@ def return_to_trip(request, trip_id):
 @require_POST
 def webhook(request):
     secret = settings.FLUTTERWAVE_WEBHOOK_SECRET
-    if not enabled() or not hmac.compare_digest(request.headers.get("verif-hash", "").encode(), secret.encode()):
+    if not enabled("flutterwave") or not hmac.compare_digest(request.headers.get("verif-hash", "").encode(), secret.encode()):
         return HttpResponse(status=401)
     try:
         body = request.body
@@ -282,11 +322,11 @@ def webhook(request):
     if not re.fullmatch(r"cwt-[a-f0-9]{32}", ref):
         return HttpResponse(status=200)
     payment = QuotePayment.objects.filter(pk=UUID(hex=ref[4:])).first()
-    if payment is None or payment.test != test_mode():
+    if payment is None or payment.processor != "flutterwave" or not current_mode(payment):
         return HttpResponse(status=200)
     try:
         result = verified(payment, provider_id)
-    except flutterwave.Unavailable:
+    except (flutterwave.Unavailable, stripe_checkout.Unavailable):
         return HttpResponse(status=503)
     return HttpResponse(status=503 if result in ("pending", "unconfirmed") else 200)
 

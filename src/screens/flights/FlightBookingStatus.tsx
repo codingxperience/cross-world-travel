@@ -1,3 +1,4 @@
+import { openCheckout } from "@/mobile/checkout";
 import { useCallback, useEffect, useState } from "react";
 import { FlightDocument } from "@/mobile/FlightDocument";
 import { ApiError, api } from "@/mobile/api";
@@ -60,11 +61,17 @@ export function FlightBookingStatus({
     const check = async () => {
       const result = await refresh();
       attempt += 1;
-      if (!active || !result || ["booked", "review", "expired", "ready"].includes(result.status) || attempt >= 36) return;
+      if (!active || !result || ["booked", "review", "expired", "ready"].includes(result.status) || attempt >= 12) return;
       timer = setTimeout(check, 4000);
     };
     void check();
     return () => { active = false; if (timer) clearTimeout(timer); };
+  }, [refresh]);
+
+  useEffect(() => {
+    const check = () => void refresh();
+    window.addEventListener("checkout-closed", check);
+    return () => window.removeEventListener("checkout-closed", check);
   }, [refresh]);
 
   const amount = booking ? new Intl.NumberFormat(undefined, {
@@ -107,7 +114,7 @@ export function FlightBookingStatus({
           </p>
         )}
         {booking?.status === "open" && booking.checkoutUrl && (
-          <Button block onClick={() => window.location.assign(booking.checkoutUrl!)}>
+          <Button block onClick={() => void openCheckout(booking.checkoutUrl!, "flight-booking/" + id).catch(() => setError(copy("Could not open checkout. Check your payment status.", "تعذر فتح صفحة الدفع. تحقق من حالة الدفع.")))}>
             {copy("Continue to payment", "المتابعة إلى الدفع")}
           </Button>
         )}

@@ -1,3 +1,4 @@
+import { openCheckout } from "@/mobile/checkout";
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, CalendarDays, Check, Coffee, Dumbbell, MapPin, Mountain, Search, Sparkles, Star, Users, WavesHorizontal, Wifi, type LucideIcon } from 'lucide-react'
@@ -519,7 +520,7 @@ function StayGuestForm({ stay, rate, query, initialDraft, onSignIn, onClose }: {
         consent,
       })
       if (response.booking.status === 'open' && response.booking.checkoutUrl) {
-        window.location.assign(response.booking.checkoutUrl)
+        await openCheckout(response.booking.checkoutUrl, "stay-booking/" + response.booking.id)
       } else {
         window.location.hash = `stay-booking/${response.booking.id}`
       }

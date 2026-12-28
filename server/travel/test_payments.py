@@ -17,6 +17,7 @@ CHECKOUT = "https://checkout.flutterwave.com/v3/hosted/pay/testing-only"
 
 
 @override_settings(
+    PAYMENT_PROVIDER="flutterwave",
     FLUTTERWAVE_ENABLED=True,
     FLUTTERWAVE_SECRET_KEY="FLWSECK_TEST-example",
     FLUTTERWAVE_WEBHOOK_SECRET="webhook-test-only",

@@ -33,7 +33,7 @@ from .models import (
     TripPassportPhoto,
     TripStatusUpdate,
 )
-from .payments import add_online_payment, enabled as payments_enabled, installed as payments_installed, quote_payment, test_mode
+from .payments import add_online_payment, currencies as payment_currencies, enabled as payments_enabled, installed as payments_installed, quote_payment, test_mode
 from .request_status import APPLICATION_SERVICES, reference, reference_prefix, stage_choices
 
 admin.site.site_header = "Cross World · Travel desk"
@@ -79,13 +79,14 @@ class QuoteAdmin(ImmutableAdmin):
         if quote and not quote._state.adding:
             payment = quote_payment(quote)
             if payment:
-                return "Flutterwave test checkout" if payment.test else "Flutterwave checkout"
+                processor = settings.PAYMENT_PROVIDER if payment.status == "ready" else payment.processor
+                return processor.title() + (" test checkout" if payment.test else " checkout")
             return "Arranged through the travel desk"
         if payments_enabled():
-            currencies = ", ".join(sorted(settings.FLUTTERWAVE_CURRENCIES))
+            currencies = ", ".join(sorted(payment_currencies()))
             if test_mode():
-                return f"New {currencies} quotes automatically include Flutterwave test checkout. Use a test request. No money is collected."
-            return f"New {currencies} quotes automatically include Flutterwave checkout. Other currencies are arranged through the desk."
+                return f"New {currencies} quotes automatically include {settings.PAYMENT_PROVIDER.title()} test checkout. Use a test request. No money is collected."
+            return f"New {currencies} quotes automatically include {settings.PAYMENT_PROVIDER.title()} checkout. Other currencies are arranged through the desk."
         return "Arranged through the travel desk"
 
     def save_model(self, request, obj, form, change):
@@ -143,11 +144,11 @@ class EgyptApprovalPriceAdmin(ImmutableAdmin):
 
 @admin.register(QuotePayment)
 class PaymentAdmin(ImmutableAdmin):
-    list_display = ["reference", "travel_request", "amount", "currency", "test", "status", "paid_at"]
-    list_filter = ["test", "status", "currency"]
-    readonly_fields = ["reference", "quote", "amount", "currency", "test", "status", "provider_id", "created", "started", "paid_at"]
+    list_display = ["reference", "processor", "payment_alert", "travel_request", "amount", "currency", "test", "status", "paid_at"]
+    list_filter = ["processor", "test", "status", "payment_alert", "currency"]
+    readonly_fields = ["reference", "processor", "stripe_session_id", "payment_alert", "quote", "amount", "currency", "test", "status", "provider_id", "stripe_payment_intent", "created", "started", "paid_at"]
     fields = readonly_fields
-    search_fields = ["=id", "quote__trip__owner__email", "quote__trip__destination"]
+    search_fields = ["=id", "=stripe_session_id", "=stripe_payment_intent", "quote__trip__owner__email", "quote__trip__destination"]
     list_select_related = ["quote__trip"]
 
     @admin.display(description="Travel request")
@@ -169,15 +170,15 @@ class PaymentAdmin(ImmutableAdmin):
 
 @admin.register(DuffelFlightBooking)
 class DuffelFlightBookingAdmin(ImmutableAdmin):
-    list_display = ["reference", "traveller", "route", "customer_total", "supplier_cost", "agency_fee", "currency", "test", "status", "provider_id", "duffel_order_id", "booking_reference", "created"]
-    list_filter = ["test", "status", "currency"]
+    list_display = ["reference", "processor", "payment_alert", "traveller", "route", "customer_total", "supplier_cost", "agency_fee", "currency", "test", "status", "provider_id", "stripe_payment_intent", "duffel_order_id", "booking_reference", "created"]
+    list_filter = ["processor", "test", "status", "payment_alert", "currency"]
     readonly_fields = [
-        "reference", "traveller", "trip", "offer_id", "amount", "supplier_amount", "service_fee", "currency", "test",
-        "status", "provider_id", "duffel_order_id", "booking_reference", "supplier",
+        "reference", "processor", "stripe_session_id", "payment_alert", "traveller", "trip", "offer_id", "amount", "supplier_amount", "service_fee", "currency", "test",
+        "status", "provider_id", "stripe_payment_intent", "duffel_order_id", "booking_reference", "supplier",
         "itinerary", "failure_reason", "created", "started", "paid_at", "booked_at",
     ]
     fields = readonly_fields
-    search_fields = ["=id", "=provider_id", "owner__email", "trip__destination", "booking_reference", "duffel_order_id"]
+    search_fields = ["=id", "=stripe_session_id", "=stripe_payment_intent", "=provider_id", "owner__email", "trip__destination", "booking_reference", "duffel_order_id"]
     list_select_related = ["owner", "trip"]
 
     @admin.display(description="Reference")
@@ -216,18 +217,18 @@ class DuffelFlightBookingAdmin(ImmutableAdmin):
 
 @admin.register(DuffelStayBooking)
 class DuffelStayBookingAdmin(ImmutableAdmin):
-    list_display = ["reference", "traveller", "accommodation", "customer_total", "due_at_property", "currency", "test", "status", "provider_id", "duffel_booking_id", "booking_reference", "created"]
-    list_filter = ["test", "status", "currency"]
+    list_display = ["reference", "processor", "payment_alert", "traveller", "accommodation", "customer_total", "due_at_property", "currency", "test", "status", "provider_id", "stripe_payment_intent", "duffel_booking_id", "booking_reference", "created"]
+    list_filter = ["processor", "test", "status", "payment_alert", "currency"]
     readonly_fields = [
-        "reference", "traveller", "trip", "search_result_id", "rate_id", "quote_id",
+        "reference", "processor", "stripe_session_id", "payment_alert", "traveller", "trip", "search_result_id", "rate_id", "quote_id",
         "accommodation", "destination", "check_in", "check_out", "adults", "rooms",
         "amount", "due_at_accommodation_amount", "due_at_accommodation_currency", "currency",
         "check_in_information", "key_collection_instructions",
-        "test", "status", "provider_id", "duffel_booking_id", "booking_reference",
+        "test", "status", "provider_id", "stripe_payment_intent", "duffel_booking_id", "booking_reference",
         "failure_reason", "created", "started", "paid_at", "booked_at",
     ]
     fields = readonly_fields
-    search_fields = ["=id", "=provider_id", "owner__email", "trip__destination", "accommodation", "booking_reference", "duffel_booking_id"]
+    search_fields = ["=id", "=stripe_session_id", "=stripe_payment_intent", "=provider_id", "owner__email", "trip__destination", "accommodation", "booking_reference", "duffel_booking_id"]
     list_select_related = ["owner", "trip"]
 
     @admin.display(description="Payment reference")
@@ -613,8 +614,8 @@ class ConfirmationForm(forms.ModelForm):
         payment = quote_payment(quote)
         if payment and payment.test:
             raise forms.ValidationError("A test payment cannot confirm a supplier booking.")
-        if payment and payment.status != QuotePayment.Status.PAID:
-            raise forms.ValidationError("Wait for Flutterwave to verify payment before recording the confirmation.")
+        if payment and (payment.status != QuotePayment.Status.PAID or payment.payment_alert):
+            raise forms.ValidationError("Verify payment and resolve any payment alerts before recording the confirmation.")
         return trip
 
 

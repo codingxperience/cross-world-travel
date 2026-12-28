@@ -18,6 +18,7 @@ from . import (
     search,
     discovery,
     stays,
+    stripe_checkout,
     trips,
 )
 from .deployment import redirect_legacy_page
@@ -77,6 +78,8 @@ endpoints = [
     ("trips/<uuid:trip_id>", trips.detail),
     ("trips/<uuid:trip_id>/flight-document", flight_documents.confirmation_pdf),
     ("trips/<uuid:trip_id>/accept", trips.accept),
+    ("trips/<uuid:trip_id>/payment/start", payments.begin),
+    ("trips/<uuid:trip_id>/payment/check", payments.check),
     ("trips/<uuid:trip_id>/messages", trips.message),
     ("trips/<uuid:trip_id>/messages/media", trips.send_message_media),
     ("trips/<uuid:trip_id>/messages/<int:message_id>/media", trips.get_message_media),
@@ -85,15 +88,17 @@ endpoints = [
 ]
 
 # Device requests reject cookies and authenticate with an explicitly attached bearer token.
-web = [path(route, view) for route, view in endpoints] + [
-    path("trips/<uuid:trip_id>/payment/start", payments.begin),
-    path("trips/<uuid:trip_id>/payment/check", payments.check),
-]
+web = [path(route, view) for route, view in endpoints]
 device = [path(route, csrf_exempt(view)) for route, view in endpoints]
 urlpatterns = [
     path("auth/google/start", google_sign_in.begin),
     path("auth/google/callback", google_sign_in.callback),
     path("auth/google/finish", google_sign_in.finish),
+    path("payments/stripe/return/<uuid:trip_id>", payments.return_to_trip, name="stripe-return"),
+    path("payments/stripe/flight-return/<uuid:booking_id>", flight_booking.return_to_booking, name="stripe-flight-return"),
+    path("payments/stripe/stay-return/<uuid:booking_id>", stays.return_to_stay, name="stripe-stay-return"),
+    path("payments/stripe/device-return", stripe_checkout.device_return, name="stripe-device-return"),
+    path("payments/stripe/webhook", stripe_checkout.webhook),
     path("payments/flutterwave/return/<uuid:trip_id>", payments.return_to_trip, name="flutterwave-return"),
     path("payments/flutterwave/flight-return/<uuid:booking_id>", flight_booking.return_to_booking, name="flutterwave-flight-return"),
     path("payments/flutterwave/stay-return/<uuid:booking_id>", stays.return_to_stay, name="flutterwave-stay-return"),

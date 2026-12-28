@@ -85,6 +85,7 @@ class RequestStatusTests(TestCase):
         self.assertFalse(TripStatusUpdate.objects.filter(stage="approved").exists())
 
     @override_settings(
+        PAYMENT_PROVIDER="flutterwave",
         FLUTTERWAVE_ENABLED=True,
         FLUTTERWAVE_SECRET_KEY="FLWSECK_TEST-qa",
         FLUTTERWAVE_WEBHOOK_SECRET="local-test",

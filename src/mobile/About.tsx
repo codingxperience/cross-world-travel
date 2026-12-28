@@ -72,7 +72,7 @@ export function About({ open }: { open: (page: string) => void }) {
           <Commitment
             icon={<ShieldCheck />}
             title={t("Secure by design", "آمن منذ التصميم")}
-            body={t("Payments run through Flutterwave. Your documents and messages stay private to you and the desk.", "تتم المدفوعات عبر Flutterwave. تبقى مستنداتك ورسائلك خاصة بك وبمكتب السفر.")}
+            body={t("Payments run through Stripe. Your documents and messages stay private to you and the desk.", "تتم المدفوعات عبر Stripe. تبقى مستنداتك ورسائلك خاصة بك وبمكتب السفر.")}
           />
           <Commitment
             icon={<Languages />}

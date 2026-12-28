@@ -54,6 +54,7 @@ class StayBookingValidationTests(SimpleTestCase):
 @override_settings(
     LOCAL=True,
     DUFFEL_ACCESS_TOKEN="duffel_test_stays_token",
+    PAYMENT_PROVIDER="flutterwave",
     FLUTTERWAVE_ENABLED=True,
     FLUTTERWAVE_SECRET_KEY="FLWSECK_TEST-example",
     FLUTTERWAVE_WEBHOOK_SECRET="local-test-webhook-secret",
@@ -109,7 +110,7 @@ class StayApiTests(TestCase):
             "due_at_accommodation_currency": "USD",
         }
 
-    def test_search_sends_hostel_and_instant_payment_filters(self):
+    def test_search_sends_supported_stays_and_instant_payment_filters(self):
         with patch("travel.stays._duffel") as duffel:
             duffel.return_value = {"results": [{
                 "id": self.search_id,
@@ -127,7 +128,7 @@ class StayApiTests(TestCase):
 
         self.assertEqual(result.status_code, 200, result.content)
         payload = duffel.call_args.args[2]["data"]
-        self.assertEqual(payload["accommodation_type_includes"], ["hostel"])
+        self.assertCountEqual(payload["accommodation_type_includes"], ["hotel", "apartment", "hostel", "resort"])
         self.assertTrue(payload["instant_payment"])
         self.assertEqual([stay["type"] for stay in result.json()["stays"]], ["hostel"])
 
