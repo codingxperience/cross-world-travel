@@ -179,15 +179,15 @@ class StripeCheckoutTests(TestCase):
         self.assertEqual(self.post().json()["payment"]["status"], "review")
         self.assertNotIn("checkoutUrl", self.post().json())
 
-    def test_hosted_url_is_opaque_but_origin_and_session_are_checked(self):
+    def test_both_hosted_paths_require_the_correct_origin_and_session(self):
         self.row.started = timezone.now()
-        for link in ["https://checkout.stripe.com/c/pay/opaque#checkout", LINK + "-fragment"]:
+        for link in [LINK.replace("/c/pay/", "/g/pay/"), LINK + "-fragment"]:
             self.api.create.return_value["url"] = link
             self.assertEqual(stripe_checkout.checkout(self.row, self.user.email, "https://example.test/"), link)
             self.assertEqual(self.row.stripe_session_id, SESSION)
         for link in ["http://checkout.stripe.com/pay", "https://checkout.stripe.com@bad.example/pay",
                      "https://checkout.stripe.com//bad.example", LINK.replace(SESSION, "cs_test_other"),
-                     "https://checkout.stripe.com/", "https://checkout.stripe.com/pay\n"]:
+                     LINK.replace("/c/pay/", "/redirect/"), "https://checkout.stripe.com/", LINK + "\n"]:
             with self.subTest(link=link), self.assertRaises(stripe_checkout.Unavailable):
                 self.api.create.return_value["url"] = link
                 stripe_checkout.checkout(self.row, self.user.email, "https://example.test/")
@@ -244,7 +244,7 @@ class StripeCheckoutTests(TestCase):
             passenger_data=flight_booking._encrypt({"passengers": [{"id": "pas_example"}]}),
         )
 
-    @patch("travel.flight_booking._offer", return_value={"total_amount": "100", "total_currency": "GBP"})
+    @patch("travel.flight_booking._offer", return_value={"total_amount": "100.00", "total_currency": "GBP"})
     @patch("travel.flight_booking._duffel", side_effect=RuntimeError("duffel_unavailable"))
     def test_uncertain_airline_order_is_never_reissued(self, duffel, offer):
         row = self.booking()
@@ -256,6 +256,20 @@ class StripeCheckoutTests(TestCase):
         self.assertEqual(row.status, "review")
         self.assertIsNotNone(row.paid_at)
         duffel.assert_called_once()
+        self.assertEqual(duffel.call_args.args[2]["data"]["payments"],
+                         [{"type": "balance", "currency": "GBP", "amount": "100.00"}])
+
+    def test_order_errors_do_not_log_personal_details(self):
+        with patch("travel.flight_booking.requests.request") as request:
+            response = request.return_value
+            response.status_code = 422
+            response.json.return_value = {"errors": [{"code": "invalid_phone_number",
+                "source": {"pointer": "/passengers/0/phone_number"}, "message": "private phone number"}]}
+            with self.assertLogs("travel.flight_booking", level="WARNING") as logs:
+                flight_booking._log_order_error(response)
+        self.assertIn("invalid_phone_number", logs.output[0])
+        self.assertIn("/passengers/0/phone_number", logs.output[0])
+        self.assertNotIn("private phone number", logs.output[0])
 
     @patch("travel.stays._duffel", return_value={"id": "bok_example", "status": "confirmed", "reference": "TEST"})
     def test_webhook_and_poll_produce_one_hotel_order(self, duffel):

@@ -59,6 +59,23 @@ def _decimal(value):
     return amount
 
 
+def _log_order_error(response):
+    # Only log provider error codes and field names. Descriptions may include
+    # contact or passport details, which must never appear in application logs.
+    try:
+        details = response.json()["errors"][0]
+        code = details.get("code")
+        field = (details.get("source") or {}).get("pointer")
+    except (ValueError, KeyError, IndexError, AttributeError, TypeError):
+        code = field = None
+    logger.warning(
+        "Duffel order rejected: HTTP %s, code=%s, field=%s",
+        response.status_code,
+        code if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,64}", code) else "unknown",
+        field if isinstance(field, str) and re.fullmatch(r"(?:/(?:[a-z_]+|[0-9]{1,2})){1,8}", field) else "unknown",
+    )
+
+
 def _duffel(method, path, payload=None):
     try:
         timeout = (10, 130) if method == "POST" and path == "/air/orders" else (4, 20)
@@ -74,6 +91,8 @@ def _duffel(method, path, payload=None):
             json=payload,
             timeout=timeout,
         )
+        if path == "/air/orders" and not response.ok:
+            _log_order_error(response)
         response.raise_for_status()
         data = response.json().get("data")
     except (requests.RequestException, ValueError, AttributeError) as error:
@@ -491,7 +510,9 @@ def _create_order(booking):
             "data": {
                 "type": "instant",
                 "selected_offers": [locked.offer_id],
-                "payments": [{"type": "balance", "currency": locked.currency, "amount": str(locked.supplier_amount)}],
+                # Keep the refreshed offer's exact precision after comparing
+                # against the stored Decimal. Never include our fee in this debit.
+                "payments": [{"type": "balance", "currency": locked.currency, "amount": str(latest_amount)}],
                 "passengers": passenger_rows,
                 "metadata": {"crossworld_reference": locked.reference},
             }
