@@ -449,7 +449,7 @@ export function FlightSearchScreen({
   return (
     <Screen
       label={t("flights.title")}
-      header={<ScreenHeader title={t("flights.title")} />}
+      header={!web && <ScreenHeader title={t("flights.title")} />}
       className="flight-search-screen px-5 pt-4"
       surfaceClassName={surface}
       bottomInset={32}

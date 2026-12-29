@@ -6,9 +6,11 @@ import { Img } from '@/ui/Img'
 import { EmptyState } from '@/ui/Misc'
 import { EASE_OUT } from '@/ui/motion'
 import { Screen, ScreenHeader } from '@/ui/Screen'
+import { useWideWeb } from '@/mobile/webLayout'
 import { SaveButton } from '../explore/shared'
 
 export function SavedScreen() {
+  const wide = useWideWeb()
   const live = useLiveApp()
   const { t, L, money } = useI18n()
   const { saved } = useAppState()
@@ -16,11 +18,12 @@ export function SavedScreen() {
   const destinations = DESTINATIONS.filter((d) => saved.includes(d.id))
 
   return (
-    <Screen label={t('saved.title')} header={<ScreenHeader title={t('saved.title')} />} className="px-5 pb-10 pt-2">
+    <Screen label={t('saved.title')} header={!wide && <ScreenHeader title={t('saved.title')} />} className={wide ? 'web-saved' : 'px-5 pb-10 pt-2'}>
+      {wide && <h1>{t('saved.title')}</h1>}
       {destinations.length === 0 ? (
         <EmptyState icon={<Bookmark />} title={t('saved.empty.title')} body={t('saved.empty.body')} action={t('saved.empty.cta')} onAction={() => reset('explore')} />
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className={wide ? 'grid grid-cols-3 gap-5 xl:grid-cols-4' : 'grid grid-cols-2 gap-3'}>
           {destinations.map((destination, index) => (
             <motion.article
               key={destination.id}

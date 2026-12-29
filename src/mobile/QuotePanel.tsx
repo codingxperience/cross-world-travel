@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, CircleCheck, LockKeyhole } from "lucide-react";
 import { api, type Detail, type QuotePayment } from "./api";
 import { shortDate, useText } from "./ui";
-import { CheckoutMethods } from "./CheckoutMethods";
 
 type Quote = NonNullable<Detail["quote"]>;
 type Result = "received" | "pending" | "unconfirmed" | "review";
@@ -127,10 +126,9 @@ export function QuotePanel({ quote, route, arabic, busy, onAccept, refresh, paym
         <div className="space-y-3">
           {canStart && (
             <>
-              <CheckoutMethods compact />
               <button type="button" className="primary flex items-center justify-center gap-2" disabled={locked} onClick={() => void act("start")}>
                 <LockKeyhole aria-hidden className="size-4" />
-                {payment.status === "open" ? t("Resume Stripe checkout", "متابعة الدفع عبر Stripe") : t("Continue to Stripe", "المتابعة إلى Stripe")}
+                {payment.status === "open" ? t("Resume payment", "متابعة الدفع") : t("Continue to payment", "المتابعة إلى الدفع")}
                 <ArrowUpRight aria-hidden className="size-4" />
               </button>
               <small>{approval

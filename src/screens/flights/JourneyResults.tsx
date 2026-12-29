@@ -8,6 +8,7 @@ import { Screen, ScreenHeader } from "@/ui/Screen";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Misc";
 import { FlightCheckout } from "./FlightCheckout";
+import { useWideWeb } from "@/mobile/webLayout";
 import { cabinKey } from "./parts";
 
 export type Leg = { from: string; to: string; date: string };
@@ -178,6 +179,7 @@ export function JourneyResults({
 }) {
   const { currency: preferredCurrency } = useAppState();
   const [gbpPerUsd, setGbpPerUsd] = useState<number | null>(null);
+  const wide = useWideWeb();
   const { L, t, duration, date, money } = useI18n(),
     live = useLiveApp(),
     { push } = useNav();
@@ -406,14 +408,16 @@ export function JourneyResults({
   return (
     <Screen
       label={t("flights.title")}
-      header={<ScreenHeader title={t("flights.title")} onBack={onBack ?? edit} />}
+      header={!wide && <ScreenHeader title={t("flights.title")} onBack={onBack ?? edit} />}
       className="flight-results px-5 pt-4"
       surfaceClassName={surfaceClassName}
       bottomInset={35}
     >
       <div className="flight-results-heading">
         <div>
-          <p className="flight-results-eyebrow">{copy("YOUR SEARCH", "بحثك")}</p>
+          {wide && onBack
+            ? <button className="web-back-link" onClick={onBack}>{copy("All destinations", "جميع الوجهات")}</button>
+            : <p className="flight-results-eyebrow">{copy("YOUR SEARCH", "بحثك")}</p>}
           <h1 className="heading text-3xl">{copy("Flight options", "خيارات الرحلات")}</h1>
         </div>
         <div className="flight-search-summary">

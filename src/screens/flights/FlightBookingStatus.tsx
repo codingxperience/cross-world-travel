@@ -1,7 +1,9 @@
+import { FlightItinerary } from "@/mobile/FlightItinerary";
+import { useWideWeb } from "@/mobile/webLayout";
 import { openCheckout } from "@/mobile/checkout";
 import { useCallback, useEffect, useState } from "react";
 import { FlightDocument } from "@/mobile/FlightDocument";
-import { ApiError, api } from "@/mobile/api";
+import { ApiError, api, type FlightSegment } from "@/mobile/api";
 import { useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Misc";
@@ -18,6 +20,7 @@ type Booking = {
   supplier: string | null;
   documentAvailable?: boolean;
   itinerary: string | null;
+  segments?: FlightSegment[];
   tripId: string | null;
   checkoutUrl: string | null;
 };
@@ -33,6 +36,7 @@ export function FlightBookingStatus({
   onBack: () => void;
   onTrip: (tripId: string) => void;
 }) {
+  const wide = useWideWeb();
   const { L } = useI18n();
   const copy = (en: string, ar: string) => L({ en, ar });
   const [booking, setBooking] = useState<Booking | null>(null);
@@ -82,7 +86,7 @@ export function FlightBookingStatus({
     <Screen
       label={copy("Flight booking status", "حالة حجز الرحلة")}
       header={<ScreenHeader title={copy("Booking status", "حالة الحجز")} onBack={onBack} />}
-      className="px-5 pt-5"
+      className="journey-result px-5 pt-5"
     >
       <h1 className="heading text-3xl">{copy("Your flight booking", "حجز رحلتك")}</h1>
       {booking?.test && (
@@ -101,10 +105,12 @@ export function FlightBookingStatus({
         </p>
         {booking?.status === "booked" && (
           <div className="space-y-2 border-t border-white/10 pt-3 text-sm">
-            {booking.documentAvailable && booking.tripId && <FlightDocument tripId={booking.tripId} />}
+            {wide && booking.segments?.length ? <FlightItinerary segments={booking.segments} supplier={booking.supplier} /> : <>
             {booking.supplier && <p><strong>{copy("Airline", "شركة الطيران")}:</strong> {booking.supplier}</p>}
-            {booking.bookingReference && <p><strong>{copy("Airline reference", "مرجع شركة الطيران")}:</strong> <bdi>{booking.bookingReference}</bdi></p>}
             {booking.itinerary && <p className="whitespace-pre-line">{booking.itinerary}</p>}
+            </>}
+            {booking.bookingReference && <p><strong>{copy("Airline reference", "مرجع شركة الطيران")}:</strong> <bdi>{booking.bookingReference}</bdi></p>}
+            {booking.documentAvailable && booking.tripId && <FlightDocument tripId={booking.tripId} />}
           </div>
         )}
         {error && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}

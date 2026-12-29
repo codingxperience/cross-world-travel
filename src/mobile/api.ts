@@ -30,7 +30,11 @@ export type Trip = {
   confirmed?: boolean;
   applicationStage?: DeskStage | null;
 };
+export type FlightSegment = { from: string; to: string; departure: string; arrival: string; carrier: string };
+
 export type Detail = Trip & {
+  flightSegments?: FlightSegment[];
+  flightTotal?: { amount: string; currency: string };
   reference: string;
   applicant?: string;
   passportLast4?: string;

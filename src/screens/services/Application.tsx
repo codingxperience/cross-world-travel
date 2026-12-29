@@ -550,7 +550,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                       ? price?.checkout === 'test'
                         ? L({ en: 'Test checkout. No money is collected.', ar: 'دفع تجريبي. لن يُحصّل أي مبلغ.' })
                         : price?.checkout
-                          ? L({ en: 'Pay this service fee securely on Stripe.', ar: 'ادفع رسوم الخدمة بأمان عبر Stripe.' })
+                          ? L({ en: 'Pay the service fee securely.', ar: 'ادفع رسوم الخدمة بأمان.' })
                           : L({ en: 'The travel desk will send payment instructions.', ar: 'سيرسل مكتب السفر تعليمات الدفع.' })
                       : priceData
                         ? L({ en: 'The travel desk will send a quote for your application.', ar: 'سيرسل مكتب السفر عرض سعر لطلبك.' })

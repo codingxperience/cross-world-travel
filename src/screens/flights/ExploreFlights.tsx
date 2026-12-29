@@ -5,6 +5,7 @@ import { api } from "@/mobile/api";
 import { useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
 import { Screen, ScreenHeader } from "@/ui/Screen";
+import { useWideWeb } from "@/mobile/webLayout";
 import type { Journey } from "./JourneyResults";
 
 export type ExploreQuery = Pick<
@@ -72,10 +73,11 @@ export function ExploreFlights({
     choose({ mode: returnDate ? "return" : "oneway", legs, window: "any", ...filters });
   }
 
+  const wide = useWideWeb();
   return (
     <Screen
       label={title}
-      header={<ScreenHeader title={t("flights.title")} onBack={edit} />}
+      header={!wide && <ScreenHeader title={t("flights.title")} onBack={edit} />}
       className="flight-explore px-5 pt-4"
       surfaceClassName={surfaceClassName}
       bottomInset={36}
@@ -91,6 +93,7 @@ export function ExploreFlights({
               : date(query.date, options)}
           </p>
         </div>
+        {wide && <button className="web-back-link ms-auto" onClick={edit}>{L({ en: "Edit search", ar: "تعديل البحث" })}</button>}
       </div>
       {error ? (
         <div role="alert" className="flight-explore-empty">
@@ -123,7 +126,7 @@ export function ExploreFlights({
               ar: "جرّب تواريخ أخرى أو عدّل مسارك لرؤية رحلات متاحة أخرى.",
             })}
           </p>
-          <Button onClick={edit}>{L({ en: "Edit search", ar: "تعديل البحث" })}</Button>
+          {!wide && <Button onClick={edit}>{L({ en: "Edit search", ar: "تعديل البحث" })}</Button>}
         </div>
       ) : (
         <ul className="flight-explore-results">

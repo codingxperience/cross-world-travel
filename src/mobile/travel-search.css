@@ -1190,22 +1190,6 @@
 .flight-checkout-duration small { font-size: 0.66rem; }
 .flight-checkout-carriers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .flight-checkout-carriers span { padding: 4px 8px; border-radius: 999px; background: rgb(255 255 255 / 6%); color: var(--color-fg-muted); font-size: 0.68rem; }
-.flight-checkout-payment-note { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 9%); color: #ffbf9e; font-size: 0.78rem; }
-
-@media (min-width: 768px) {
-  .travel-sheet.flight-checkout-sheet {
-    top: 4%;
-    bottom: auto;
-    inset-inline: 0;
-    margin-inline: auto;
-    width: min(calc(100% - 48px), 58rem);
-    max-width: 58rem;
-    height: min(92%, 58rem);
-    max-height: 92%;
-    border: 1px solid rgb(255 255 255 / 13%);
-    border-radius: 26px;
-  }
-}
 
 @media (max-width: 767px) {
   .flight-search-summary { grid-template-columns: 1fr 1fr; }

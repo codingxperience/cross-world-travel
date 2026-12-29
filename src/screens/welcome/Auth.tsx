@@ -1,3 +1,4 @@
+import { useWideWeb } from "@/mobile/webLayout"
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronLeft, Eye, EyeOff, LockKeyhole, Mail, MessageSquareText, Phone, UserRound } from 'lucide-react'
@@ -61,6 +62,7 @@ function AuthScenicVideo() {
 }
 
 export function AuthLayout({ title, subtitle, onBack, children, trailing }: { title: string; subtitle: string; onBack: () => void; children: ReactNode; trailing?: ReactNode }) {
+  const webLayout = useWideWeb()
   const { t, L } = useI18n()
   return (
     <section data-auth-layout className="absolute inset-0 overflow-hidden bg-ink-900">
@@ -70,9 +72,9 @@ export function AuthLayout({ title, subtitle, onBack, children, trailing }: { ti
         <div data-auth-card>
           <div data-auth-form-pane>
             <div className="flex h-11 items-center justify-between">
-              <IconButton label={t('common.back')} onClick={onBack}>
+              {webLayout ? <button className="web-back-link" type="button" onClick={onBack}>{t('common.back')}</button> : <IconButton label={t('common.back')} onClick={onBack}>
                 <ChevronLeft className={FLIP_RTL} />
-              </IconButton>
+              </IconButton>}
               <LogoMark className="h-7 w-auto" title={t('brand.full')} />
               {trailing ? <span className="flex w-11 justify-end">{trailing}</span> : <span className="size-11" aria-hidden />}
             </div>

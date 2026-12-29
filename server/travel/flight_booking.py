@@ -19,6 +19,7 @@ from django.views.decorators.http import require_GET
 
 from . import flutterwave, stripe_checkout
 from .api import Invalid, email_address, endpoint, fields, text
+from .itinerary import flight_segments
 from .models import Confirmation, DuffelFlightBooking, Message, Trip
 from .payments import current_mode, enabled, open_checkout, supplier_matches, flight_checkout_mode, flight_service_fee, transaction_id
 from .search import duffel_enabled, flight_search
@@ -362,6 +363,7 @@ def _public(booking):
         "bookingReference": booking.booking_reference or None,
         "supplier": booking.supplier or None,
         "itinerary": booking.itinerary or None,
+        "segments": flight_segments(booking.itinerary) if status == Status.BOOKED else [],
         "tripId": str(booking.trip_id) if booking.trip_id else None,
         "processor": booking.processor,
         "checkoutUrl": booking.checkout_url if (

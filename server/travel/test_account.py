@@ -365,6 +365,40 @@ class AccountTests(TestCase):
         self.assertEqual(Client().get(native_route).status_code, 401)
         self.assertEqual(Client().get(native_route, HTTP_AUTHORIZATION=self.device_token()).status_code, 200)
 
+    def test_flight_schedule_and_invoice_retain_local_times_and_all_legs(self):
+        trip = self.trip(service="flight")
+        segment = "LHR → EDI · Duffel Airways · 9477 · 2027-01-19 23:56:00 / 2027-01-20 01:13:00"
+        booking = self.flight_booking(
+            trip=trip, supplier="Duffel Airways", booking_reference="ABC123", test=True,
+            itinerary=segment, paid_at=timezone.now(), booked_at=timezone.now(),
+            supplier_amount="46.48", service_fee="5", amount="51.48",
+        )
+        route = f"/api/trips/{trip.pk}"
+        details = self.client.get(route).json()
+        self.assertEqual(details["flightSegments"], [{
+            "from": "LHR", "to": "EDI", "carrier": "Duffel Airways · 9477",
+            "departure": "2027-01-19T23:56", "arrival": "2027-01-20T01:13",
+        }])
+        self.assertEqual(details["flightTotal"], {"amount": "51.4800", "currency": "GBP"})
+        booking.itinerary = "\n".join([segment] * 9)
+        booking.save()
+        pdf = self.client.get(route + "/flight-document.pdf?view=1")
+        pages = [page.extract_text() for page in PdfReader(BytesIO(pdf.content)).pages]
+        self.assertGreater(len(pages), 1)
+        for page in pages:
+            self.assertIn("TEST BOOKING", page)
+            self.assertIn(details["reference"], page)
+        content = " ".join(pages)
+        for item in ["19 Jan 2027", "20 Jan 2027", "23:56", "01:13", "9477"]:
+            self.assertEqual(content.count(item), 9)
+        self.assertEqual(content.count("GBP 51.48"), 1)
+        self.assertNotIn("Total paid", content)
+        booking.itinerary = segment + "\nPlease contact the travel desk."
+        booking.save()
+        self.assertEqual(self.client.get(route).json()["flightSegments"], [])
+        fallback = self.client.get(route + "/flight-document.pdf")
+        self.assertIn("Please contact the travel desk.", PdfReader(BytesIO(fallback.content)).pages[0].extract_text())
+
     def test_hotel_detail_shares_arrival_details(self):
         trip = self.trip(service="hotel", destination="Stone Town Lodge", rooms=1)
         DuffelStayBooking.objects.create(

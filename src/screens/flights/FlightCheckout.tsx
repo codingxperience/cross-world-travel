@@ -1,8 +1,8 @@
 import { openCheckout } from "@/mobile/checkout";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Plane } from "lucide-react";
 import { ApiError, api, loadSession } from "@/mobile/api";
-import { CheckoutMethods } from "@/mobile/CheckoutMethods";
+import { useWideWeb } from "@/mobile/webLayout";
 import { useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
 import { Sheet } from "@/ui/Overlay";
@@ -62,7 +62,11 @@ export function FlightCheckout({
   offer: Offer | null;
   journey: Journey;
 }) {
-  const { L, t } = useI18n();
+  const wide = useWideWeb();
+  const [index, setIndex] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  const more = wide && index + 1 < (offer?.passengers.length ?? 0);
+  const { L, t, date } = useI18n();
   const copy = (en: string, ar: string) => L({ en, ar });
   const [accountEmail, setAccountEmail] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -94,8 +98,20 @@ export function FlightCheckout({
   useEffect(() => {
     setError("");
     setConsent(false);
+    setIndex(0);
     setClientId(newClientId());
   }, [offer?.id]);
+
+  function showTraveller(next: number) {
+    setIndex(next);
+    setConsent(false);
+    setError("");
+    requestAnimationFrame(() => {
+      const field = form.current?.querySelector("fieldset select") as HTMLSelectElement | null;
+      field?.focus({ preventScroll: true });
+      form.current?.closest(".sheet-body")?.scrollTo(0, 0);
+    });
+  }
 
   function changePassenger(index: number, field: keyof Passenger, value: string) {
     setPassengers((current) => current.map((passenger, i) =>
@@ -105,7 +121,12 @@ export function FlightCheckout({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!offer || !offer.checkoutMode || !accountEmail) return;
+    if (loading || !offer?.checkoutMode || !accountEmail || passengers.length !== offer.passengers.length) return;
+    if (more) {
+      showTraveller(index + 1);
+      return;
+    }
+    if (!consent) return;
     setLoading(true);
     setError("");
     try {
@@ -151,19 +172,33 @@ export function FlightCheckout({
     style: "currency", currency: offer.currency,
   }).format(Number(offer.serviceFee)) : "";
 
+  const agreement = (
+    <label className="booking-agreement flex items-start gap-3 rounded-2xl border border-white/10 p-4 text-sm">
+      <input className="mt-1 size-4 shrink-0 accent-orange-400" type="checkbox" form="flight-checkout-form" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
+      <span>{copy("I confirm the traveller details and accept the fee and cancellation terms. I authorise Cross World to share traveller details with Duffel and the airline, and contact and payment details with Stripe.", "أؤكد صحة بيانات المسافرين وأوافق على الرسوم وشروط الإلغاء. أفوّض كروس وورلد بمشاركة بيانات المسافرين مع دافل وشركة الطيران وبيانات التواصل والدفع مع Stripe.")}</span>
+    </label>
+  );
+
   return (
     <Sheet
       open={open}
       onClose={onClose}
       label={copy("Flight checkout", "الدفع مقابل الرحلة")}
       title={copy("Complete your booking", "أكمل حجزك")}
-      className="mx-auto w-full min-w-0 max-w-2xl flight-checkout-sheet"
+      className={`mx-auto w-full min-w-0 max-w-2xl ${accountEmail ? "flight-checkout-sheet" : ""}`}
       footer={offer && accountEmail ? (
-        <Button block className="h-auto min-h-14 py-2 [overflow-wrap:anywhere]" loading={loading} disabled={!consent} onClick={() => document.querySelector<HTMLFormElement>("#flight-checkout-form")?.requestSubmit()}>
-          {offer.checkoutMode === "live"
-            ? copy("Pay now", "ادفع الآن")
-            : copy("Complete test booking", "إكمال الحجز التجريبي")} · {total}
-        </Button>
+        <>
+        {wide && error && <p className="booking-error bg-red-400/10 text-red-200" role="alert">{error}</p>}
+        <div className="booking-footer">
+          {wide && (more ? <p>{copy("Enter each name as it appears on the travel document.", "أدخل اسم كل مسافر كما يظهر في وثيقة السفر.")}</p> : agreement)}
+          {wide && index > 0 && <button type="button" className="previous-guest" disabled={loading} onClick={() => showTraveller(index - 1)}>{copy("Previous traveller", "المسافر السابق")}</button>}
+          <Button block type="submit" form="flight-checkout-form" className="h-auto min-h-14 py-2 [overflow-wrap:anywhere]" loading={loading} disabled={(!more && !consent) || !offer.checkoutMode || passengers.length !== offer.passengers.length}>
+            {more ? copy("Next traveller", "المسافر التالي") : <>{offer.checkoutMode === "live"
+              ? copy("Pay now", "ادفع الآن")
+              : copy("Test payment", "دفع تجريبي")} · <bdi>{total}</bdi></>}
+          </Button>
+        </div>
+        </>
       ) : undefined}
     >
       {!offer ? null : !accountEmail ? (
@@ -180,18 +215,18 @@ export function FlightCheckout({
           </Button>
         </div>
       ) : (
-        <form id="flight-checkout-form" className="min-w-0 space-y-5 pb-3" onSubmit={submit}>
+        <form ref={form} id="flight-checkout-form" className={wide ? "web-flight-form" : "min-w-0 space-y-5 pb-3"} onSubmit={submit}>
           {offer.checkoutMode === "test" && (
-            <div className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-3 text-sm" role="status">
-              <strong>{copy("Test checkout", "دفع تجريبي")}</strong>
-              <p className="mt-1">{copy("This is a sandbox booking. No real money will be collected and no real ticket will be issued.", "هذا حجز تجريبي. لن يتم تحصيل أموال حقيقية ولن تصدر تذكرة حقيقية.")}</p>
-            </div>
+            <p className="booking-sandbox rounded-xl border border-amber-300/25 bg-amber-300/10 p-3 text-sm text-amber-100" role="status">
+              {copy("Test booking · No charge or ticket will be issued.", "حجز تجريبي · لن يتم تحصيل أموال أو إصدار تذكرة.")}
+            </p>
           )}
+          <aside className={wide ? "booking-summary" : "space-y-4"}>
           <section className="flight-checkout-itinerary" aria-labelledby="checkout-itinerary-title">
             <div className="flight-checkout-section-heading">
               <div>
                 <span>{copy("ITINERARY", "خط الرحلة")}</span>
-                <h3 id="checkout-itinerary-title">{copy("Your selected flight", "رحلتك المختارة")}</h3>
+                <h3 id="checkout-itinerary-title">{copy("Your flight", "رحلتك المختارة")}</h3>
               </div>
               <span className="flight-checkout-cabin">{t(cabinKey(journey.cabin))}</span>
             </div>
@@ -202,16 +237,21 @@ export function FlightCheckout({
                 <div className="flight-checkout-route" key={`${slice.from}-${slice.to}-${index}`}>
                   <div className="flight-checkout-route-heading">
                     <strong><bdi>{slice.from} → {slice.to}</bdi></strong>
-                    <span>{new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${slice.date}T12:00:00`))}</span>
+                    <span>{date(slice.date, { day: "numeric", month: "short", year: "numeric" })}</span>
                   </div>
                   <div className="flight-checkout-route-times">
                     <div><strong>{first?.departure.slice(11, 16) ?? "—"}</strong><span>{slice.from}</span></div>
                     <div className="flight-checkout-duration">
                       <span>{Math.floor(slice.duration / 60)}h {slice.duration % 60}m</span>
                       <Plane aria-hidden="true" size={14} />
-                      <small>{slice.stops === 0 ? copy("Direct", "مباشر") : `${slice.stops} ${copy("stops", "توقفات")}`}</small>
+                      <small>{slice.stops === 0 ? copy("Direct", "مباشر") : slice.stops === 1 ? copy("1 stop", "توقف واحد") : `${slice.stops} ${copy("stops", "توقفات")}`}</small>
                     </div>
-                    <div><strong>{last?.arrival.slice(11, 16) ?? "—"}</strong><span>{slice.to}</span></div>
+                    <div>
+                      <strong>{last?.arrival.slice(11, 16) ?? "—"}</strong><span>{slice.to}</span>
+                      {last?.arrival && /^\d{4}-\d{2}-\d{2}T/.test(last.arrival) && last.arrival.slice(0, 10) !== slice.date && (
+                        <small className="basis-full text-orange-200">{date(last.arrival.slice(0, 10), { day: "numeric", month: "short" })}</small>
+                      )}
+                    </div>
                   </div>
                   <div className="flight-checkout-carriers">
                     {slice.segments.map((segment, segmentIndex) => (
@@ -226,7 +266,7 @@ export function FlightCheckout({
             <div className="flight-checkout-section-heading">
               <div>
                 <span>{copy("PRICE BREAKDOWN", "تفاصيل السعر")}</span>
-                <h3>{copy("Amount due", "المبلغ المستحق")}</h3>
+                <h3>{copy("Fare summary", "المبلغ المستحق")}</h3>
               </div>
             </div>
             <div className="space-y-2 text-sm">
@@ -235,94 +275,91 @@ export function FlightCheckout({
               <div className="flex justify-between gap-4 border-t border-white/10 pt-2 font-semibold"><span>{copy("Total to pay", "الإجمالي المستحق")}</span><span>{total}</span></div>
             </div>
             <p className="mt-1 text-xs text-fg-muted">
-              {copy("The fare will be refreshed before checkout. If it changes, you’ll be asked to review the new amount.", "سيتم تحديث السعر قبل الدفع. إذا تغير، سنطلب منك مراجعة المبلغ الجديد.")}
+              {copy("We’ll recheck the fare and ask you to approve any change.", "سيتم تحديث السعر قبل الدفع. إذا تغير، سنطلب منك مراجعة المبلغ الجديد.")}
             </p>
-            {offer.checkoutMode === "live" && (
-              <p className="flight-checkout-payment-note">
-                {copy("You’ll continue to Stripe to complete payment securely.", "ستنتقل إلى Stripe لإكمال الدفع بأمان.")}
-              </p>
-            )}
           </div>
           <div className="flight-checkout-cancellation text-sm">
             <strong>{copy("Cancellation and refund terms", "شروط الإلغاء والاسترداد")}</strong>
             <p className="mt-1 text-fg-muted">
               {offer.refundBeforeDeparture === null
-                ? copy("The airline has not supplied refund conditions for this fare. Ask the travel desk before paying.", "لم تقدم شركة الطيران شروط الاسترداد لهذا السعر. اسأل مكتب السفر قبل الدفع.")
+                ? copy("Refund terms unavailable. Ask the travel desk before paying.", "لم تقدم شركة الطيران شروط الاسترداد لهذا السعر. اسأل مكتب السفر قبل الدفع.")
                 : offer.refundBeforeDeparture
-                  ? copy("The airline allows a refund before departure", "تسمح شركة الطيران بالاسترداد قبل المغادرة")
-                  : copy("The airline conditions show no voluntary refund before departure", "لا تسمح شروط شركة الطيران باسترداد اختياري قبل المغادرة")}
+                  ? copy("Refundable before departure", "تسمح شركة الطيران بالاسترداد قبل المغادرة")
+                  : copy("Non-refundable for voluntary cancellations before departure.", "لا تسمح شروط شركة الطيران باسترداد اختياري قبل المغادرة")}
               {offer.refundBeforeDeparture && offer.refundPenaltyAmount && (
                 <> · {copy("penalty", "رسوم الإلغاء")}: {new Intl.NumberFormat(undefined, { style: "currency", currency: offer.refundPenaltyCurrency || offer.currency }).format(Number(offer.refundPenaltyAmount))}</>
               )}
             </p>
-            <p className="mt-2 text-xs text-fg-muted">{copy("Airline rules apply. This information covers voluntary cancellation before departure only. Contact the travel desk to confirm the airline refund and how the Cross World service fee is handled before any cancellation is submitted. Applicable consumer laws also apply.", "تطبق شروط شركة الطيران. تغطي هذه المعلومات الإلغاء الاختياري قبل المغادرة فقط. تواصل مع مكتب السفر لتأكيد استرداد شركة الطيران وكيفية التعامل مع رسوم خدمة كروس وورلد قبل تقديم أي إلغاء. كما تسري قوانين حماية المستهلك المعمول بها.")}</p>
+            <p className="mt-2 text-xs text-fg-muted">{copy("Before cancelling, ask the travel desk to confirm the refund and service fee. Your statutory rights apply.", "تطبق شروط شركة الطيران. تغطي هذه المعلومات الإلغاء الاختياري قبل المغادرة فقط. تواصل مع مكتب السفر لتأكيد استرداد شركة الطيران وكيفية التعامل مع رسوم خدمة كروس وورلد قبل تقديم أي إلغاء. كما تسري قوانين حماية المستهلك المعمول بها.")}</p>
           </div>
+          </aside>
+          <div className={wide ? "booking-fields" : "space-y-4"}>
+            <div className={wide ? "booking-contact" : "space-y-4"}>
           <label className="block text-sm">
-            {copy("Checkout contact email", "بريد التواصل للدفع")}
+            {copy("Contact email", "بريد التواصل للدفع")}
             <input className={input} type="email" autoComplete="email" required maxLength={150} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
           </label>
           <label className="block text-sm">
-            {copy("Contact phone with country code", "رقم الهاتف مع رمز الدولة")}
-            <input className={input} type="tel" autoComplete="tel" required placeholder="+256…" maxLength={16} pattern="\+[1-9][0-9]{6,14}" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            {copy("Phone with country code", "رقم الهاتف مع رمز الدولة")}
+            <input className={input} type="tel" autoComplete="tel" required placeholder="+44…" maxLength={16} pattern="\+[1-9][0-9]{6,14}" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
-          {offer.passengers.map((offered, index) => {
-            const person = passengers[index] || blankPassenger(offered.id, accountEmail);
-            const label = index < journey.adults ? copy(`Adult ${index + 1}`, `بالغ ${index + 1}`)
-              : index < journey.adults + journey.children ? copy(`Child ${index - journey.adults + 1}`, `طفل ${index - journey.adults + 1}`)
-                : copy(`Infant ${index - journey.adults - journey.children + 1}`, `رضيع ${index - journey.adults - journey.children + 1}`);
+            </div>
+          {offer.passengers.map((offered, number) => {
+            if (wide && number !== index) return null;
+            const person = passengers[number] || blankPassenger(offered.id, accountEmail);
+            const label = number < journey.adults ? copy(`Adult ${number + 1}`, `بالغ ${number + 1}`)
+              : number < journey.adults + journey.children ? copy(`Child ${number - journey.adults + 1}`, `طفل ${number - journey.adults + 1}`)
+                : copy(`Infant ${number - journey.adults - journey.children + 1}`, `رضيع ${number - journey.adults - journey.children + 1}`);
             return (
               <fieldset key={offered.id} className="min-w-0 max-w-full space-y-3 rounded-2xl border border-white/10 p-4">
-                <legend className="px-2 font-semibold">{label}{offered.age !== null ? ` · ${offered.age}` : ""}</legend>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.25rem),1fr))] items-end gap-3 [&>label]:min-w-0">
+                <legend className="px-2 font-semibold">{wide && offer.passengers.length > 1 && <span aria-live="polite">{copy(`Traveller ${number + 1} of ${offer.passengers.length} · `, `المسافر ${number + 1} من ${offer.passengers.length} · `)}</span>}{label}{offered.age !== null ? ` · ${offered.age}` : ""}</legend>
+                <div className="passenger-basics grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.25rem),1fr))] items-end gap-3 [&>label]:min-w-0">
                   <label className="text-sm">{copy("Title", "اللقب")}
-                    <select className={input} required value={person.title} onChange={(e) => changePassenger(index, "title", e.target.value)}>
+                    <select className={input} required value={person.title} onChange={(e) => changePassenger(number, "title", e.target.value)}>
                       <option value="">{copy("Choose", "اختر")}</option><option value="mr">Mr</option><option value="mrs">Mrs</option><option value="ms">Ms</option><option value="miss">Miss</option>
                     </select>
                   </label>
                   <label className="text-sm">{copy("Gender", "الجنس")}
-                    <select className={input} required value={person.gender} onChange={(e) => changePassenger(index, "gender", e.target.value)}>
+                    <select className={input} required value={person.gender} onChange={(e) => changePassenger(number, "gender", e.target.value)}>
                       <option value="">{copy("Choose", "اختر")}</option><option value="m">{copy("Male", "ذكر")}</option><option value="f">{copy("Female", "أنثى")}</option>
                     </select>
                   </label>
                 </div>
                 <div className={detailGrid}>
                   <label className="text-sm">{copy("First and middle names", "الاسم الأول والأوسط")}
-                    <input className={input} autoComplete="given-name" required maxLength={50} value={person.givenName} onChange={(e) => changePassenger(index, "givenName", e.target.value)} />
+                    <input className={input} autoComplete="given-name" required maxLength={50} value={person.givenName} onChange={(e) => changePassenger(number, "givenName", e.target.value)} />
                   </label>
                   <label className="text-sm">{copy("Family name", "اسم العائلة")}
-                    <input className={input} autoComplete="family-name" required maxLength={50} value={person.familyName} onChange={(e) => changePassenger(index, "familyName", e.target.value)} />
+                    <input className={input} autoComplete="family-name" required maxLength={50} value={person.familyName} onChange={(e) => changePassenger(number, "familyName", e.target.value)} />
                   </label>
                 </div>
                 <div className={detailGrid}>
                   <label className="text-sm">{copy("Date of birth", "تاريخ الميلاد")}
-                    <input className={input} type="date" required max={journey.legs[0].date} value={person.birthDate} onChange={(e) => changePassenger(index, "birthDate", e.target.value)} />
+                    <input className={input} type="date" required max={journey.legs[0].date} value={person.birthDate} onChange={(e) => changePassenger(number, "birthDate", e.target.value)} />
                   </label>
                   <label className="text-sm">{copy("Traveller email", "بريد المسافر الإلكتروني")}
-                    <input className={input} type="email" autoComplete="email" required maxLength={150} value={person.email} onChange={(e) => changePassenger(index, "email", e.target.value)} />
+                    <input className={input} type="email" autoComplete="email" required maxLength={150} value={person.email} onChange={(e) => changePassenger(number, "email", e.target.value)} />
                   </label>
                 </div>
                 {offer.identityDocumentsRequired && (
-                  <div className={`${detailGrid} border-t border-white/10 pt-3`}>
+                  <div className={`passport-fields ${detailGrid} border-t border-white/10 pt-3`}>
                     <label className="text-sm">{copy("Passport number", "رقم جواز السفر")}
-                      <input className={input} required minLength={5} maxLength={20} pattern="[A-Za-z0-9]{5,20}" value={person.passportNumber} onChange={(e) => changePassenger(index, "passportNumber", e.target.value.toUpperCase())} />
+                      <input className={input} required minLength={5} maxLength={20} pattern="[A-Za-z0-9]{5,20}" value={person.passportNumber} onChange={(e) => changePassenger(number, "passportNumber", e.target.value.toUpperCase())} />
                     </label>
                     <label className="text-sm">{copy("Passport expiry", "تاريخ انتهاء جواز السفر")}
-                      <input className={input} type="date" required min={journey.legs[journey.legs.length - 1]?.date} value={person.passportExpiry} onChange={(e) => changePassenger(index, "passportExpiry", e.target.value)} />
+                      <input className={input} type="date" required min={journey.legs[journey.legs.length - 1]?.date} value={person.passportExpiry} onChange={(e) => changePassenger(number, "passportExpiry", e.target.value)} />
                     </label>
                     <label className="text-sm">{copy("Issuing country (2 letters)", "بلد الإصدار (حرفان)")}
-                      <input className={input} required minLength={2} maxLength={2} pattern="[A-Z]{2}" placeholder="UG" value={person.passportCountry} onChange={(e) => changePassenger(index, "passportCountry", e.target.value.toUpperCase())} />
+                      <input className={input} required minLength={2} maxLength={2} pattern="[A-Z]{2}" placeholder="UG" value={person.passportCountry} onChange={(e) => changePassenger(number, "passportCountry", e.target.value.toUpperCase())} />
                     </label>
                   </div>
                 )}
               </fieldset>
             );
           })}
-          <CheckoutMethods />
-          <label className="flex items-start gap-3 rounded-2xl border border-white/10 p-4 text-sm">
-            <input className="mt-1 size-4 accent-orange-400" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
-            <span>{copy("I confirm these traveller details are correct and allow Cross World Travel to share passenger details with Duffel and the airline for booking, and my contact email and payment information with Stripe for checkout. I have reviewed the service-fee and airline cancellation information shown above.", "أؤكد صحة بيانات المسافرين وأسمح لكروس وورلد ترافل بمشاركة بيانات المسافرين مع Duffel وشركة الطيران للحجز وبريدي الإلكتروني ومعلومات الدفع مع Stripe لتحصيل الدفعة. وقد راجعت معلومات رسوم الخدمة وإلغاء شركة الطيران الموضحة أعلاه.")}</span>
-          </label>
-          {error && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}
+            {!wide && agreement}
+          </div>
+          {!wide && error && <p className="booking-error rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}
         </form>
       )}
     </Sheet>

@@ -1,3 +1,4 @@
+import { useWideWeb } from "@/mobile/webLayout"
 import { motion, useScroll, useTransform, type MotionValue } from 'motion/react'
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ChevronLeft } from 'lucide-react'
@@ -81,9 +82,22 @@ type ScreenHeaderProps = {
 export function ScreenHeader({ title, subtitle, actions, onBack, hideBack, largeTitle, contentClassName }: ScreenHeaderProps) {
   const { t } = useI18n()
   const { pop } = useNav()
+  const web = useWideWeb()
   const { scrollY } = useScreenScroll()
   const backdrop = useTransform(scrollY, [0, 28], [0, 1])
   const compactTitle = useTransform(scrollY, largeTitle ? [36, 64] : [0, 1], largeTitle ? [0, 1] : [1, 1])
+
+  if (web) return (
+    <>
+      <header className={cn("web-section-nav", contentClassName)}>
+        {!hideBack && <button type="button" onClick={onBack ?? pop}>{t("common.back")}</button>}
+        {!largeTitle && title && <h1>{title}</h1>}
+        {subtitle && <p>{subtitle}</p>}
+        {actions && <div>{actions}</div>}
+      </header>
+      {largeTitle && <div className={cn("px-5 pb-2 pt-1", contentClassName)}>{largeTitle}</div>}
+    </>
+  )
 
   return (
     <>

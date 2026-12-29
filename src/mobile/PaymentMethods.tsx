@@ -137,7 +137,7 @@ export function PaymentMethods({ signedIn, signIn, openTrip }: {
         <Card className="p-5">
           <ol>
             <Step index={1} title={t("Accept your quote", "اقبل عرض السعر")} body={t("Open the trip and accept the price the travel desk sent you.", "افتح الرحلة واقبل السعر الذي أرسله مكتب السفر.")} />
-            <Step index={2} title={t("Pay securely", "ادفع بأمان")} body={t("Continue to Stripe and choose how you’d like to pay.", "تابع إلى Stripe واختر طريقة الدفع المناسبة لك.")} />
+            <Step index={2} title={t("Pay securely", "ادفع بأمان")} body={t("Choose a payment method at checkout.", "اختر طريقة الدفع المناسبة لك.")} />
             <Step index={3} title={t("Booking confirmed", "تأكيد الحجز")} body={t("Check My trips for supplier confirmation after payment. A payment receipt alone does not confirm a booking.", "تحقق من تأكيد المورّد في رحلاتي بعد الدفع. إيصال الدفع وحده لا يؤكد الحجز.")} />
           </ol>
         </Card>

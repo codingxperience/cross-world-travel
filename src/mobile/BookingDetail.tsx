@@ -13,6 +13,8 @@ import { EASE_OUT, FLIP_RTL } from "@/ui/motion";
 import { Screen } from "@/ui/Screen";
 import type { Detail } from "./api";
 import { flightCheckIn, hasFlightCheckIn } from "./airlineCheckIn";
+import { useWideWeb } from "./webLayout";
+import { FlightItinerary } from "./FlightItinerary";
 import { FlightDocument } from "./FlightDocument";
 import { FlightCheckInCard, StayCheckInCard } from "./CheckIn";
 import { copyText, systemShare } from "./external";
@@ -53,6 +55,10 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
   const [manage, setManage] = useState<ManageKind | null>(null);
   const statusCard = useRef<HTMLDivElement>(null);
   const progress = progressFor(trip);
+  const wide = useWideWeb();
+  const segments = trip.flightSegments;
+  const directFlight = wide && !!segments?.length;
+  const total = trip.flightTotal;
   const photo = tripPhoto(trip);
   const Watermark = SERVICE_ICONS[trip.service];
   const legs = trip.flightSearch?.legs ?? [];
@@ -95,6 +101,17 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
 
   return (
     <Screen label={trip.destination} bottomInset={64}>
+      {wide ? (
+        <nav className="journey-toolbar" aria-label={t("Trip actions", "إجراءات الرحلة")}>
+          <button type="button" onClick={onBack}>{t("My trips", "رحلاتي")}</button>
+          <span aria-hidden>/</span>
+          <button type="button" onClick={() => void copyReference()} aria-label={t(`Copy trip reference ${trip.reference}`, `نسخ مرجع الرحلة ${trip.reference}`)}>
+            <bdi dir="ltr">{trip.reference}</bdi><Copy />
+          </button>
+          <button type="button" aria-label={t("Refresh", "تحديث")} onClick={onRefresh}><RefreshCw /></button>
+          <button type="button" onClick={() => void share()}><Share2 />{t("Share", "مشاركة")}</button>
+        </nav>
+      ) : (
       <div className="trip-hero relative h-[312px] overflow-hidden bg-ink-800">
         {photo ? (
           <Img id={photo} alt="" width={390} height={312} priority className="absolute inset-0 size-full" />
@@ -135,14 +152,33 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
         </div>
       </div>
 
+      )}
       <div className={cn("trip-layout flex flex-col gap-4 px-5 pt-2", PAGE_WIDTH)}>
         <div className="trip-main contents">
+          {wide && (
+            <section className="journey-record" aria-labelledby="trip-heading">
+              <header>
+                <h1 id="trip-heading" className={directFlight ? "sr-only" : ""}><bdi>{trip.destination}</bdi></h1>
+                {directFlight && <span className="journey-eyebrow">{t("Flight itinerary", "خط سير الرحلة")}</span>}
+                <Badge tone={statusTone} dot>{t(...progress.label)}</Badge>
+              </header>
+              {directFlight && <FlightItinerary segments={segments} supplier={trip.confirmation?.supplier} />}
+              <div className="journey-facts">
+                {!directFlight && <span>{shortDate(trip.departure, arabic)}</span>}
+                <span>{travellers}</span>
+                {trip.rooms ? <span>{t(trip.rooms === 1 ? "1 room" : `${trip.rooms} rooms`, `الغرف ${num(trip.rooms)}`)}</span> : null}
+                {countdown && <span>{countdown}</span>}
+                {total && <span>{trip.bookingProgress?.test ? t("Test total", "الإجمالي التجريبي") : t("Total paid", "المدفوع")} <bdi>{new Intl.NumberFormat(arabic ? "ar" : "en-GB", { style: "currency", currency: total.currency }).format(Number(total.amount))}</bdi></span>}
+              </div>
+              {trip.flightBooking?.documentAvailable && <FlightDocument tripId={trip.id} />}
+            </section>
+          )}
           <div ref={statusCard} className="order-1 scroll-mt-4">
             <Card className="p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <h2 className="text-[16px] font-semibold">{t("Booking status", "حالة الحجز")}</h2>
-                  <button
+                  {!wide && <button
                     type="button"
                     onClick={() => void copyReference()}
                     aria-label={t(`Copy reference ${trip.reference}`, `نسخ المرجع ${trip.reference}`)}
@@ -150,7 +186,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
                   >
                     <bdi dir="ltr">{trip.reference}</bdi>
                     <Copy aria-hidden className="size-3.5" />
-                  </button>
+                  </button>}
                 </div>
                 <button
                   type="button"
@@ -162,7 +198,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
                   <ChevronDown aria-hidden className={cn("size-5 stroke-[2.5] text-orange-300 transition-transform duration-300", timeline && "rotate-180")} />
                 </button>
               </div>
-              <div className="mt-3.5">
+              <div className={wide ? "mt-3 [&>p]:sr-only" : "mt-3.5"}>
                 <Segments progress={progress} />
               </div>
               <AnimatePresence initial={false}>
@@ -183,14 +219,14 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
             </Card>
           </div>
 
-          {trip.confirmation && (
+          {trip.confirmation && (!directFlight || repeatReference) && (
             <Card className="order-3 p-4">
               <div className="flex items-start gap-3">
                 <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-success/12 text-success">
                   <CircleCheck aria-hidden className="size-5" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-[16px] font-semibold">{trip.bookingProgress?.test ? t("Test booking confirmed", "تم تأكيد الحجز التجريبي") : t("Booking confirmed", "تم تأكيد الحجز")}</h2>
+                  <h2 className="text-[16px] font-semibold">{wide ? t("Reservation details", "تفاصيل الحجز") : trip.bookingProgress?.test ? t("Test booking confirmed", "تم تأكيد الحجز التجريبي") : t("Booking confirmed", "تم تأكيد الحجز")}</h2>
                   <p dir="auto" className="mt-0.5 text-[13px] text-fg-muted">{trip.confirmation.supplier}</p>
                 </div>
               </div>
@@ -200,29 +236,29 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
                   <dd dir="ltr" className="mt-0.5 text-[16px] font-semibold tracking-[0.1em] rtl:text-right">{trip.confirmation.reference}</dd>
                 </dl>
               )}
-              {trip.confirmation.itinerary && (
+              {!directFlight && trip.confirmation.itinerary && (
                 <p dir="auto" className="mt-4 whitespace-pre-wrap text-[13.5px] leading-relaxed text-fg-muted">{trip.confirmation.itinerary}</p>
               )}
             </Card>
           )}
 
-          {trip.flightBooking?.documentAvailable && (
+          {!wide && trip.flightBooking?.documentAvailable && (
             <div className="order-3"><FlightDocument tripId={trip.id} /></div>
           )}
 
           {(quote || attachment) && <div className="desk order-4 !p-0 [&_.offer]:!mt-0 [&_h2]:!mt-0">{quote}{attachment}</div>}
           {alert && <div className="order-4">{alert}</div>}
 
-          <Card className="order-5 p-4">
+          {(!wide || trip.passportPhotoReceived || (!directFlight && legs.length > 0) || (trip.preferredCurrency && !total)) && <Card className="order-5 p-4">
             <h2 className="text-[16px] font-semibold">{t("Trip details", "تفاصيل الرحلة")}</h2>
             <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4">
-              <Fact label={t("Travel date", "تاريخ السفر")}>{shortDate(trip.departure, arabic)}</Fact>
+              {!wide && <><Fact label={t("Travel date", "تاريخ السفر")}>{shortDate(trip.departure, arabic)}</Fact>
               <Fact label={t("Travellers", "المسافرون")}>{num(trip.travellers)}</Fact>
-              {trip.rooms ? <Fact label={t("Rooms", "الغرف")}>{num(trip.rooms)}</Fact> : null}
+              {trip.rooms ? <Fact label={t("Rooms", "الغرف")}>{num(trip.rooms)}</Fact> : null}</>}
               {trip.preferredCurrency && <Fact label={trip.bookingProgress ? t("Currency", "العملة") : t("Quote currency", "عملة العرض")}><bdi>{trip.preferredCurrency}</bdi></Fact>}
               <Fact label={t("Requested", "تاريخ الطلب")}>{shortDate(trip.created.slice(0, 10), arabic)}</Fact>
             </dl>
-            {legs.length > 0 && (
+            {!directFlight && legs.length > 0 && (
               <ol className="mt-4 space-y-2">
                 {legs.map((leg, index) => (
                   <li key={index} className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.045] px-3.5 py-2.5 text-[13.5px]">
@@ -241,7 +277,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
                 {t("Passport photo received", "تم استلام صورة جواز السفر")}
               </p>
             )}
-          </Card>
+          </Card>}
 
           {past ? (
             <Card className="order-6 flex flex-wrap items-center justify-between gap-4 p-4">
@@ -258,7 +294,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
               <h2 id="manage-booking-heading" className="mb-2.5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">
                 {t("Manage booking", "إدارة الحجز")}
               </h2>
-              <ManageActions trip={trip} onSelect={setManage} onShare={() => void share()} onMessage={onConversation} />
+              <ManageActions compact={wide} trip={trip} onSelect={setManage} onShare={() => void share()} onMessage={onConversation} />
             </section>
           )}
         </div>
@@ -266,7 +302,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
         <div className="trip-side contents">
           {flight ? (
             <div className="order-2">
-              <FlightCheckInCard trip={trip} onAssist={() => setManage("checkin")} />
+              <FlightCheckInCard compact={wide} trip={trip} onAssist={() => setManage("checkin")} />
             </div>
           ) : trip.service === "hotel" ? (
             <div className="order-2">
@@ -274,9 +310,9 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
             </div>
           ) : null}
 
-          <Card className="order-7 p-4">
+          <Card className="journey-help order-7 p-4">
             <h2 className="text-[16px] font-semibold">{t("Need a hand?", "تحتاج إلى مساعدة؟")}</h2>
-            <p className="mt-0.5 text-[13px] text-fg-muted">{t("Our travel desk is here before and during your trip.", "مكتب السفر لدينا هنا قبل رحلتك وخلالها.")}</p>
+            {!wide && <p className="mt-0.5 text-[13px] text-fg-muted">{t("Our travel desk is here before and during your trip.", "مكتب السفر لدينا هنا قبل رحلتك وخلالها.")}</p>}
             <Button block size="md" className="mt-4" onClick={onConversation}>
               {t("Message the travel desk", "راسل مكتب السفر")}
             </Button>

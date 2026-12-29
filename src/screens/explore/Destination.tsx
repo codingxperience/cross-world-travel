@@ -1,3 +1,4 @@
+import { useWideWeb } from "@/mobile/webLayout"
 import { AnimatePresence, motion, useTransform } from 'motion/react'
 import { useState } from 'react'
 import {
@@ -124,6 +125,7 @@ function ParallaxPhoto({ photo, alt }: { photo: string; alt: string }) {
 }
 
 function FloatingBar({ title, id }: { title: string; id: string }) {
+  const webLayout = useWideWeb()
   const { t } = useI18n()
   const { pop } = useNav()
   const toast = useToast()
@@ -145,9 +147,9 @@ function FloatingBar({ title, id }: { title: string; id: string }) {
       <div className="absolute inset-x-0 top-0">
         <motion.div aria-hidden style={{ opacity: solid }} className="absolute inset-0 border-b border-white/[0.06] bg-ink-900/85 backdrop-blur-xl" />
         <div className="relative flex h-[calc(var(--sat)+56px)] items-end gap-2 px-4 pb-1.5">
-          <IconButton label={t('common.back')} variant="onImage" onClick={pop}>
+          {webLayout ? <button className="web-back-link" type="button" onClick={pop}>{t('common.back')}</button> : <IconButton label={t('common.back')} variant="onImage" onClick={pop}>
             <ChevronLeft className={FLIP_RTL} />
-          </IconButton>
+          </IconButton>}
           <motion.p style={{ opacity: solid }} className="flex h-11 min-w-0 flex-1 items-center justify-center truncate text-[16px] font-semibold">
             {title}
           </motion.p>

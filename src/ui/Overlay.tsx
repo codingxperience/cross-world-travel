@@ -96,7 +96,7 @@ export function Sheet({ open, onClose, title, label, children, footer, className
               if (info.offset.y > 110 || info.velocity.y > 700) onClose()
             }}
           >
-            <div className="shrink-0 cursor-grab touch-none pb-2 pt-3 active:cursor-grabbing" onPointerDown={(event) => controls.start(event)}>
+            <div className="sheet-title shrink-0 cursor-grab touch-none pb-2 pt-3 active:cursor-grabbing" onPointerDown={(event) => controls.start(event)}>
               <div className="mx-auto h-1.5 w-10 rounded-full bg-white/20" />
               {title && (
                 <div className="flex items-center justify-between gap-3 px-5 pt-3">
@@ -107,9 +107,9 @@ export function Sheet({ open, onClose, title, label, children, footer, className
                 </div>
               )}
             </div>
-            <div className="no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pb-5 pt-1">{children}</div>
+            <div className="sheet-body no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pb-5 pt-1">{children}</div>
             {footer ? (
-              <div className="shrink-0 border-t border-white/[0.07] px-5 pb-[calc(var(--sab)+12px)] pt-3.5">{footer}</div>
+              <div className="sheet-footer shrink-0 border-t border-white/[0.07] px-5 pb-[calc(var(--sab)+12px)] pt-3.5">{footer}</div>
             ) : (
               <div className="h-[var(--sab)] shrink-0" />
             )}

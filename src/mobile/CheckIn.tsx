@@ -16,7 +16,7 @@ function Reference({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.045] px-4 py-3">
       <div className="min-w-0">
         <p className="text-[12px] text-fg-subtle">{label}</p>
-        <p dir="ltr" className="mt-0.5 truncate text-[18px] font-semibold tracking-[0.14em] rtl:text-right">{value}</p>
+        <p dir="ltr" className="mt-0.5 break-all text-[18px] font-semibold tracking-[0.14em] rtl:text-right">{value}</p>
       </div>
       <IconButton
         size="sm"
@@ -39,7 +39,7 @@ function Tip({ children }: { children: ReactNode }) {
 }
 
 /** Online check-in for a flight: when it opens, the airline's own check-in page and the reference to use there. */
-export function FlightCheckInCard({ trip, onAssist }: { trip: Detail; onAssist: () => void }) {
+export function FlightCheckInCard({ trip, compact, onAssist }: { trip: Detail; compact?: boolean; onAssist: () => void }) {
   const t = useText();
   const arabic = t("en", "ar") === "ar";
   const status = flightCheckIn(trip);
@@ -47,6 +47,7 @@ export function FlightCheckInCard({ trip, onAssist }: { trip: Detail; onAssist: 
   const date = shortDate(leg.date, arabic);
   const route = leg.from && leg.to ? `${leg.from} → ${leg.to}` : null;
   const airlineName = airline?.name ?? status.airlineName;
+  const sandbox = compact && trip.bookingProgress?.test;
   const active = state === "open" || state === "soon" || state === "upcoming";
 
   const badge = {
@@ -87,7 +88,7 @@ export function FlightCheckInCard({ trip, onAssist }: { trip: Detail; onAssist: 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[16px] font-semibold">{t("Online check-in", "تسجيل الوصول عبر الإنترنت")}</h2>
-            {badge}
+            {sandbox ? <Badge tone="warning">{t("Test only", "تجريبي")}</Badge> : badge}
           </div>
           <p className="mt-0.5 text-[12.5px] text-fg-muted">
             {route && <bdi dir="ltr">{route}</bdi>}
@@ -96,7 +97,7 @@ export function FlightCheckInCard({ trip, onAssist }: { trip: Detail; onAssist: 
           </p>
         </div>
       </div>
-      <p className="mt-3.5 text-[13.5px] leading-relaxed text-fg-muted">{explanation}</p>
+      <p className="mt-3.5 text-[13.5px] leading-relaxed text-fg-muted">{sandbox ? t("This is a sample reservation. No ticket was issued and check-in is unavailable.", "هذا حجز تجريبي. لم تصدر تذكرة ولا يتوفر تسجيل الوصول.") : explanation}</p>
 
       {status.reference && state !== "departed" && (
         <div className="mt-4">
@@ -107,12 +108,12 @@ export function FlightCheckInCard({ trip, onAssist }: { trip: Detail; onAssist: 
         </div>
       )}
 
-      {state === "awaiting" && (
+      {!sandbox && state === "awaiting" && (
         <Button block variant="secondary" disabled className="mt-4">
           {t("Check in online", "سجّل الوصول عبر الإنترنت")}
         </Button>
       )}
-      {active && airline && (
+      {!sandbox && active && airline && (
         <>
           <Button
             block
@@ -138,13 +139,13 @@ export function FlightCheckInCard({ trip, onAssist }: { trip: Detail; onAssist: 
           </button>
         </>
       )}
-      {active && !airline && (
+      {!sandbox && active && !airline && (
         <Button block variant={state === "open" ? "primary" : "secondary"} className="mt-4" onClick={onAssist}>
           {t("Ask the travel desk to check you in", "اطلب من مكتب السفر تسجيل وصولك")}
         </Button>
       )}
 
-      {state !== "departed" && (
+      {!sandbox && state !== "departed" && (
         <Tip>
           {t(
             "At the airport, allow at least 3 hours before international flights and bring the passport you booked with.",

@@ -1026,12 +1026,19 @@
     max-width: none;
   }
 
+  /* Size full-width artwork against the scroller's usable width. */
+  .travel-web :is(.travel-web-catalog, .wide-egypt-screen, .wide-umrah-screen) {
+    container-type: inline-size;
+  }
+
   .travel-web-catalog .travel-booking-desk {
     position: relative;
     display: block;
     width: 100vw;
+    width: 100cqi;
     min-height: 450px;
     margin-inline: calc(50% - 50vw);
+    margin-inline: calc(50% - 50cqi);
     padding: 0;
     overflow: hidden;
     isolation: isolate;
@@ -1199,8 +1206,10 @@
 
   .travel-web .wide-panoramic-hero {
     width: 100vw;
+    width: 100cqi;
     height: clamp(360px, 34vw, 500px) !important;
     margin-inline: calc(50% - 50vw);
+    margin-inline: calc(50% - 50cqi);
     background: #10263f;
   }
 
@@ -1505,42 +1514,6 @@
   .travel-web .live-profile-name [role="status"] { align-items: flex-start; }
   .travel-web .live-profile-actions { width: 20rem; }
 
-  .travel-web .travel-device[data-screen="trip"] .trip-hero {
-    width: min(calc(100% - 48px), 76rem);
-    height: 360px;
-    margin: 24px auto 8px;
-    border-radius: 28px;
-  }
-}
-
-/* Trip file: the main record beside check-in and help, aligned with the hero. */
-@media (min-width: 1024px) {
-  .travel-web .travel-device[data-screen="trip"] .trip-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 24rem;
-    align-items: start;
-    gap: 20px;
-    width: min(calc(100% - 48px), 76rem);
-    max-width: none;
-    padding-inline: 0;
-  }
-
-  .travel-web .travel-device[data-screen="trip"] :is(.trip-main, .trip-side) {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .travel-web .travel-device[data-screen="trip"] .trip-side {
-    position: sticky;
-    top: 16px;
-  }
-
-  .travel-web .travel-device[data-screen="trip"] .trip-hero-copy {
-    max-width: none;
-    padding-inline: 32px;
-  }
 }
 
 @media (min-width: 768px) {
@@ -1667,7 +1640,7 @@
 .checkout-methods ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .5rem; margin-block: .85rem; }
 .checkout-methods li { display: flex; align-items: center; gap: .55rem; padding: .65rem; border-radius: .65rem; background: #1b2e48; font-size: .82rem; }
 .checkout-methods p:last-child { color: #bccfe8; font-size: .83rem; line-height: 1.55; }
-.checkout-methods-compact .checkout-methods-title { margin-bottom: .45rem; }
+
 @media (min-width: 768px) {
   .travel-web .application-status-details { grid-template-columns: 1.3fr 1fr; }
 }

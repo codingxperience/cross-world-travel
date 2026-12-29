@@ -5,6 +5,7 @@ import "./index.css";
 import "./mobile/travel.css";
 import "./mobile/travel-search.css";
 import "./mobile/travel-desktop.css";
+import "./mobile/booking-web.css";
 
 const demo =
   import.meta.env.MODE === "showcase" ||

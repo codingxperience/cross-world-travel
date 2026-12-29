@@ -3,10 +3,12 @@ import { Download, FileText } from "lucide-react";
 import { useState } from "react";
 import { apiBlob } from "./api";
 import { openExternal, publicAppUrl, systemShare } from "./external";
+import { useWideWeb } from "./webLayout";
 import { useText } from "./ui";
 
 export function FlightDocument({ tripId }: { tripId: string }) {
   const t = useText();
+  const wide = useWideWeb();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const route = `trips/${tripId}/flight-document`;
@@ -14,6 +16,14 @@ export function FlightDocument({ tripId }: { tripId: string }) {
   const style = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-current px-4 py-2 text-sm font-semibold text-orange-200 hover:bg-orange-200/10";
   if (!Capacitor.isNativePlatform()) {
     const url = `/api/${route}.pdf`;
+    if (wide) return (
+      <div className="journey-doc" role="group" aria-label={t("Travel documents", "مستندات السفر")}>
+        <FileText aria-hidden />
+        <strong>{t("Confirmation and invoice", "تأكيد الحجز والفاتورة")}</strong>
+        <a href={`${url}?view=1`} target="_blank" rel="noopener noreferrer">{t("View PDF", "عرض PDF")}</a>
+        <a href={url} aria-label={label}><Download aria-hidden />{t("Download PDF", "تنزيل PDF")}</a>
+      </div>
+    );
     return (
       <div className="my-3 space-y-2" role="group" aria-label={t("Confirmation and invoice", "تأكيد الحجز والفاتورة")}>
         <p className="text-sm font-semibold">{t("Confirmation and invoice", "تأكيد الحجز والفاتورة")}</p>

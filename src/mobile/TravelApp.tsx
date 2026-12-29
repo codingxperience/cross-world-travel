@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useWideWeb } from "./webLayout";
+import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { MotionConfig } from "motion/react";
 import { ChevronLeft, TicketsPlane } from "lucide-react";
@@ -66,18 +67,6 @@ const tabs: Record<Tab, string> = {
   profile: "profile",
 };
 const native = Capacitor.isNativePlatform();
-function subscribeMedia(query: string) {
-  const media = matchMedia(query);
-  return [
-    (listener: () => void) => {
-      media.addEventListener("change", listener);
-      return () => media.removeEventListener("change", listener);
-    },
-    () => !native && media.matches,
-  ] as const;
-}
-
-const webMedia = subscribeMedia("(min-width: 768px)");
 if (!notifyGooglePopup()) restoreGoogleReturn();
 const initialToken = new URLSearchParams(location.hash.slice(1)).get("setup") || "";
 if (initialToken) {
@@ -155,7 +144,7 @@ export function TravelApp() {
 }
 
 function Traveller() {
-  const wide = useSyncExternalStore(...webMedia);
+  const wide = useWideWeb();
   const [launch, setLaunch] = useState(
     () =>
       native && current() === "home" && !location.hash && !new URLSearchParams(location.search).has("screen"),
@@ -421,13 +410,13 @@ function Traveller() {
   const destination = kind === "destination" && DESTINATIONS.find((d) => d.id === arg);
   const deskPage = (children: ReactNode) => (
     <div ref={deskScrollContainer} className="desk-scroll travel-screen-scroll" key={view}>
-      <div className="desk-bar">
+      {wide ? <div className="web-section-nav"><button type="button" onClick={back}>{t("Back", "رجوع")}</button></div> : <div className="desk-bar">
         <IconButton label={t("Back", "رجوع")} onClick={back}>
           <ChevronLeft className="rtl:rotate-180" />
         </IconButton>
         <LogoMark className="h-7 w-auto" />
         <button onClick={toggleLang}>{ar ? "English" : "العربية"}</button>
-      </div>
+      </div>}
       <div className="desk">{children}</div>
       <BackToTopButton scrollContainer={deskScrollContainer} />
     </div>
@@ -687,7 +676,7 @@ function Traveller() {
                 {launch && page === "home" ? <SplashScreen onComplete={finishLaunch} /> : contents()}
               </main>
               <BottomNav visible={showBottomNav} />
-              {page !== "support" && <FloatingWhatsApp aboveDock={showBottomNav} />}
+              {page !== "support" && kind !== "trip" && <FloatingWhatsApp aboveDock={showBottomNav} />}
               <ToastHost />
             </OverlayRoot>
           </div>
@@ -704,11 +693,12 @@ function EgyptApplicationRoute({ country, fullName, openStatus }: {
   openStatus: (id: string) => void;
 }) {
   const { countries, rules, failed } = useApprovalCountries();
+  const wide = useWideWeb();
   const { t, L } = useI18n();
   if (countries?.includes(country) && rules) {
     return <ApplicationScreen service="egypt" countryId={country} live={{ fullName, rules, openStatus }} />;
   }
-  if (countries || failed || !country) return <EgyptScreen />;
+  if (countries || failed || !country) return <EgyptScreen web={wide} />;
   return (
     <Screen label={t("egypt.title")} header={<ScreenHeader title={t("egypt.title")} />} className="px-5 pt-5">
       <p role="status" className="text-sm text-fg-muted">{L({ en: "Checking passport eligibility…", ar: "جارٍ التحقق من أهلية جواز السفر…" })}</p>

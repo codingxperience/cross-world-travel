@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from .api import Invalid, endpoint, fields, text
 from .approval import validate_approval
+from .itinerary import flight_segments
 from .media import clean_image, clean_voice, message_media_response
 from .models import (
     ApprovalCountry,
@@ -334,7 +335,7 @@ def direct_booking(trip):
     result = {"bookingProgress": None, "flightBooking": None, "stayBooking": None}
     if trip.service == "flight":
         model = DuffelFlightBooking
-        fields = ("supplier",)
+        fields = ("supplier", "itinerary", "amount", "currency")
     elif trip.service == "hotel":
         model = DuffelStayBooking
         fields = ("accommodation", "check_in", "check_out", "check_in_information", "key_collection_instructions")
@@ -357,6 +358,9 @@ def direct_booking(trip):
     if not booked:
         return result
     if trip.service == "flight":
+        result["flightSegments"] = flight_segments(row["itinerary"])
+        if row["paid_at"] and row["booked_at"]:
+            result["flightTotal"] = {"amount": str(row["amount"]), "currency": row["currency"]}
         result["flightBooking"] = {
             "airline": row["supplier"], "reference": row["booking_reference"],
             "documentAvailable": bool(row["paid_at"] and row["booked_at"]),

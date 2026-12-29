@@ -10,16 +10,27 @@ import { Img } from '@/ui/Img'
 import { Card } from '@/ui/Misc'
 import { FLIP_RTL } from '@/ui/motion'
 import { Screen, ScreenHeader } from '@/ui/Screen'
+import { useWideWeb } from '@/mobile/webLayout'
 
 const STEPS: TKey[] = ['visa.step1', 'visa.step2', 'visa.step3', 'visa.step4']
 
 export function VisaScreen() {
   const live = useLiveApp()
+  const wide = useWideWeb()
   const { t, tp, L, money, num, lang } = useI18n()
   const { push } = useNav()
 
   return (
-    <Screen label={t('visa.title')} header={<ScreenHeader title={t('visa.title')} />} className="px-5 pb-10 pt-2">
+    <Screen label={t('visa.title')} header={!wide && <ScreenHeader title={t('visa.title')} />} className={wide ? 'web-visa' : 'px-5 pb-10 pt-2'}>
+      {wide ? (
+        <header>
+          <Img id={PHOTOS.passportStamps} alt="" width={560} height={240} />
+          <div>
+            <h1>{t('visa.title')}</h1>
+            <p>{L({ en: 'Choose a destination to ask the travel desk about your visa.', ar: 'اختر وجهتك لإرسال استفسار إلى مكتب السفر.' })}</p>
+          </div>
+        </header>
+      ) : (
       <div className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(150deg,#ff8a4c_0%,#f36324_45%,#c94a14_100%)] p-5 text-ink-950 shadow-[0_30px_50px_-30px_rgba(243,99,36,0.9)]">
         <Img id={PHOTOS.passportStamps} alt="" width={180} height={210} className="absolute inset-y-0 end-0 h-full w-[44%] opacity-90 [mask-image:linear-gradient(90deg,transparent,#000_45%)] rtl:[mask-image:linear-gradient(270deg,transparent,#000_45%)]" />
         <div className="relative max-w-[62%]">
@@ -37,8 +48,9 @@ export function VisaScreen() {
         </div>
       </div>
 
+      )}
       <h2 className="mb-3 mt-8 text-[18px] font-semibold">{t('visa.choose')}</h2>
-      <Card className="divide-y divide-white/[0.06] overflow-hidden">
+      <Card className={wide ? 'visa-options' : 'divide-y divide-white/[0.06] overflow-hidden'}>
         {VISA_COUNTRIES.map((country) => (
           <button
             key={country.id}

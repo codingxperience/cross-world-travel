@@ -64,8 +64,9 @@ function Tile({ icon, title, body, danger, onClick }: { icon: ReactNode; title: 
 }
 
 /** Self-service changes for a booking. Each one reaches the travel desk as a structured message on the trip. */
-export function ManageActions({ trip, onSelect, onShare, onMessage }: {
+export function ManageActions({ trip, compact, onSelect, onShare, onMessage }: {
   trip: Detail;
+  compact?: boolean;
   onSelect: (kind: ManageKind) => void;
   onShare: () => void;
   onMessage: () => void;
@@ -74,7 +75,7 @@ export function ManageActions({ trip, onSelect, onShare, onMessage }: {
   const confirmed = Boolean(trip.confirmation || trip.flightBooking || trip.stayBooking);
   return (
     <>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="journey-actions grid grid-cols-2 gap-2.5">
         <Tile icon={<CalendarSync />} title={t("Change dates", "تغيير التواريخ")} body={t("Ask to move your trip", "اطلب تغيير موعد رحلتك")} onClick={() => onSelect("dates")} />
         <Tile icon={<UsersRound />} title={t("Change travellers", "تغيير المسافرين")} body={t("Add or remove people", "أضف أشخاصاً أو احذفهم")} onClick={() => onSelect("travellers")} />
         <Tile
@@ -91,7 +92,7 @@ export function ManageActions({ trip, onSelect, onShare, onMessage }: {
           onClick={() => onSelect("cancel")}
         />
       </div>
-      <Card className="mt-2.5 divide-y divide-white/[0.06] overflow-hidden">
+      {!compact && <Card className="mt-2.5 divide-y divide-white/[0.06] overflow-hidden">
         <ListRow
           icon={<MessageCircle />}
           title={t("Message the travel desk", "راسل مكتب السفر")}
@@ -106,7 +107,7 @@ export function ManageActions({ trip, onSelect, onShare, onMessage }: {
           trailing={<RowChevron />}
           onClick={onShare}
         />
-      </Card>
+      </Card>}
     </>
   );
 }
