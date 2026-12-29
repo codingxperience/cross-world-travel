@@ -1027,7 +1027,7 @@
   }
 
   /* Size full-width artwork against the scroller's usable width. */
-  .travel-web :is(.travel-web-catalog, .wide-egypt-screen, .wide-umrah-screen) {
+  .travel-web :is(.travel-web-catalog, .wide-umrah-screen) {
     container-type: inline-size;
   }
 
@@ -1197,8 +1197,7 @@
 
   .travel-web .wide-panoramic-hero::after { z-index: 0; pointer-events: none; }
 
-  .travel-web .travel-device[data-screen="umrah"] .wide-umrah-content,
-  .travel-web .travel-device[data-screen="egypt"] .wide-egypt-content {
+  .travel-web .travel-device[data-screen="umrah"] .wide-umrah-content {
     width: min(100%, 88rem);
     margin-inline: auto;
     padding-inline: clamp(24px, 4vw, 64px);
@@ -1246,8 +1245,6 @@
   .travel-web[dir="ltr"] .wide-panoramic-copy > p[lang="ar"] { margin-left: 0; margin-right: auto; }
   .travel-web[dir="rtl"] .wide-panoramic-copy > p[lang="ar"] { margin-left: auto; margin-right: 0; }
 
-  .travel-web .wide-egypt-hero .wide-panoramic-copy h1 { font-size: clamp(2.6rem, 4vw, 4rem); }
-  .travel-web .wide-egypt-hero { height: clamp(340px, 27vw, 400px) !important; }
 
   .travel-web .wide-umrah-content { padding-block: 28px 64px; }
   .travel-web .wide-umrah-packages {
@@ -1257,26 +1254,6 @@
     gap: 20px;
   }
 
-  .travel-web .wide-egypt-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 0.68fr);
-    align-items: center;
-    column-gap: clamp(30px, 6vw, 88px);
-    padding-block: 38px 72px;
-  }
-
-  .travel-web .wide-egypt-content > p:first-child { grid-column: 1; grid-row: 1; font-size: clamp(1.4rem, 2.2vw, 2rem); }
-  .travel-web .wide-egypt-content > p:nth-child(2) { grid-column: 1; grid-row: 2; max-width: 60ch; }
-  .travel-web .wide-egypt-benefits { grid-column: 1; grid-row: 3; }
-  .travel-web .wide-egypt-columns {
-    grid-column: 2;
-    grid-row: 1 / span 3;
-    display: grid;
-    gap: 18px;
-  }
-  .travel-web .wide-egypt-columns > :first-child { margin-top: 0; }
-  .travel-web .wide-egypt-columns h2 { margin-top: 0; }
-  .travel-web .travel-egypt-surface > .absolute.inset-x-0.bottom-0 > div { padding-inline: max(28px, calc((100% - 88rem) / 2)); }
 
   .travel-web .travel-support-screen { color-scheme: dark; }
   .travel-web .travel-support-header { padding-inline: max(24px, calc((100% - 88rem) / 2)); }
@@ -1321,7 +1298,6 @@
 
 @media (min-width: 768px) and (max-width: 1100px) {
   .travel-web .travel-device[data-screen="umrah"] .wide-umrah-packages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .travel-web .wide-egypt-hero { height: clamp(260px, 30vw, 320px) !important; }
   .travel-web .travel-device[data-screen="search"] .wide-search-destinations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .travel-web .travel-support-workspace { grid-template-columns: minmax(240px, 0.42fr) minmax(0, 1fr); }
 }

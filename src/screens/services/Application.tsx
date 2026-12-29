@@ -11,6 +11,8 @@ import type { TKey } from '@/lib/i18n'
 import { api, ApiError, type Detail, type EgyptApprovalPrices, type Trip } from '@/mobile/api'
 import { mediaFeedback, prepareBrowserPhoto } from '@/mobile/media'
 import { useLoad } from '@/mobile/Requests'
+import { useWideWeb } from '@/mobile/webLayout'
+import './egypt-web.css'
 import { useAppState, useDispatch, useI18n, useNav } from '@/state/store'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Controls'
@@ -77,6 +79,8 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const { cards, defaultCardId, currency } = useAppState()
   const dispatch = useDispatch()
   const isEgypt = service === 'egypt'
+  const wide = useWideWeb() && isEgypt && Boolean(live)
+  const heading = useRef<HTMLHeadingElement>(null)
   const docs = isEgypt ? [...DOCS.filter(doc => doc.key !== 'residence'), { key: 'ticket' as const, label: 'egypt.doc3' as const, icon: FileText, file: 'flight-ticket.jpg' }] : DOCS
   const visaCountry = getVisaCountry(countryId)
   const country = isEgypt ? EGYPT_APPROVAL : visaCountry
@@ -84,6 +88,11 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const fee = isEgypt ? EGYPT_APPROVAL.fee : fullFee
 
   const [step, setStep] = useState(0)
+  useEffect(() => {
+    if (!wide || !heading.current) return
+    heading.current.closest('.travel-screen-scroll')?.scrollTo(0, 0)
+    heading.current.focus({ preventScroll: true })
+  }, [step, wide])
   const [forChild, setForChild] = useState(false)
   const [guardian, setGuardian] = useState<GuardianDraft>(() => ({
     fullName: live?.fullName ?? '', birthDate: '', relationship: '', accompanies: '', accompanyingAdult: '',
@@ -289,25 +298,40 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
   const plainReview = L({ en: 'Review application', ar: 'مراجعة الطلب' })
   const noticeView = notice && <p className="mb-3 text-[13px] text-danger" role="alert">{notice}</p>
 
+  function previous() {
+    if (step === 0) return pop()
+    setGuardianConfirmed(false)
+    setNotice('')
+    setStep(step - 1)
+  }
+
+  const continueButton = (
+    <Button
+      block
+      onClick={next}
+      disabled={!canContinue}
+      loading={submitting}
+      icon={step === 2 ? <LockKeyhole className="size-[18px]" /> : undefined}
+      iconEnd={step < 2 ? <ArrowRight className={cn('size-5', FLIP_RTL)} /> : undefined}
+    >
+      {step === 2
+        ? live
+          ? price?.checkout === 'test' && displayedFee
+            ? L({ en: `Test payment · ${displayedFee}`, ar: `دفع تجريبي · ${displayedFee}` })
+            : price?.checkout && displayedFee ? t('app.submit', { amount: displayedFee }) : L({ en: 'Submit application', ar: 'إرسال الطلب' })
+          : t('app.submit', { amount: money(fee) })
+        : t('common.continue')}
+    </Button>
+  )
   const footer =
     step < 3 ? (
       <StickyFooter>
+        {wide && <Button variant="ghost" disabled={submitting || Boolean(preparing)} onClick={previous}>
+          {step === 0 ? L({ en: 'Change country', ar: 'تغيير الدولة' }) : t('common.back')}
+        </Button>}
         {noticeView}
         {step === 1 && !docsValid && <p className="mb-2.5 text-center text-[12.5px] text-fg-subtle">{isEgypt ? L({en:'Attach your passport, personal photo and flight ticket to continue.',ar:'أرفق جواز السفر وصورتك وتذكرة الطيران للمتابعة.'}) : t('app.upload.needed')}</p>}
-        <Button
-          block
-          onClick={next}
-          disabled={!canContinue}
-          loading={submitting}
-          icon={step === 2 ? <LockKeyhole className="size-[18px]" /> : undefined}
-          iconEnd={step < 2 ? <ArrowRight className={cn('size-5', FLIP_RTL)} /> : undefined}
-        >
-          {step === 2
-            ? live
-              ? price?.checkout && displayedFee ? t('app.submit', { amount: displayedFee }) : L({ en: 'Submit application', ar: 'إرسال الطلب' })
-              : t('app.submit', { amount: money(fee) })
-            : t('common.continue')}
-        </Button>
+        {continueButton}
       </StickyFooter>
     ) : (
       <StickyFooter className="space-y-2">
@@ -327,23 +351,38 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
 
   return (
     <Screen
+      key={wide ? 'desktop' : 'compact'}
       label={serviceTitle}
-      header={
+      header={!wide && (
         <ScreenHeader
           title={isEgypt ? t('egypt.title') : L(country?.name ?? { en: '', ar: '' })}
           subtitle={step < 3 ? t('app.step', { n: step + 1, total: 3 }) : undefined}
           hideBack={step === 3}
-          onBack={step > 0 && step < 3 ? () => {
-            setGuardianConfirmed(false)
-            setNotice('')
-            setStep(step - 1)
-          } : pop}
+          onBack={previous}
         />
-      }
-      footer={footer}
-      className="px-5 pb-8 pt-2"
+      )}
+      footer={wide ? undefined : footer}
+      className={wide ? cn('approval-web', step === 3 && 'approval-submitted') : 'px-5 pb-8 pt-2'}
     >
-      {step < 3 && (
+      {wide && (
+        <header>
+          <div className="approval-title">
+            <Flag code="eg" className="size-8" />
+            <h1 ref={heading} tabIndex={-1} className="outline-none">{serviceTitle}</h1>
+          </div>
+          {step < 3 && (
+            <ol className="approval-steps" aria-label={t('app.step', { n: step + 1, total: 3 })}>
+              {[t('app.details'), t('app.documents'), plainReview].map((title, index) => (
+                <li key={index} aria-current={index === step ? 'step' : undefined}>
+                  <span aria-hidden>{index < step ? <Check size={17} /> : index + 1}</span>
+                  {title}
+                </li>
+              ))}
+            </ol>
+          )}
+        </header>
+      )}
+      {!wide && step < 3 && (
         <>
           <div className="flex gap-1.5" aria-hidden>
             {[0, 1, 2].map((index) => (
@@ -364,7 +403,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE_OUT }}>
           {step === 0 && (
-            <div className="mt-6 space-y-4">
+            <div className={wide ? 'approval-details' : 'mt-6 space-y-4'}>
               {live && (
                 <fieldset>
                   <legend className="mb-2 text-[13px] font-medium text-fg-muted">{L({ en: 'Who are you applying for?', ar: 'لمن تقدم الطلب؟' })}</legend>
@@ -379,7 +418,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
               <div>
                 <p className="mb-2 text-[13px] font-medium text-fg-muted">{t('app.nationality')}</p>
                 {live ? (
-                  <p className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 font-semibold">
+                  <p className="approval-country flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 font-semibold">
                     <CountryFlag code={nationality} />
                     {passportCountry}
                   </p>
@@ -404,15 +443,24 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                       : L({ en: 'Enter your date of birth. A parent or legal guardian can apply for a child using the option above.', ar: 'أدخل تاريخ ميلادك. يمكن للوالد أو الوصي القانوني التقديم لطفل باستخدام الخيار أعلاه.' })
                     : undefined,
                 } : { placeholder: 'DD/MM/YYYY', inputMode: 'numeric' })} ltr />
-              <PickerField
+              {wide && rules ? (
+                <TextField type="date" label={t('app.travelDate')} value={travelDate}
+                  min={rules.earliestTravel} max={rules.latestTravel} onChange={(event) => setTravelDate(event.target.value)}
+                  error={travelDate && !travelValid ? L({ en: 'Choose a date within the available travel period.', ar: 'اختر تاريخاً ضمن فترة السفر المتاحة.' }) : undefined} ltr />
+              ) : <PickerField
                 className="w-full"
                 label={t('app.travelDate')}
                 icon={<CalendarDays />}
                 value={travelDate ? date(travelDate, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : undefined}
                 placeholder={L({ en: 'Select your travel date', ar: 'اختر تاريخ سفرك' })}
                 onClick={() => setDatesOpen(true)}
-              />
-              <div>
+              />}
+              {wide ? (
+                <SelectField label={t('app.purpose')} value={purpose ?? ''} onChange={(event) => setPurpose(PURPOSES.find(key => key === event.target.value) ?? null)}>
+                  <option value="">{L({ en: 'Choose a purpose', ar: 'اختر الغرض' })}</option>
+                  {PURPOSES.map(option => <option key={option} value={option}>{t(option)}</option>)}
+                </SelectField>
+              ) : <div>
                 <p className="mb-2 text-[13px] font-medium text-fg-muted">{t('app.purpose')}</p>
                 <div className="flex flex-wrap gap-2">
                   {PURPOSES.map((option) => (
@@ -421,13 +469,13 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                     </Chip>
                   ))}
                 </div>
-              </div>
+              </div>}
               {forChild && rules && <GuardianFields value={guardian} onChange={setGuardian} rules={rules} nameValid={guardianNameValid} companionValid={companionValid} />}
             </div>
           )}
 
           {step === 1 && (
-            <div className="mt-6 space-y-3">
+            <div className={wide ? 'approval-uploads' : 'mt-6 space-y-3'}>
               {forChild && <p className="text-sm text-fg-muted">{L({ en: 'Upload the child’s passport scan, personal photo and flight ticket.', ar: 'ارفع صورة جواز سفر الطفل وصورته الشخصية وتذكرة طيرانه.' })}</p>}
               {docs.map((doc) => {
                 const state = uploads[doc.key]
@@ -445,10 +493,12 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15px] font-semibold">{t(doc.label)}</span>
                         <span className="mt-0.5 block truncate text-[12.5px] text-fg-muted" dir="auto">
-                          {preparing === doc.key ? L({ en: 'Preparing image…', ar: 'جارٍ تجهيز الصورة…' }) : document?.name ?? L({ en: 'Tap to upload · JPEG or PNG', ar: 'اضغط للرفع · JPEG أو PNG' })}
+                          {preparing === doc.key ? L({ en: 'Preparing image…', ar: 'جارٍ تجهيز الصورة…' }) : document?.name ?? (wide ? 'JPEG / PNG' : L({ en: 'Tap to upload · JPEG or PNG', ar: 'اضغط للرفع · JPEG أو PNG' }))}
                         </span>
                       </span>
-                      {document ? <span className="text-[12.5px] font-semibold text-orange-300">{t('app.upload.replace')}</span> : <CloudUpload className="size-5 shrink-0 text-fg-subtle" />}
+                      {wide ? <span className="approval-file"><CloudUpload size={18} aria-hidden />
+                        {document ? t('app.upload.replace') : L({ en: 'Choose image', ar: 'اختر صورة' })}
+                      </span> : document ? <span className="text-[12.5px] font-semibold text-orange-300">{t('app.upload.replace')}</span> : <CloudUpload className="size-5 shrink-0 text-fg-subtle" />}
                       <input aria-label={t(doc.label)} type="file" accept="image/jpeg,image/png" className="sr-only" disabled={Boolean(preparing)} onChange={(event) => {
                         const file = event.currentTarget.files?.[0]
                         event.currentTarget.value = ''
@@ -501,11 +551,14 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
           )}
 
           {step === 2 && (
-            <div className="mt-6 space-y-4">
+            <div className={wide ? 'approval-review' : 'mt-6 space-y-4'}>
               <Card className="divide-y divide-white/[0.06]">
-                <Row label={t('app.service')} value={isEgypt ? t('egypt.title') : L(visaCountry?.type ?? { en: '', ar: '' })} />
-                <Row label={t('app.destination')} value={L(country?.name ?? { en: '', ar: '' })} />
+                {!wide && <>
+                  <Row label={t('app.service')} value={isEgypt ? t('egypt.title') : L(visaCountry?.type ?? { en: '', ar: '' })} />
+                  <Row label={t('app.destination')} value={L(country?.name ?? { en: '', ar: '' })} />
+                </>}
                 <Row label={t('app.applicant')} value={fullName} />
+                {wide && <Row label={t('app.dob')} value={date(dob, { day: 'numeric', month: 'long', year: 'numeric' })} />}
                 <Row label={t('app.nationality')} value={live
                   ? <span className="inline-flex items-center gap-2"><CountryFlag code={nationality} className="size-5" />{passportCountry}</span>
                   : passportCountry} />
@@ -528,7 +581,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                 </Card>
               )}
               {live ? (
-                <Card className="p-4" aria-live="polite">
+                <div className="approval-cost rounded-[24px] border border-white/[0.07] bg-white/[0.035] p-4" aria-live="polite">
                   {isEgypt && Object.keys(availablePrices).length > 1 && (
                     <SelectField
                       className="mb-4"
@@ -557,7 +610,16 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
                         : L({ en: 'Checking the current service fee…', ar: 'جارٍ تحميل رسوم الخدمة الحالية…' }))}
                   </p>
                   {priceError && <Button size="sm" variant="ghost" onClick={refreshPrice}>{L({ en: 'Try again', ar: 'إعادة المحاولة' })}</Button>}
-                </Card>
+                  {wide && (
+                    <div className="approval-payment">
+                      {noticeView}
+                      {continueButton}
+                      <Button block variant="ghost" size="md" onClick={previous} disabled={submitting}>
+                        {L({ en: 'Back to documents', ar: 'العودة إلى المستندات' })}
+                      </Button>
+                    </div>
+                  )}
+                </div>
               ) : <Card className="p-4">
                 <div className="flex justify-between text-[13.5px]">
                   <span className="text-fg-muted">{t('app.fee')}</span>
@@ -617,6 +679,7 @@ export function ApplicationScreen({ service, countryId, live }: { service: 'egyp
           )}
         </motion.div>
       </AnimatePresence>
+      {wide && step !== 2 && <div className="approval-actions">{footer}</div>}
 
       <DatesSheet open={datesOpen} onClose={() => setDatesOpen(false)} mode="single"
         start={travelDate || rules?.earliestTravel || fromToday(0)} min={rules?.earliestTravel} max={rules?.latestTravel} onApply={setTravelDate} />

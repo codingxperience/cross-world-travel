@@ -1,0 +1,195 @@
+/* This layout is mounted only in wide web views. Keep the phone controls independent. */
+.egypt-web, .approval-web {
+  width: min(1120px, 92%);
+  margin: clamp(24px, 4vh, 52px) auto 48px;
+  color: var(--web-ink);
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+
+.travel-web:has(.egypt-web, .approval-web) .travel-whatsapp-float { display: none; }
+
+.egypt-web {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(324px, 1fr);
+  gap: clamp(24px, 3vw, 48px);
+  align-items: start;
+}
+
+.egypt-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #13253e;
+  padding: clamp(22px, 2.3vw, 36px);
+  color: white;
+}
+.egypt-intro > :first-child { z-index: -2; }
+.egypt-intro::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(0deg, #061022ee, #071529a6 56%, #06102133);
+}
+.egypt-intro h1, .approval-title h1 {
+  font: 500 clamp(32px, 3.3vw, 48px)/1.12 var(--web-display);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.egypt-intro h1 { margin: 36px 0 10px; }
+.egypt-intro p { font-size: 15px; line-height: 1.55; max-width: 52ch; }
+.egypt-web h2 { font-size: 21px; font-weight: 650; line-height: 1.35; }
+.egypt-docs { margin-top: 24px; }
+.egypt-docs ul { margin: 10px 0 12px; }
+.egypt-docs li, .egypt-eligibility h2, .egypt-eligibility a, .approval-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.egypt-docs li { min-height: 44px; font-size: 15px; padding-block: 8px; }
+.egypt-docs li + li { border-top: 1px solid #ffffff16; }
+.egypt-docs svg, .egypt-eligibility svg { flex-shrink: 0; }
+.egypt-docs svg, .egypt-eligibility h2 svg, .egypt-fee button { color: var(--web-accent); }
+.egypt-docs p, .egypt-eligibility > p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--web-secondary);
+}
+.egypt-eligibility, .approval-details {
+  background: #0f1d33;
+  border: 1px solid #293c58;
+  border-radius: 22px;
+  padding: clamp(22px, 2.3vw, 34px);
+}
+.egypt-eligibility > p { margin-block: 10px 22px; }
+.egypt-fee {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  border-top: 1px solid #ffffff20;
+  margin-block: 26px 20px;
+  padding-top: 22px;
+  font-size: 15px;
+}
+.egypt-fee strong { font-size: 23px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.egypt-eligibility > button { width: 100%; }
+.egypt-eligibility > a {
+  justify-content: center;
+  width: fit-content;
+  margin: 16px auto -6px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--web-secondary);
+  gap: 8px;
+}
+.egypt-eligibility > a:hover { color: var(--web-accent); }
+
+/* Application */
+.approval-title h1 { font-size: clamp(30px, 2.7vw, 40px); }
+.approval-steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 22px;
+}
+.approval-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--web-secondary);
+}
+.approval-steps li:not(:last-child) { flex: 1; }
+.approval-steps li:not(:last-child)::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #304360;
+}
+.approval-steps span {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: #1b2b46;
+}
+.approval-steps [aria-current] { color: white; }
+.approval-steps [aria-current] span { background: var(--web-accent); color: #071226; }
+.approval-steps svg { color: var(--color-success); }
+.approval-details, .approval-uploads, .approval-review {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.approval-details { padding-block: 22px; align-items: start; }
+.approval-details > *, .approval-uploads > *, .approval-review > * { min-width: 0; }
+.approval-details > fieldset, .approval-uploads > p { grid-column: 1 / -1; }
+.approval-details > fieldset:last-child {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 12px;
+}
+.approval-details > fieldset:last-child > * { margin: 0; min-width: 0; }
+.approval-country { min-height: 56px; }
+.approval-details > label:has(select) { color: var(--web-secondary); font-size: 13px; }
+.approval-details > label:has(select) > span { margin-top: 8px; }
+.approval-web .approval-details select { block-size: 56px; }
+.approval-uploads label {
+  flex-direction: column;
+  text-align: center;
+  padding-block: 32px;
+}
+.approval-uploads label > span { max-width: 100%; }
+.approval-uploads label > :first-child { color: var(--web-accent); }
+.approval-uploads label > .approval-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--web-accent);
+}
+.approval-review { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); align-items: start; }
+.approval-review .approval-cost { grid-area: 1 / 2; padding: 24px; }
+.approval-review > div:not(.approval-cost) > div { padding: 10px 20px; }
+.approval-review > div > div > span:first-child { flex-shrink: 0; }
+.approval-payment { margin-block: 20px -8px; }
+.approval-payment > button + button { margin-top: 6px; }
+.approval-actions { margin-top: 20px; }
+.approval-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
+}
+.approval-actions > div > button { width: auto; min-width: 156px; margin: 0; }
+.approval-actions > div > button:last-child { margin-inline-start: auto; }
+.approval-actions > div > p { flex: 1 1 220px; margin: 0; text-align: center; }
+.approval-submitted { max-width: 540px; margin-inline: auto; }
+.approval-submitted .approval-actions > div > button { width: 100%; }
+@media (max-height: 720px) {
+  .approval-web { margin-block: 16px 18px; }
+  .approval-title h1 { font-size: 32px; }
+  .approval-steps { margin-block: 14px; }
+  .approval-details { row-gap: 14px; padding-block: 16px; }
+  .approval-actions { margin-top: 14px; }
+  .approval-actions > div > button { min-height: 48px; height: auto; }
+}
+@media (max-width: 1080px) {
+  .approval-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .approval-uploads { gap: 12px; }
+  .approval-steps li { font-size: 14px; }
+}
