@@ -329,31 +329,41 @@ def message_rows(rows, *, native=False):
     return messages
 
 
-def booked_flight(trip):
-    """Airline and record locator for an online flight booking, used for airline check-in."""
-    row = (
-        DuffelFlightBooking.objects.filter(trip=trip, status=DuffelFlightBooking.Status.BOOKED)
-        .values("supplier", "booking_reference", "paid_at", "booked_at")
-        .first()
-    )
-    return {"airline": row["supplier"], "reference": row["booking_reference"],
-            "documentAvailable": bool(row["paid_at"] and row["booked_at"])} if row else None
-
-
-def booked_stay(trip):
-    """Arrival details the property shared for an online stay booking."""
-    row = (
-        DuffelStayBooking.objects.filter(trip=trip, status=DuffelStayBooking.Status.BOOKED)
-        .values(
-            "accommodation", "check_in", "check_out", "check_in_information",
-            "key_collection_instructions", "booking_reference",
-        )
-        .first()
-    )
+def direct_booking(trip):
+    """Use the checkout record for milestones. A trip may only be created after payment."""
+    result = {"bookingProgress": None, "flightBooking": None, "stayBooking": None}
+    if trip.service == "flight":
+        model = DuffelFlightBooking
+        fields = ("supplier",)
+    elif trip.service == "hotel":
+        model = DuffelStayBooking
+        fields = ("accommodation", "check_in", "check_out", "check_in_information", "key_collection_instructions")
+    else:
+        return result
+    row = model.objects.filter(trip=trip, owner_id=trip.owner_id).values(
+        "status", "test", "started", "paid_at", "booking_started", "booked_at", "booking_reference", *fields,
+    ).first()
     if not row:
-        return None
+        return result
+    booked = row["status"] == model.Status.BOOKED
+    result["bookingProgress"] = {
+        "test": row["test"],
+        "startedAt": row["started"],
+        "paidAt": row["paid_at"],
+        "bookingStartedAt": row["booking_started"],
+        "bookedAt": row["booked_at"] if booked else None,
+        "needsReview": row["status"] == model.Status.REVIEW,
+    }
+    if not booked:
+        return result
+    if trip.service == "flight":
+        result["flightBooking"] = {
+            "airline": row["supplier"], "reference": row["booking_reference"],
+            "documentAvailable": bool(row["paid_at"] and row["booked_at"]),
+        }
+        return result
     times = row["check_in_information"] if isinstance(row["check_in_information"], dict) else {}
-    return {
+    result["stayBooking"] = {
         "accommodation": row["accommodation"],
         "checkIn": row["check_in"].isoformat(),
         "checkOut": row["check_out"].isoformat(),
@@ -363,6 +373,7 @@ def booked_stay(trip):
         "keyCollection": row["key_collection_instructions"] or None,
         "reference": row["booking_reference"] or None,
     }
+    return result
 
 
 @endpoint("GET", private=True)
@@ -389,8 +400,7 @@ def detail(request, data, trip_id):
         "confirmation": Confirmation.objects.filter(trip=trip)
         .values("supplier", "reference", "itinerary", "created")
         .first(),
-        "flightBooking": booked_flight(trip) if trip.service == "flight" else None,
-        "stayBooking": booked_stay(trip) if trip.service == "hotel" else None,
+        **direct_booking(trip),
         "attachmentRequested": trip.attachment_requested,
         "attached": Attachment.objects.filter(trip=trip).exists(),
         "passportPhotoReceived": TripPassportPhoto.objects.filter(trip=trip).exists(),

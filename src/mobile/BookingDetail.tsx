@@ -190,7 +190,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
                   <CircleCheck aria-hidden className="size-5" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-[16px] font-semibold">{t("Booking confirmed", "تم تأكيد الحجز")}</h2>
+                  <h2 className="text-[16px] font-semibold">{trip.bookingProgress?.test ? t("Test booking confirmed", "تم تأكيد الحجز التجريبي") : t("Booking confirmed", "تم تأكيد الحجز")}</h2>
                   <p dir="auto" className="mt-0.5 text-[13px] text-fg-muted">{trip.confirmation.supplier}</p>
                 </div>
               </div>
@@ -219,7 +219,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
               <Fact label={t("Travel date", "تاريخ السفر")}>{shortDate(trip.departure, arabic)}</Fact>
               <Fact label={t("Travellers", "المسافرون")}>{num(trip.travellers)}</Fact>
               {trip.rooms ? <Fact label={t("Rooms", "الغرف")}>{num(trip.rooms)}</Fact> : null}
-              {trip.preferredCurrency && <Fact label={t("Quote currency", "عملة العرض")}><bdi>{trip.preferredCurrency}</bdi></Fact>}
+              {trip.preferredCurrency && <Fact label={trip.bookingProgress ? t("Currency", "العملة") : t("Quote currency", "عملة العرض")}><bdi>{trip.preferredCurrency}</bdi></Fact>}
               <Fact label={t("Requested", "تاريخ الطلب")}>{shortDate(trip.created.slice(0, 10), arabic)}</Fact>
             </dl>
             {legs.length > 0 && (

@@ -77,6 +77,7 @@ endpoints = [
     ("trips/create-with-passport", trips.create_trip_with_passport),
     ("trips/<uuid:trip_id>", trips.detail),
     ("trips/<uuid:trip_id>/flight-document", flight_documents.confirmation_pdf),
+    ("trips/<uuid:trip_id>/flight-document.pdf", flight_documents.confirmation_pdf),
     ("trips/<uuid:trip_id>/accept", trips.accept),
     ("trips/<uuid:trip_id>/payment/start", payments.begin),
     ("trips/<uuid:trip_id>/payment/check", payments.check),

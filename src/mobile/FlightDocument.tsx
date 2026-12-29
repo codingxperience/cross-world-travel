@@ -1,5 +1,5 @@
 import { Capacitor } from "@capacitor/core";
-import { Download } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import { useState } from "react";
 import { apiBlob } from "./api";
 import { openExternal, publicAppUrl, systemShare } from "./external";
@@ -11,9 +11,22 @@ export function FlightDocument({ tripId }: { tripId: string }) {
   const [error, setError] = useState("");
   const route = `trips/${tripId}/flight-document`;
   const label = t("Download confirmation and invoice (PDF)", "تنزيل تأكيد الحجز والفاتورة (PDF)");
-  const style = "my-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current px-4 py-2 text-sm font-semibold text-orange-200";
+  const style = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-current px-4 py-2 text-sm font-semibold text-orange-200 hover:bg-orange-200/10";
   if (!Capacitor.isNativePlatform()) {
-    return <a className={style} href={`/api/${route}`} download><Download size={17} aria-hidden />{label}</a>;
+    const url = `/api/${route}.pdf`;
+    return (
+      <div className="my-3 space-y-2" role="group" aria-label={t("Confirmation and invoice", "تأكيد الحجز والفاتورة")}>
+        <p className="text-sm font-semibold">{t("Confirmation and invoice", "تأكيد الحجز والفاتورة")}</p>
+        <div className="flex flex-wrap gap-2">
+          <a className={style} href={`${url}?view=1`} target="_blank" rel="noopener noreferrer">
+            <FileText size={17} aria-hidden />{t("View PDF", "عرض PDF")}
+          </a>
+          <a className={style} href={url} aria-label={label}>
+            <Download size={17} aria-hidden />{t("Download PDF", "تنزيل PDF")}
+          </a>
+        </div>
+      </div>
+    );
   }
   async function save() {
     setBusy(true);
@@ -29,6 +42,6 @@ export function FlightDocument({ tripId }: { tripId: string }) {
       setBusy(false);
     }
   }
-  return <div><button type="button" disabled={busy} className={style} onClick={() => void save()}><Download size={17} aria-hidden />{label}</button>
+  return <div className="my-3"><button type="button" disabled={busy} className={style} onClick={() => void save()}><Download size={17} aria-hidden />{label}</button>
     {error && <p role="alert">{error}</p>}</div>;
 }

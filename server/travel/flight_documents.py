@@ -4,6 +4,7 @@ from io import BytesIO
 from xml.sax.saxutils import escape
 
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -87,7 +88,9 @@ def confirmation_pdf(request, data, trip_id):
     if not booking:
         raise Invalid("This flight document is unavailable.", 404)
     return HttpResponse(render_confirmation(booking), content_type="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="{booking.reference}-confirmation.pdf"',
+        "Content-Disposition": content_disposition_header(
+            as_attachment=request.GET.get("view") != "1", filename=f"{booking.reference}-confirmation.pdf",
+        ),
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
     })

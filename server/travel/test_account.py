@@ -288,17 +288,52 @@ class AccountTests(TestCase):
         other.force_login(self.other)
         self.assertEqual(other.get(f"/api/trips/{trip.pk}").status_code, 404)
 
+    def test_direct_booking_milestones_come_from_checkout_not_the_trip_or_a_quote(self):
+        trip = self.trip(service="flight")
+        start = trip.created.replace(microsecond=0) - timedelta(minutes=5)
+        booking = self.flight_booking(
+            trip=trip, test=True, started=start, paid_at=start + timedelta(minutes=1),
+            booking_started=start + timedelta(minutes=2), booked_at=start + timedelta(minutes=3),
+        )
+        route = f"/api/trips/{trip.pk}"
+        detail = self.client.get(route).json()
+        self.assertIsNone(detail["quote"])
+        self.assertEqual(detail["bookingProgress"], {
+            "test": True, "needsReview": False,
+            "startedAt": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "paidAt": booking.paid_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "bookingStartedAt": booking.booking_started.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "bookedAt": booking.booked_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        })
+        booking.status = DuffelFlightBooking.Status.REVIEW
+        booking.save()
+        review = self.client.get(route).json()
+        self.assertTrue(review["bookingProgress"]["needsReview"])
+        self.assertIsNone(review["bookingProgress"]["bookedAt"])
+        self.assertIsNone(review["flightBooking"])
+        booking.owner = self.other
+        booking.save()
+        self.assertIsNone(self.client.get(route).json()["bookingProgress"])
+        desk = self.trip(service="flight")
+        self.quote(desk)
+        self.assertIsNone(self.client.get(f"/api/trips/{desk.pk}").json()["bookingProgress"])
+
     def test_flight_document_requires_verified_payment_and_a_confirmed_order(self):
         trip = self.trip(service="flight")
         booking = self.flight_booking(trip=trip, supplier="EgyptAir", booking_reference="ABC123",
                                       supplier_amount=100, service_fee=5, amount=105, currency="GBP",
                                       itinerary="LHR → CAI · EgyptAir · MS778")
         route = f"/api/trips/{trip.pk}/flight-document"
+        download = route + ".pdf"
+        preview = download + "?view=1"
         self.assertEqual(self.client.get(route).status_code, 404)
+        self.assertEqual(self.client.get(preview).status_code, 404)
         booking.paid_at = booking.booked_at = timezone.now()
         booking.status = DuffelFlightBooking.Status.REVIEW
         booking.save()
         self.assertEqual(self.client.get(route).status_code, 404)
+        self.assertEqual(self.client.get(download).status_code, 404)
+        self.assertEqual(self.client.get(preview).status_code, 404)
         booking.status = DuffelFlightBooking.Status.BOOKED
         for test in (True, False):
             booking.test = test
@@ -311,10 +346,20 @@ class AccountTests(TestCase):
                 self.assertIn(value, text)
             self.assertEqual("Sample invoice" in text, test)
             self.assertEqual("Paid invoice" in text, not test)
+            for url, mode in ((route, "attachment"), (download, "attachment"), (preview, "inline")):
+                pdf = self.client.get(url)
+                self.assertEqual(pdf.status_code, 200)
+                self.assertEqual(pdf["Content-Disposition"], f'{mode}; filename="{booking.reference}-confirmation.pdf"')
+                self.assertEqual(pdf["Content-Type"], "application/pdf")
+                self.assertIn("no-store", pdf["Cache-Control"])
+                self.assertEqual(pdf["X-Content-Type-Options"], "nosniff")
+                self.assertTrue(pdf.content.startswith(b"%PDF-"))
+                self.assertEqual(" ".join(page.extract_text() for page in PdfReader(BytesIO(pdf.content)).pages), text)
         other = Client()
         other.force_login(self.other)
-        self.assertEqual(other.get(route).status_code, 404)
-        self.assertEqual(Client().get(route).status_code, 401)
+        for url in (route, download, preview):
+            self.assertEqual(other.get(url).status_code, 404)
+            self.assertEqual(Client().get(url).status_code, 401)
         native_route = route.replace("/api/", "/mobile/")
         self.assertEqual(self.client.get(native_route).status_code, 403)
         self.assertEqual(Client().get(native_route).status_code, 401)
@@ -329,9 +374,13 @@ class AccountTests(TestCase):
             adults=2, rooms=1, amount="300.00", currency="USD", phone="+447700900123", guest_data="",
             check_in_information={"check_in_after_time": "14:00", "check_out_before_time": "11:00"},
             key_collection_instructions="Collect your key at reception.", booking_reference="HTL123",
-            status=DuffelStayBooking.Status.BOOKED,
+            status=DuffelStayBooking.Status.BOOKED, started=timezone.now(), paid_at=timezone.now(),
+            booking_started=timezone.now(), booked_at=timezone.now(),
         )
-        self.assertEqual(self.client.get(f"/api/trips/{trip.pk}").json()["stayBooking"], {
+        detail = self.client.get(f"/api/trips/{trip.pk}").json()
+        for key in ("startedAt", "paidAt", "bookingStartedAt", "bookedAt"):
+            self.assertIsNotNone(detail["bookingProgress"][key])
+        self.assertEqual(detail["stayBooking"], {
             "accommodation": "Stone Town Lodge",
             "checkIn": str(self.today + timedelta(days=30)),
             "checkOut": str(self.today + timedelta(days=33)),
