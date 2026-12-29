@@ -13,6 +13,7 @@ import type { Journey } from "@/screens/flights/JourneyResults";
 import { useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, type Detail, type Trip, type Service } from "./api";
 import { ApprovalPdfLink } from "./ApprovalPdfLink";
+import { TripDocument } from "./TripDocument";
 import { mediaFeedback, prepareBrowserPhoto } from "./media";
 import { Locale, services, shortDate, today, useText } from "./ui";
 import { QuotePanel } from "./QuotePanel";
@@ -595,6 +596,7 @@ export function RequestDetail({
         onConversation={openConversation}
       >
         {status.note && <Card className="p-4 text-sm"><p dir="auto">{status.note}</p></Card>}
+        <TripDocument tripId={data.id} kind={data.documentKind ?? "application"} />
         {data.approvalPdfMessageId && <ApprovalPdfLink route={`${route}/messages/${data.approvalPdfMessageId}/media`} />}
         {(quotePanel || attachmentForm) && <div className="desk !mx-0 !w-full !p-0">{quotePanel}{attachmentForm}</div>}
         {alert}

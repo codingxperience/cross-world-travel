@@ -578,7 +578,9 @@ class TravelTests(TestCase):
             EmailDelivery.objects.filter(purpose="support").values_list("email", flat=True).get(),
             "info@crossworldtravel.com",
         )
-        self.assertFalse(self.client.get(route).json()["messages"][0]["staff"])
+        messages = self.client.get(route).json()["messages"]
+        self.assertEqual([item["staff"] for item in messages], [True, False])
+        self.assertEqual(messages[-1]["body"], "Window seat please")
         self.assertEqual(
             self.post(route + "/messages", {"body": "test", "staff": True}).status_code,
             400,
@@ -674,7 +676,7 @@ class TravelTests(TestCase):
         self.assertFalse(previous["more"])
         self.assertEqual(
             [m["body"] for m in previous["messages"] + latest],
-            [str(i) for i in range(105)],
+            [trip.messages.first().body, *[str(i) for i in range(105)]],
         )
         self.client.force_login(self.other)
         self.assertEqual(
@@ -858,7 +860,8 @@ class TravelTests(TestCase):
         retry = upload()
         self.assertEqual(first.status_code, 200, first.content)
         self.assertEqual(retry.json(), first.json())
-        self.assertEqual(Message.objects.filter(trip=trip).count(), 1)
+        self.assertEqual(Message.objects.filter(trip=trip, staff=False).count(), 1)
+        self.assertEqual(Message.objects.filter(trip=trip, staff=True).count(), 1)
         self.assertEqual(EmailDelivery.objects.filter(purpose="support").count(), 1)
         self.assertEqual(
             EmailDelivery.objects.get(purpose="support").message_id,

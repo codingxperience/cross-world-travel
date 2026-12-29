@@ -14,6 +14,8 @@ from .api import Invalid, endpoint, fields, text
 from .approval import validate_approval
 from .itinerary import flight_segments
 from .media import clean_image, clean_voice, message_media_response
+from .traveller_mail import notify, send_copy
+from .trip_records import record_for
 from .models import (
     ApprovalCountry,
     Attachment,
@@ -246,6 +248,7 @@ def save_trip(request, data, ticket=None, application=None, passport=None):
     )
     with transaction.atomic():
         trip = Trip.objects.filter(owner=request.actor, client_id=key).first()
+        created = False
         if not trip:
             if (
                 not timezone.localdate()
@@ -310,6 +313,8 @@ def save_trip(request, data, ticket=None, application=None, passport=None):
             raise Invalid("This request was already submitted with different details.", 409)
         if passport and not TripPassportPhoto.objects.filter(trip=trip, digest=passport["digest"]).exists():
             raise Invalid("This request was already submitted with a different passport photo.", 409)
+        if created:
+            notify(trip, "submitted")
     return {**summary(trip), **({"reference": request_reference(trip)} if ticket else {})}
 
 
@@ -342,6 +347,7 @@ def direct_booking(trip):
     else:
         return result
     row = model.objects.filter(trip=trip, owner_id=trip.owner_id).values(
+        "payment_alert",
         "status", "test", "started", "paid_at", "booking_started", "booked_at", "booking_reference", *fields,
     ).first()
     if not row:
@@ -353,17 +359,17 @@ def direct_booking(trip):
         "paidAt": row["paid_at"],
         "bookingStartedAt": row["booking_started"],
         "bookedAt": row["booked_at"] if booked else None,
-        "needsReview": row["status"] == model.Status.REVIEW,
+        "needsReview": row["status"] == model.Status.REVIEW or bool(row["payment_alert"]),
     }
     if not booked:
         return result
     if trip.service == "flight":
         result["flightSegments"] = flight_segments(row["itinerary"])
-        if row["paid_at"] and row["booked_at"]:
+        if row["paid_at"] and row["booked_at"] and not row["payment_alert"]:
             result["flightTotal"] = {"amount": str(row["amount"]), "currency": row["currency"]}
         result["flightBooking"] = {
             "airline": row["supplier"], "reference": row["booking_reference"],
-            "documentAvailable": bool(row["paid_at"] and row["booked_at"]),
+            "documentAvailable": bool(row["paid_at"] and row["booked_at"] and not row["payment_alert"]),
         }
         return result
     times = row["check_in_information"] if isinstance(row["check_in_information"], dict) else {}
@@ -378,6 +384,17 @@ def direct_booking(trip):
         "reference": row["booking_reference"] or None,
     }
     return result
+
+
+@endpoint("POST", private=True)
+def email_document(request, data, trip_id):
+    fields(data, [])
+    trip = owned(request, trip_id)
+    if not allowance("trip-link", str(trip.pk), 1, 60) or not allowance("trip-links", str(request.actor.pk), 8, 3600):
+        raise Invalid("Please wait before requesting another email.", 429)
+    if not send_copy(trip):
+        raise Invalid("Email is unavailable. You can still download your PDF.", 503)
+    return {"sent": True}
 
 
 @endpoint("GET", private=True)
@@ -398,6 +415,7 @@ def detail(request, data, trip_id):
     return {
         **summary(trip),
         "reference": request_reference(trip),
+        "documentKind": record_for(trip).kind,
         "statusHistory": status_history(trip),
         **({"applicant": applicant["applicant"], "passportLast4": applicant["passport_number"][-4:]}
            if applicant else {}),

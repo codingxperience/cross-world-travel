@@ -20,6 +20,8 @@ from django.views.decorators.http import require_GET
 from . import flutterwave, stripe_checkout
 from .api import Invalid, email_address, endpoint, fields, text
 from .models import Confirmation, DuffelStayBooking, Message, Trip
+from .traveller_mail import notify
+from .trip_records import verified_booking
 from .payments import current_mode, enabled, open_checkout, supplier_matches, supplier_checkout_mode, transaction_id
 from .search import duffel_enabled
 from .security import allowance, remote
@@ -512,6 +514,7 @@ def _public(booking):
         "checkOut": booking.check_out.isoformat(),
         "bookingReference": booking.booking_reference or None,
         "tripId": str(booking.trip_id) if booking.trip_id else None,
+        "documentAvailable": verified_booking(booking),
         "processor": booking.processor,
         "checkoutUrl": booking.checkout_url if (
             booking.status == Status.OPEN and booking.processor == settings.PAYMENT_PROVIDER
@@ -729,7 +732,7 @@ def _create_booking(booking, request=None):
             with transaction.atomic():
                 row.refresh_from_db()
                 trip = _trip_for(row)
-                Confirmation.objects.update_or_create(
+                _, created = Confirmation.objects.update_or_create(
                     trip=trip,
                     defaults={
                         "supplier": "Accommodation",
@@ -737,6 +740,8 @@ def _create_booking(booking, request=None):
                         "itinerary": _confirmation_itinerary(row, guidance, instructions),
                     },
                 )
+                if created:
+                    notify(trip, "booked", test=row.test)
         except (RuntimeError, IntegrityError):
             logger.error("Confirmed Duffel Stay %s could not be linked to Trips", booking_id)
         return row

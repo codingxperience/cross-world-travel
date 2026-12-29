@@ -2,7 +2,7 @@ import { FlightItinerary } from "@/mobile/FlightItinerary";
 import { useWideWeb } from "@/mobile/webLayout";
 import { openCheckout } from "@/mobile/checkout";
 import { useCallback, useEffect, useState } from "react";
-import { FlightDocument } from "@/mobile/FlightDocument";
+import { TripDocument } from "@/mobile/TripDocument";
 import { ApiError, api, type FlightSegment } from "@/mobile/api";
 import { useI18n } from "@/state/store";
 import { Button } from "@/ui/Button";
@@ -110,7 +110,7 @@ export function FlightBookingStatus({
             {booking.itinerary && <p className="whitespace-pre-line">{booking.itinerary}</p>}
             </>}
             {booking.bookingReference && <p><strong>{copy("Airline reference", "مرجع شركة الطيران")}:</strong> <bdi>{booking.bookingReference}</bdi></p>}
-            {booking.documentAvailable && booking.tripId && <FlightDocument tripId={booking.tripId} />}
+            {booking.documentAvailable && booking.tripId && <TripDocument tripId={booking.tripId} />}
           </div>
         )}
         {error && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}

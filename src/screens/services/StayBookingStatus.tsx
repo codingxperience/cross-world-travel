@@ -1,3 +1,4 @@
+import { TripDocument } from "@/mobile/TripDocument";
 import { openCheckout } from "@/mobile/checkout";
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from '@/mobile/api'
@@ -23,6 +24,7 @@ type Booking = {
   checkOut: string
   bookingReference: string | null
   tripId: string | null
+  documentAvailable?: boolean
   checkoutUrl: string | null
 }
 
@@ -94,6 +96,7 @@ export function StayBookingStatus({
         {error && <p className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200" role="alert">{error}</p>}
         {booking?.status === 'review' && <p className="rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-sm">{copy('Do not pay again. The travel desk will reconcile the payment and reservation.', 'لا تدفع مرة أخرى. سيطابق مكتب السفر الدفعة مع حجز النزل.')}</p>}
         {booking?.status === 'open' && booking.checkoutUrl && <Button block onClick={() => void openCheckout(booking.checkoutUrl!, "stay-booking/" + id).catch(() => setError(copy("Could not open checkout. Check your payment status.", "تعذر فتح صفحة الدفع. تحقق من حالة الدفع.")))}>{copy('Continue to payment', 'المتابعة إلى الدفع')}</Button>}
+        {booking?.documentAvailable && booking.tripId && <TripDocument tripId={booking.tripId} />}
         {booking?.tripId && <Button block variant="secondary" onClick={() => onTrip(booking.tripId!)}>{copy('Open booking details', 'فتح تفاصيل الحجز')}</Button>}
         <Button block variant="ghost" loading={loading} onClick={() => void refresh()}>{copy('Check status', 'التحقق من الحالة')}</Button>
       </Card>

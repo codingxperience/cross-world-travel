@@ -19,6 +19,7 @@ from django.views.decorators.http import require_GET, require_POST
 from . import flutterwave, stripe_checkout
 from .api import Invalid, endpoint, fields
 from .models import Confirmation, QuotePayment, Trip
+from .traveller_mail import payment_received
 from .security import allowance
 
 
@@ -247,9 +248,11 @@ def verified(payment, provider_id=None):
         return "received" if payment.status == Status.PAID else "review"
     try:
         with transaction.atomic():
-            QuotePayment.objects.filter(pk=payment.pk, processor="flutterwave").exclude(status=Status.PAID).update(
+            changed = QuotePayment.objects.filter(pk=payment.pk, processor="flutterwave").exclude(status=Status.PAID).update(
                 status=Status.PAID, provider_id=actual_id, paid_at=timezone.now(), checkout_url="",
             )
+            if changed:
+                payment_received(payment)
     except IntegrityError:
         logger.warning("Flutterwave transaction already recorded for %s", payment.reference)
         QuotePayment.objects.filter(pk=payment.pk, processor="flutterwave").exclude(status=Status.PAID).update(status=Status.REVIEW)

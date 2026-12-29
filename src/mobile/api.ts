@@ -32,7 +32,10 @@ export type Trip = {
 };
 export type FlightSegment = { from: string; to: string; departure: string; arrival: string; carrier: string };
 
+export type DocumentKind = "invoice" | "booking" | "request" | "application" | "receipt" | "review";
+
 export type Detail = Trip & {
+  documentKind?: DocumentKind;
   flightSegments?: FlightSegment[];
   flightTotal?: { amount: string; currency: string };
   reference: string;

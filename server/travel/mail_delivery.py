@@ -15,20 +15,24 @@ from travel.emailing import account_email, outbound_sender, support_email
 from travel.models import EmailDelivery, EmailLink, Message
 from travel.request_status import reference
 from travel.security import digest
+from travel.traveller_mail import PURPOSES, sender_address, traveller_email
 
 log = logging.getLogger(__name__)
 
 
-def start_account_delivery(job_id):
+def start_delivery(job_id):
     """Attempt delivery in the request; the scheduled worker retries failures."""
     try:
         job = claim(job_id)
         if job:
             return deliver(job)
     except Exception:
-        log.exception("Immediate account email delivery failed.")
+        log.exception("Immediate email delivery failed.")
         return False
     return None
+
+
+start_account_delivery = start_delivery
 
 
 def claim(job_id=None):
@@ -58,7 +62,7 @@ def deliver(job):
         if settings.INVITE_ONLY and job.purpose == "register":
             current.delete()
             return None
-        if job.purpose == "support":
+        if job.purpose == "support" or job.purpose in PURPOSES:
             message = (
                 Message.objects.select_related("trip__owner")
                 .filter(pk=job.message_id)
@@ -92,7 +96,15 @@ def deliver(job):
             return None
     sender = settings.DEFAULT_FROM_EMAIL
     try:
-        if message:
+        if job.purpose in PURPOSES:
+            content = traveller_email(job, message)
+            if not content:
+                current.delete()
+                return None
+            subject, plain, html = content
+            sender = sender_address()
+            reply_to = [settings.TRAVEL_DESK_EMAIL]
+        elif message:
             media_kind = getattr(message, "media", None)
             body = message.body or (
                 f"The traveller attached a {media_kind.get_kind_display().lower()}."
@@ -112,7 +124,8 @@ def deliver(job):
             reply_to = [settings.TRAVEL_DESK_EMAIL]
         email = EmailMultiAlternatives(subject, plain, sender, [job.email], reply_to=reply_to)
         email.attach_alternative(html, "text/html")
-        email.send()
+        if email.send() != 1:
+            raise SMTPException("SMTP backend did not accept the message")
     except (OSError, SMTPException):
         if token:
             EmailLink.objects.filter(digest=digest(token)).delete()
@@ -125,7 +138,7 @@ def deliver(job):
             sender,
             exc_info=True,
         )
-        if job.attempts >= 4 and job.purpose == "support":
+        if job.attempts >= 4 and (job.purpose == "support" or job.purpose in PURPOSES):
             current.update(due=timezone.now() + timedelta(hours=6), lease=None)
         elif job.attempts >= 4:
             current.delete()

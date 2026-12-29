@@ -16,7 +16,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from . import flight_booking, payments, stays, stripe_checkout
-from .models import DuffelFlightBooking, DuffelStayBooking, Quote, QuotePayment, Trip
+from .models import DuffelFlightBooking, DuffelStayBooking, EmailDelivery, Quote, QuotePayment, Trip
 
 SECRET = "whsec_unit_test_only"
 SESSION = "cs_test_example"
@@ -126,6 +126,7 @@ class StripeCheckoutTests(TestCase):
         self.row.refresh_from_db()
         self.assertEqual(self.row.stripe_payment_intent, "pi_confirmed")
         self.assertFalse(self.row.checkout_url)
+        self.assertEqual(EmailDelivery.objects.filter(purpose="paid", message__trip=self.trip).count(), 1)
         self.assertEqual(self.event({"payment_intent": "pi_confirmed"}, "charge.refunded"), 200)
         self.row.refresh_from_db()
         self.assertEqual(payments.summary(self.row)["status"], "review")
@@ -282,6 +283,8 @@ class StripeCheckoutTests(TestCase):
         self.assertEqual(response.json()["booking"]["status"], "booked")
         self.assertEqual(self.event(data), 200)
         duffel.assert_called_once()
+        self.assertTrue(response.json()["booking"]["documentAvailable"])
+        self.assertEqual(EmailDelivery.objects.filter(purpose="booked", message__trip__owner=self.user).count(), 1)
 
     @patch("travel.stays._duffel")
     def test_expired_hotel_session_erases_guests(self, duffel):

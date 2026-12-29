@@ -12,6 +12,7 @@ from django.utils.html import format_html
 
 from . import trips
 from .api import Invalid
+from .traveller_mail import notify
 from .media import message_media_response, read_approval_pdf
 from .models import (
     AppRating,
@@ -444,6 +445,10 @@ class TripAdmin(admin.ModelAdmin):
             MessageMedia.objects.create(
                 message=message, kind="pdf", client_id=uuid4(), digest=checksum, content=content,
             )
+        if stage in (TripStatusUpdate.Stage.APPROVED, TripStatusUpdate.Stage.DECLINED):
+            notify(obj, "decision", message=message)
+        elif pdf:
+            notify(obj, "document", message=message)
 
     def has_add_permission(self, request):
         return False
@@ -624,6 +629,11 @@ class ConfirmationAdmin(ImmutableAdmin):
     form = ConfirmationForm
     autocomplete_fields = ["trip"]
     list_display = ["trip", "supplier", "created"]
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            notify(obj.trip, "booked")
 
 
 admin.site.register(ApprovalCountry)

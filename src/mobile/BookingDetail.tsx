@@ -15,7 +15,7 @@ import type { Detail } from "./api";
 import { flightCheckIn, hasFlightCheckIn } from "./airlineCheckIn";
 import { useWideWeb } from "./webLayout";
 import { FlightItinerary } from "./FlightItinerary";
-import { FlightDocument } from "./FlightDocument";
+import { TripDocument } from "./TripDocument";
 import { FlightCheckInCard, StayCheckInCard } from "./CheckIn";
 import { copyText, systemShare } from "./external";
 import { ManageActions, ManageSheet, type ManageKind } from "./ManageBooking";
@@ -170,7 +170,7 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
                 {countdown && <span>{countdown}</span>}
                 {total && <span>{trip.bookingProgress?.test ? t("Test total", "الإجمالي التجريبي") : t("Total paid", "المدفوع")} <bdi>{new Intl.NumberFormat(arabic ? "ar" : "en-GB", { style: "currency", currency: total.currency }).format(Number(total.amount))}</bdi></span>}
               </div>
-              {trip.flightBooking?.documentAvailable && <FlightDocument tripId={trip.id} />}
+              <TripDocument tripId={trip.id} kind={trip.documentKind ?? (trip.flightBooking?.documentAvailable ? "invoice" : "request")} />
             </section>
           )}
           <div ref={statusCard} className="order-1 scroll-mt-4">
@@ -242,8 +242,8 @@ export function BookingDetail({ trip, quote, attachment, alert, showStatus, onBa
             </Card>
           )}
 
-          {!wide && trip.flightBooking?.documentAvailable && (
-            <div className="order-3"><FlightDocument tripId={trip.id} /></div>
+          {!wide && (
+            <div className="order-3"><TripDocument tripId={trip.id} kind={trip.documentKind ?? (trip.flightBooking?.documentAvailable ? "invoice" : "request")} /></div>
           )}
 
           {(quote || attachment) && <div className="desk order-4 !p-0 [&_.offer]:!mt-0 [&_h2]:!mt-0">{quote}{attachment}</div>}

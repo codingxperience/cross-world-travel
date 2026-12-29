@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | Cross World Travel</title>
+  <style>
+    @media only screen and (max-width: 520px) {
+      .outer {padding:12px 6px!important}
+      .inner {padding:24px 19px!important}
+      .headline {font-size:30px!important;line-height:36px!important}
+      .data {font-size:14px!important}
+    }
+  </style>
+</head>
+<body style="margin:0;background:#edf2f8;color:#102646;font-family:Arial,Helvetica,sans-serif">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0">{{ intro }}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#edf2f8">
+    <tr><td align="center" class="outer" style="padding:36px 14px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border-radius:18px;overflow:hidden">
+        <tr><td bgcolor="#102646" class="inner" style="padding:25px 36px;border-bottom:4px solid #ff702e">
+          <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+              <td width="54"><img alt="" width="44" height="44" src="{{ logo }}" style="display:block;border-radius:11px"></td>
+              <td style="color:#ffffff;font-size:21px;line-height:22px"><strong>Cross World</strong><br><span style="color:#d4def0;font-size:13px">Travel &amp; Tourism</span></td>
+            </tr>
+          </table>
+        </td></tr>
+        <tr><td class="inner" style="padding:34px 36px 30px">
+          <div style="color:#a33f10;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase">My trips &nbsp; / &nbsp; {{ reference }}</div>
+          <h1 class="headline" style="margin:12px 0 20px;font: bold 36px/42px Georgia,serif;color:#102646">{{ title }}</h1>
+          <p style="margin:0 0 6px;color:#102646;font-size:16px;line-height:24px">{{ greeting }}</p>
+          <p style="margin:0 0 22px;color:#3b516a;font-size:16px;line-height:25px">{{ intro }}</p>
+          <table width="100%" cellpadding="0" cellspacing="0" style="background:#f2f6fb;border-radius:12px">
+          {% for label, value in rows %}
+            <tr>
+              <th scope="row" class="data" align="left" style="padding:14px 16px;color:#4a6079;font-size:15px;font-weight:normal;{% if not forloop.last %}border-bottom:1px solid #dce5f1{% endif %}">{{ label }}</th>
+              <td class="data" align="right" style="padding:14px 16px 14px 0;color:#102646;font-size:15px;font-weight:bold;overflow-wrap:anywhere;{% if not forloop.last %}border-bottom:1px solid #dce5f1{% endif %}">{{ value }}</td>
+            </tr>
+          {% endfor %}
+          </table>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px">
+            <tr><td align="center" bgcolor="#ff702e" style="border-radius:10px">
+              <a href="{{ url }}" style="display:block;color:#091c32;font-size:16px;font-weight:bold;text-decoration:none;line-height:50px">{{ action }} &nbsp; &#8594;</a>
+            </td></tr>
+          </table>
+          <p style="margin:12px 0 0;color:#516781;font-size:13px;line-height:20px;text-align:center">Sign in to view or download your PDF in My trips.</p>
+        </td></tr>
+        <tr><td class="inner" style="padding:23px 36px 26px;border-top:1px solid #dce5f1;color:#415771;font-size:14px;line-height:23px">
+          <strong style="color:#102646;font-size:16px">Need a hand?</strong><br>
+          Reply to this email or call our travel desk.<br>
+          <a href="mailto:{{ contact }}" style="color:#174e8e">{{ contact }}</a> &nbsp; <a href="tel:+447869684826" style="color:#174e8e;white-space:nowrap">+44 7869 684826</a>
+        </td></tr>
+      </table>
+      <p style="margin:20px 0 0;font-size:12px;color:#566b84;line-height:18px">Cross World Travel and Tourism<br>UK company no. 16634218</p>
+    </td></tr>
+  </table>
+</body>
+</html>

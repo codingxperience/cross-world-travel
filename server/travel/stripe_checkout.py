@@ -14,6 +14,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import DuffelFlightBooking, DuffelStayBooking, QuotePayment
+from .traveller_mail import payment_received
 
 logger = logging.getLogger(__name__)
 MODELS = {"cwt": QuotePayment, "cwtf": DuffelFlightBooking, "cwts": DuffelStayBooking}
@@ -176,6 +177,8 @@ def verify(row):
                     current.stripe_payment_intent = intent
                     current.paid_at = timezone.now()
                     current.save(update_fields=["status", "stripe_payment_intent", "paid_at", "checkout_url"])
+                    if isinstance(current, QuotePayment):
+                        payment_received(current)
                 return current
             except IntegrityError:
                 current.refresh_from_db()

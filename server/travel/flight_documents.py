@@ -4,12 +4,16 @@ from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import arabic_reshaper
+from bidi import get_display
 from django.http import HttpResponse
 from django.utils.http import content_disposition_header
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Flowable, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .api import Invalid, endpoint
@@ -18,6 +22,7 @@ from .models import DuffelFlightBooking
 from .request_status import reference as trip_reference
 
 
+pdfmetrics.registerFont(TTFont("DejaVuSans", str(Path(__file__).parent / "fonts" / "DejaVuSans.ttf")))
 NAVY = HexColor("#102646")
 SLATE = HexColor("#4a6079")
 LINE = HexColor("#d5dfec")
@@ -29,8 +34,15 @@ LOGO = next((path for folder in ("dist", "public")
 
 
 def text(value, size=10, colour=NAVY, bold=False, right=False):
-    return Paragraph(escape(str(value)).replace("→", " to "), ParagraphStyle(
-        "value", fontName="Helvetica-Bold" if bold else "Helvetica", fontSize=size,
+    value = str(value).replace("→", " to ")
+    font = "Helvetica-Bold" if bold else "Helvetica"
+    try:
+        value.encode("cp1252")
+    except UnicodeEncodeError:
+        font = "DejaVuSans"
+        value = get_display(arabic_reshaper.reshape(value))
+    return Paragraph(escape(value), ParagraphStyle(
+        "value", fontName=font, fontSize=size,
         leading=size * 1.36, textColor=colour, alignment=TA_RIGHT if right else 0,
     ))
 
@@ -95,16 +107,8 @@ class FlightLeg(Flowable):
         c.restoreState()
 
 
-def render_confirmation(booking):
-    output = BytesIO()
-    doc = SimpleDocTemplate(output, pagesize=A4, leftMargin=40, rightMargin=40,
-                            topMargin=94, bottomMargin=82, title="Flight confirmation and invoice",
-                            author="Cross World Travel")
-    width = doc.width - 12  # SimpleDocTemplate's frame has 6 pt inner margins.
-    trip_id = trip_reference(booking.trip)
-    invoice_id = booking.reference.upper()
-
-    def stationery(c, page):
+def letterhead(trip_id, label="TRIP REFERENCE"):
+    def draw(c, page):
         w, h = A4
         c.setFillColor(NAVY)
         c.rect(0, h - 78, w, 78, fill=1, stroke=0)
@@ -120,7 +124,7 @@ def render_confirmation(booking):
         c.drawString(left, h - 51, "Travel & Tourism")
         c.setFont("Helvetica-Bold", 8)
         c.setFillColor(HexColor("#ffb88b"))
-        c.drawRightString(w - 46, h - 32, "TEST BOOKING" if booking.test else "TRIP REFERENCE")
+        c.drawRightString(w - 46, h - 32, label)
         c.setFillColor(white)
         c.setFont("Helvetica-Bold", 12)
         c.drawRightString(w - 46, h - 51, trip_id)
@@ -135,6 +139,19 @@ def render_confirmation(booking):
         c.setFont("Helvetica", 8.5)
         c.drawString(46, 31, "Cross World Travel and Tourism    /    UK company no. 16634218")
         c.drawRightString(w - 46, 31, f"Page {page.page}")
+    return draw
+
+
+def render_confirmation(booking):
+    output = BytesIO()
+    doc = SimpleDocTemplate(output, pagesize=A4, leftMargin=40, rightMargin=40,
+                            topMargin=94, bottomMargin=82, title="Flight confirmation and invoice",
+                            author="Cross World Travel")
+    width = doc.width - 12  # SimpleDocTemplate's frame has 6 pt inner margins.
+    trip_id = trip_reference(booking.trip)
+    invoice_id = booking.reference.upper()
+
+    stationery = letterhead(trip_id, "TEST BOOKING" if booking.test else "TRIP REFERENCE")
 
     story = [Paragraph("Flight confirmation", ParagraphStyle(
         "title", fontName="Times-Bold", fontSize=30, leading=35, textColor=NAVY))]
@@ -200,7 +217,7 @@ def render_confirmation(booking):
 def confirmation_pdf(request, data, trip_id):
     booking = DuffelFlightBooking.objects.select_related("trip").filter(
         trip_id=trip_id, trip__owner=request.actor, owner=request.actor,
-        status=DuffelFlightBooking.Status.BOOKED, paid_at__isnull=False, booked_at__isnull=False,
+        status=DuffelFlightBooking.Status.BOOKED, paid_at__isnull=False, booked_at__isnull=False, payment_alert="",
     ).first()
     if not booking:
         raise Invalid("This flight document is unavailable.", 404)

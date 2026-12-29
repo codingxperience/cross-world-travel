@@ -364,6 +364,9 @@ class AccountTests(TestCase):
         self.assertEqual(self.client.get(native_route).status_code, 403)
         self.assertEqual(Client().get(native_route).status_code, 401)
         self.assertEqual(Client().get(native_route, HTTP_AUTHORIZATION=self.device_token()).status_code, 200)
+        native_record = f"/mobile/trips/{trip.pk}/document"
+        self.assertEqual(self.client.get(native_record).status_code, 403)
+        self.assertEqual(Client().get(native_record, HTTP_AUTHORIZATION=self.device_token()).status_code, 200)
 
     def test_flight_schedule_and_invoice_retain_local_times_and_all_legs(self):
         trip = self.trip(service="flight")

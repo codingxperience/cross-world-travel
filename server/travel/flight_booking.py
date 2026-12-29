@@ -21,6 +21,8 @@ from . import flutterwave, stripe_checkout
 from .api import Invalid, email_address, endpoint, fields, text
 from .itinerary import flight_segments
 from .models import Confirmation, DuffelFlightBooking, Message, Trip
+from .traveller_mail import notify
+from .trip_records import verified_booking
 from .payments import current_mode, enabled, open_checkout, supplier_matches, flight_checkout_mode, flight_service_fee, transaction_id
 from .search import duffel_enabled, flight_search
 from .security import allowance
@@ -359,7 +361,7 @@ def _public(booking):
         "currency": booking.currency,
         "test": booking.test,
         "message": messages.get(status, "Booking status unavailable."),
-        "documentAvailable": bool(status == Status.BOOKED and booking.paid_at and booking.booked_at and booking.trip_id),
+        "documentAvailable": verified_booking(booking),
         "bookingReference": booking.booking_reference or None,
         "supplier": booking.supplier or None,
         "itinerary": booking.itinerary or None,
@@ -566,10 +568,12 @@ def _create_order(booking):
                 "duffel_order_id", "booking_reference", "supplier", "itinerary", "status",
                 "booked_at", "passenger_data",
             ])
-            Confirmation.objects.update_or_create(
+            _, created = Confirmation.objects.update_or_create(
                 trip=trip,
                 defaults={"supplier": row.supplier, "reference": reference or order_id, "itinerary": itinerary},
             )
+            if created:
+                notify(trip, "booked", test=row.test)
             return row
     except (RuntimeError, ValueError, Invalid) as error:
         reason = str(error) if str(error) in {

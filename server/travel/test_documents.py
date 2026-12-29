@@ -12,14 +12,14 @@ from django.utils import timezone
 from PIL import Image
 from pypdf import PdfWriter
 
-from .models import MessageMedia, Trip, TripPassportPhoto
+from .models import EmailDelivery, MessageMedia, Trip, TripPassportPhoto
 
 
 class TravelDocumentTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         users = get_user_model().objects
-        cls.traveller = users.create_user("traveller")
+        cls.traveller = users.create_user("traveller", email="traveller@example.test")
         cls.other = users.create_user("other-traveller")
         cls.operator = users.create_user("operator", is_staff=True)
         cls.readonly_operator = users.create_user("readonly", is_staff=True)
@@ -101,6 +101,7 @@ class TravelDocumentTests(TestCase):
         self.assertContains(send(approval, content), "This PDF is already in")
         self.assertEqual(MessageMedia.objects.count(), 1)
         pdf = MessageMedia.objects.get()
+        self.assertEqual(EmailDelivery.objects.get(purpose="document").message_id, pdf.message_id)
         page = f"/api/trips/{approval.pk}"
         link = f"{page}/messages/{pdf.pk}/media"
 
@@ -125,6 +126,7 @@ class TravelDocumentTests(TestCase):
                 "update_stage": stage, "_save": "Save",
             }).status_code, 302)
         self.assertEqual(self.client.get(page).json()["statusHistory"][-1]["stage"], "approved")
+        self.assertEqual(EmailDelivery.objects.filter(purpose="decision", message__trip=approval).count(), 1)
         result = self.client.post(f"{page}/messages/media", {
             "media": SimpleUploadedFile("approval.pdf", content, content_type="application/pdf"),
             "kind": "pdf", "clientId": str(uuid4()),
